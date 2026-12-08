@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
-  <title>SAML — Husstandens Hub</title>
+  <title>SAML</title>
   <style>
     :root {
       --bg: #070911;
@@ -44,31 +44,32 @@
       min-height: 100vh;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
       background:
-        radial-gradient(circle at 15% 10%, rgba(123, 97, 255, 0.16), transparent 40%),
-        radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.12), transparent 42%),
+        radial-gradient(circle at 15% 10%, rgba(123, 97, 255, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.1), transparent 42%),
         var(--bg);
       color: var(--text);
-      padding: 18px 14px 48px;
+      padding: 12px 12px 40px;
     }
 
     .app {
-      max-width: 960px;
+      max-width: 1120px;
       margin: 0 auto;
     }
 
+    /* Bevægelig neonkant ved tryk / fokus / aktiv boks */
     .neon-selectable {
       position: relative;
-      border-radius: 22px;
+      border-radius: 18px;
       background: var(--surface);
       border: 1px solid var(--border);
-      transition: transform 0.2s ease, box-shadow 0.25s ease;
+      transition: box-shadow 0.25s ease;
     }
 
     .neon-selectable::before {
       content: "";
       position: absolute;
       inset: -2px;
-      border-radius: 24px;
+      border-radius: 20px;
       padding: 2px;
       background: conic-gradient(
         from var(--angle),
@@ -99,38 +100,32 @@
 
     .neon-selectable:hover,
     .neon-selectable.is-active {
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 24px rgba(0, 245, 212, 0.12);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(0, 245, 212, 0.12);
     }
 
     .neon-selectable:focus {
       outline: none;
     }
 
+    /* Kompakt topbjælke uden navne */
     .header {
-      padding: 18px 20px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .header-top {
+      padding: 11px 16px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 10px;
     }
 
     .brand {
       display: flex;
       align-items: baseline;
-      gap: 10px;
+      gap: 8px;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.7rem;
+      font-size: 1.25rem;
       letter-spacing: 0.14em;
       font-weight: 800;
       background: linear-gradient(90deg, #ffffff, var(--neon-1));
@@ -140,78 +135,46 @@
     }
 
     .brand span {
-      font-size: 0.85rem;
+      font-size: 0.78rem;
       color: var(--muted);
     }
 
-    .members {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .member-pill {
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: var(--text);
-    }
-
-    .member-pill.adult {
-      border-color: rgba(0, 245, 212, 0.28);
-    }
-
-    .member-pill.kid {
-      border-color: rgba(123, 97, 255, 0.32);
-    }
-
+    /* Fleksibelt gitter til mange moduler */
     .grid {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
-    }
-
-    @media (min-width: 820px) {
-      body {
-        padding: 28px 20px 60px;
-      }
-      .grid {
-        grid-template-columns: 1.25fr 0.75fr;
-        align-items: start;
-      }
+      grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+      gap: 12px;
+      align-items: start;
     }
 
     .module {
-      padding: 18px 20px;
+      padding: 13px 14px;
     }
 
-    .power-header {
+    .module-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .module-title {
       margin: 0;
-      font-size: 1.1rem;
+      font-size: 0.98rem;
       font-weight: 700;
     }
 
     .module-sub {
-      margin: 3px 0 0;
-      font-size: 0.8rem;
+      margin: 2px 0 0;
+      font-size: 0.72rem;
       color: var(--muted);
     }
 
     .badge {
-      font-size: 0.74rem;
+      font-size: 0.7rem;
       font-weight: 700;
-      padding: 5px 10px;
+      padding: 4px 8px;
       border-radius: 999px;
       background: rgba(0, 245, 212, 0.12);
       color: var(--neon-1);
@@ -219,26 +182,21 @@
       white-space: nowrap;
     }
 
+    /* Tæt 4-felters oversigt inde i en kompakt boks */
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    @media (min-width: 560px) {
-      .summary-grid {
-        grid-template-columns: repeat(4, 1fr);
-      }
+      gap: 7px;
     }
 
     .stat-card {
       background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 15px;
-      padding: 12px;
+      border-radius: 12px;
+      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
 
     .stat-card.cheap-card {
@@ -257,7 +215,7 @@
     }
 
     .stat-label {
-      font-size: 0.74rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: var(--muted);
     }
@@ -267,31 +225,31 @@
     .exp-card .stat-label { color: var(--high); }
 
     .stat-val {
-      font-size: 1.15rem;
+      font-size: 0.98rem;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
 
     .stat-slots {
-      font-size: 0.76rem;
-      line-height: 1.35;
+      font-size: 0.71rem;
+      line-height: 1.3;
       color: var(--text);
       opacity: 0.92;
       word-break: break-word;
     }
 
     .stat-sub {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: var(--muted);
     }
 
     .expand-bar {
-      margin-top: 12px;
+      margin-top: 9px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      font-size: 0.8rem;
+      gap: 8px;
+      font-size: 0.74rem;
       color: var(--muted);
     }
 
@@ -300,9 +258,9 @@
       border: 1px solid rgba(0, 245, 212, 0.35);
       background: rgba(0, 245, 212, 0.12);
       color: var(--neon-1);
-      padding: 7px 14px;
-      border-radius: 11px;
-      font-size: 0.82rem;
+      padding: 5px 11px;
+      border-radius: 10px;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
@@ -314,12 +272,12 @@
 
     .details-panel {
       display: none;
-      margin-top: 16px;
-      padding-top: 16px;
+      margin-top: 12px;
+      padding-top: 12px;
       border-top: 1px solid var(--border);
     }
 
-    .power-box.is-open .details-panel {
+    .module.is-open .details-panel {
       display: block;
     }
 
@@ -329,7 +287,7 @@
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .btn {
@@ -337,9 +295,9 @@
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      padding: 7px 12px;
-      border-radius: 11px;
-      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
       touch-action: manipulation;
@@ -351,15 +309,15 @@
 
     .tier-groups {
       display: grid;
-      gap: 8px;
-      margin-bottom: 14px;
+      gap: 6px;
+      margin-bottom: 10px;
     }
 
     .tier-row {
-      border-radius: 13px;
-      padding: 10px 12px;
-      font-size: 0.82rem;
-      line-height: 1.4;
+      border-radius: 11px;
+      padding: 8px 10px;
+      font-size: 0.77rem;
+      line-height: 1.35;
       background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.06);
     }
@@ -386,24 +344,18 @@
     .hours-list {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 7px;
-    }
-
-    @media (min-width: 540px) {
-      .hours-list {
-        grid-template-columns: repeat(3, 1fr);
-      }
+      gap: 6px;
     }
 
     .hour-item {
       background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 11px;
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 6px 8px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      font-size: 0.78rem;
+      gap: 3px;
+      font-size: 0.73rem;
     }
 
     .hour-item.is-now {
@@ -432,7 +384,7 @@
     }
 
     .bar-track {
-      height: 4px;
+      height: 3px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
@@ -448,51 +400,27 @@
     .bar-fill.high { background: var(--high); }
 
     .status {
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       color: var(--muted);
-      margin-top: 10px;
+      margin-top: 8px;
     }
 
-    .placeholder-list {
-      list-style: none;
-      padding: 0;
+    .compact-note {
       margin: 0;
-      display: grid;
-      gap: 10px;
-    }
-
-    .placeholder-list li {
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--surface-2);
-      border: 1px dashed rgba(255, 255, 255, 0.14);
-      font-size: 0.86rem;
+      font-size: 0.8rem;
       color: var(--muted);
-    }
-
-    .placeholder-list strong {
-      color: var(--text);
-      display: block;
-      margin-bottom: 2px;
+      line-height: 1.4;
     }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header neon-selectable" tabindex="0" data-selectable>
-      <div class="header-top">
-        <div class="brand">
-          <h1>SAML</h1>
-          <span>Husstandens side</span>
-        </div>
-        <div id="clock" class="badge">--:--</div>
+      <div class="brand">
+        <h1>SAML</h1>
+        <span>Vest · DK1</span>
       </div>
-      <div class="members" aria-label="Husstandens medlemmer">
-        <span class="member-pill adult">Jakob</span>
-        <span class="member-pill adult">Heidi</span>
-        <span class="member-pill kid">Rebekka</span>
-        <span class="member-pill kid">Benjamin</span>
-      </div>
+      <div id="clock" class="badge">--:--</div>
     </header>
 
     <main class="grid">
@@ -503,10 +431,10 @@
         data-selectable
         aria-labelledby="el-title"
       >
-        <div class="power-header">
+        <div class="module-header">
           <div>
-            <h2 id="el-title" class="module-title">Elpriser · Vest (DK1)</h2>
-            <p class="module-sub">Spotpris ekskl. moms, afgifter &amp; nettarif</p>
+            <h2 id="el-title" class="module-title">Elpriser</h2>
+            <p class="module-sub">DK1 spotpris ekskl. moms &amp; afgifter</p>
           </div>
           <span class="badge">DK1</span>
         </div>
@@ -535,14 +463,14 @@
         </div>
 
         <div class="expand-bar">
-          <span>Flere detaljer og timeoversigt</span>
+          <span>Timer og niveauer</span>
           <button type="button" id="togglePowerBtn" class="toggle-btn" aria-expanded="false">Åbn ▾</button>
         </div>
 
         <div id="detailsPanel" class="details-panel">
           <div class="details-top">
-            <span class="module-sub">Alle timer fordelt på billigst, mellem og høj</span>
-            <button type="button" class="btn" id="refreshBtn">Opdater priser</button>
+            <span class="module-sub">DK1 døgnoversigt</span>
+            <button type="button" class="btn" id="refreshBtn">Opdater</button>
           </div>
           <div class="tier-groups">
             <div id="detailCheap" class="tier-row cheap"><strong>Billigst:</strong> --</div>
@@ -554,25 +482,16 @@
         </div>
       </section>
 
-      <aside class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="next-title">
-        <div class="power-header">
+      <section class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="slot-title">
+        <div class="module-header">
           <div>
-            <h2 id="next-title" class="module-title">Næste moduler</h2>
-            <p class="module-sub">Klar til at bygge videre på SAML</p>
+            <h2 id="slot-title" class="module-title">Næste boks</h2>
+            <p class="module-sub">Klar til nyt modul</p>
           </div>
-          <span class="badge">Modulær</span>
+          <span class="badge">Klar</span>
         </div>
-        <ul class="placeholder-list">
-          <li>
-            <strong>Næste modul</strong>
-            Hvad skal vi bygge som det næste til Jakob, Heidi, Rebekka og Benjamin?
-          </li>
-          <li>
-            <strong>Neonramme ved tryk</strong>
-            Tryk på et område for at aktivere den bevægelige neonkant.
-          </li>
-        </ul>
-      </aside>
+        <p class="compact-note">Kompakt modulplads — hvad skal vi lægge her som det næste?</p>
+      </section>
     </main>
   </div>
 
@@ -659,11 +578,10 @@
       return records.map((rec) => {
         const start = new Date(rec.HourDK);
         const end = new Date(start.getTime() + 60 * 60 * 1000);
-        const mwh = Number(rec.SpotPriceDKK);
         return {
           start,
           end,
-          dkk: mwh / 1000
+          dkk: Number(rec.SpotPriceDKK) / 1000
         };
       });
     }
@@ -713,92 +631,10 @@
       try {
         const { rows, source } = await fetchDayPrices(new Date());
         renderPrices(rows);
-        statusEl.textContent = `Opdateret kl. ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · Kilde: ${source}`;
+        statusEl.textContent = `Opdateret ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · ${source}`;
       } catch (err) {
         statusEl.textContent = `Kunne ikke hente priser (${err.message}).`;
       }
     }
 
     function renderPrices(rows) {
-      if (!rows.length) return;
-
-      const now = new Date();
-      const values = rows.map((r) => r.dkk);
-      const minVal = Math.min(...values);
-      const maxVal = Math.max(...values);
-
-      const span = maxVal - minVal;
-      const cheapMax = minVal + span / 3;
-      const midMax = minVal + (span * 2) / 3;
-
-      const annotated = rows.map((r) => {
-        let tier = "mid";
-        if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
-        else if (r.dkk > midMax) tier = "high";
-        return { ...r, tier };
-      });
-
-      const cheapItems = annotated.filter((r) => r.tier === "cheap");
-      const midItems = annotated.filter((r) => r.tier === "mid");
-      const highItems = annotated.filter((r) => r.tier === "high");
-
-      const current = annotated.find((r) => now >= r.start && now < r.end) || annotated[0];
-
-      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
-      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-
-      function fmtRange(list) {
-        if (!list.length) return "--";
-        const vals = list.map((x) => x.dkk);
-        const lo = Math.min(...vals);
-        const hi = Math.max(...vals);
-        return lo === hi ? fmtKr(lo) : `${fmtKr(lo)}–${fmtKr(hi)}`;
-      }
-
-      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
-
-      document.getElementById("cheapRangePrice").textContent = fmtRange(cheapItems);
-      document.getElementById("cheapSlots").textContent = formatCompactIntervals(cheapItems);
-
-      document.getElementById("midRangePrice").textContent = fmtRange(midItems);
-      document.getElementById("midSlots").textContent = formatCompactIntervals(midItems);
-
-      document.getElementById("highRangePrice").textContent = fmtRange(highItems);
-      document.getElementById("highSlots").textContent = formatCompactIntervals(highItems);
-
-      document.getElementById("detailCheap").innerHTML =
-        `<strong>Billigst (${fmtRange(cheapItems)}):</strong> ${formatCompactIntervals(cheapItems)}`;
-      document.getElementById("detailMid").innerHTML =
-        `<strong>Mellem (${fmtRange(midItems)}):</strong> ${formatCompactIntervals(midItems)}`;
-      document.getElementById("detailHigh").innerHTML =
-        `<strong>Høj (${fmtRange(highItems)}):</strong> ${formatCompactIntervals(highItems)}`;
-
-      const grid = document.getElementById("hoursGrid");
-      grid.innerHTML = "";
-
-      annotated.forEach((row) => {
-        const isNow = now >= row.start && now < row.end;
-        const pct = span > 0 ? Math.max(12, Math.round(((row.dkk - minVal) / span) * 100)) : 50;
-
-        const item = document.createElement("div");
-        item.className = `hour-item tier-${row.tier}${isNow ? " is-now" : ""}`;
-        item.innerHTML = `
-          <div class="hour-top">
-            <span>${fmtTime(row.start)}${isNow ? " · Nu" : ""}</span>
-            <span>${fmtKr(row.dkk)}</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill ${row.tier}" style="width: ${pct}%"></div>
-          </div>
-        `;
-        grid.appendChild(item);
-      });
-    }
-
-    updateClock();
-    setInterval(updateClock, 15000);
-    loadPrices();
-  </script>
-</body>
-</html>
