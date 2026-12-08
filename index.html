@@ -56,7 +56,6 @@
       margin: 0 auto;
     }
 
-    /* Bevægelig neonkant ved tryk / fokus / aktiv boks */
     .neon-selectable {
       position: relative;
       border-radius: 18px;
@@ -107,7 +106,6 @@
       outline: none;
     }
 
-    /* Kompakt topbjælke uden navne */
     .header {
       padding: 11px 16px;
       margin-bottom: 12px;
@@ -139,7 +137,6 @@
       color: var(--muted);
     }
 
-    /* Fleksibelt gitter til mange moduler */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
@@ -182,7 +179,6 @@
       white-space: nowrap;
     }
 
-    /* Tæt 4-felters oversigt inde i en kompakt boks */
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -496,227 +492,203 @@
   </div>
 
   <script>
-    const REGION = "DK1";
+    (function () {
+      const REGION = "DK1";
 
-    function setActiveBox(el) {
-      document.querySelectorAll("[data-selectable]").forEach((item) => item.classList.remove("is-active"));
-      if (el) el.classList.add("is-active");
-    }
-
-    function togglePowerDetails(forceState) {
-      const box = document.getElementById("powerBox");
-      const btn = document.getElementById("togglePowerBtn");
-      const nextOpen = typeof forceState === "boolean" ? forceState : !box.classList.contains("is-open");
-      box.classList.toggle("is-open", nextOpen);
-      btn.setAttribute("aria-expanded", String(nextOpen));
-      btn.textContent = nextOpen ? "Luk ▴" : "Åbn ▾";
-      setActiveBox(box);
-    }
-
-    document.querySelectorAll("[data-selectable]").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
-        setActiveBox(el);
-      });
-    });
-
-    document.getElementById("togglePowerBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      togglePowerDetails();
-    });
-
-    document.getElementById("refreshBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      loadPrices();
-    });
-
-    function updateClock() {
-      const now = new Date();
-      document.getElementById("clock").textContent = now.toLocaleTimeString("da-DK", {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-    }
-
-    function formatDateParts(date) {
-      return {
-        yyyy: date.getFullYear(),
-        mm: String(date.getMonth() + 1).padStart(2, "0"),
-        dd: String(date.getDate()).padStart(2, "0")
-      };
-    }
-
-    async function fetchFromElprisenLigeNu(dateObj) {
-      const { yyyy, mm, dd } = formatDateParts(dateObj);
-      const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${REGION}.json`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`elprisenligenu (${res.status})`);
-      const data = await res.json();
-      if (!Array.isArray(data) || !data.length) throw new Error("tomt datasæt");
-      return data.map((row) => ({
-        start: new Date(row.time_start),
-        end: new Date(row.time_end),
-        dkk: Number(row.DKK_per_kWh)
-      }));
-    }
-
-    async function fetchFromEnergiDataService(dateObj) {
-      const { yyyy, mm, dd } = formatDateParts(dateObj);
-      const startStr = `${yyyy}-${mm}-${dd}T00:00`;
-      const nextDay = new Date(dateObj);
-      nextDay.setDate(nextDay.getDate() + 1);
-      const n = formatDateParts(nextDay);
-      const endStr = `${n.yyyy}-${n.mm}-${n.dd}T00:00`;
-
-      const url = `https://api.energidataservice.dk/dataset/Elspotprices?start=${encodeURIComponent(startStr)}&end=${encodeURIComponent(endStr)}&filter=${encodeURIComponent(JSON.stringify({ PriceArea: [REGION] }))}&sort=HourDK%20asc&limit=100`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`energidataservice (${res.status})`);
-      const json = await res.json();
-      const records = json.records || [];
-      if (!records.length) throw new Error("ingen rækker");
-
-      return records.map((rec) => {
-        const start = new Date(rec.HourDK);
-        const end = new Date(start.getTime() + 60 * 60 * 1000);
-        return {
-          start,
-          end,
-          dkk: Number(rec.SpotPriceDKK) / 1000
-        };
-      });
-    }
-
-    async function fetchDayPrices(dateObj) {
-      try {
-        const rows = await fetchFromElprisenLigeNu(dateObj);
-        return { rows, source: "elprisenligenu.dk" };
-      } catch (err1) {
-        const rows = await fetchFromEnergiDataService(dateObj);
-        return { rows, source: "energidataservice.dk" };
+      function setActiveBox(el) {
+        document.querySelectorAll("[data-selectable]").forEach(function (item) {
+          item.classList.remove("is-active");
+        });
+        if (el) el.classList.add("is-active");
       }
-    }
 
-    function formatCompactIntervals(items) {
-      if (!items.length) return "Ingen";
-      const groups = [];
-      let current = [items[0]];
+      function togglePowerDetails(forceState) {
+        const box = document.getElementById("powerBox");
+        const btn = document.getElementById("togglePowerBtn");
+        if (!box || !btn) return;
+        const nextOpen = typeof forceState === "boolean" ? forceState : !box.classList.contains("is-open");
+        box.classList.toggle("is-open", nextOpen);
+        btn.setAttribute("aria-expanded", String(nextOpen));
+        btn.textContent = nextOpen ? "Luk ▴" : "Åbn ▾";
+        setActiveBox(box);
+      }
 
-      for (let i = 1; i < items.length; i++) {
-        const prevEnd = current[current.length - 1].end.getTime();
-        const diffMinutes = Math.abs(items[i].start.getTime() - prevEnd) / 60000;
-        if (diffMinutes <= 5) {
-          current.push(items[i]);
-        } else {
-          groups.push(current);
-          current = [items[i]];
+      document.querySelectorAll("[data-selectable]").forEach(function (el) {
+        el.addEventListener("click", function (e) {
+          if (e.target.closest("button")) return;
+          setActiveBox(el);
+        });
+      });
+
+      const toggleBtn = document.getElementById("togglePowerBtn");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          togglePowerDetails();
+        });
+      }
+
+      const refreshBtn = document.getElementById("refreshBtn");
+      if (refreshBtn) {
+        refreshBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          loadPrices();
+        });
+      }
+
+      function updateClock() {
+        const clockEl = document.getElementById("clock");
+        if (!clockEl) return;
+        const now = new Date();
+        clockEl.textContent = now.toLocaleTimeString("da-DK", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      }
+
+      function formatDateParts(date) {
+        return {
+          yyyy: date.getFullYear(),
+          mm: String(date.getMonth() + 1).padStart(2, "0"),
+          dd: String(date.getDate()).padStart(2, "0")
+        };
+      }
+
+      async function fetchFromElprisenLigeNu(dateObj) {
+        const p = formatDateParts(dateObj);
+        const url = "https://www.elprisenligenu.dk/api/v1/prices/" + p.yyyy + "/" + p.mm + "-" + p.dd + "_" + REGION + ".json";
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("elprisenligenu HTTP " + res.status);
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) throw new Error("ingen data");
+        return data.map(function (row) {
+          return {
+            start: new Date(row.time_start),
+            end: new Date(row.time_end),
+            dkk: Number(row.DKK_per_kWh)
+          };
+        });
+      }
+
+      async function fetchFromEnergiDataService(dateObj) {
+        const p = formatDateParts(dateObj);
+        const startStr = p.yyyy + "-" + p.mm + "-" + p.dd + "T00:00";
+        const nextDay = new Date(dateObj);
+        nextDay.setDate(nextDay.getDate() + 1);
+        const n = formatDateParts(nextDay);
+        const endStr = n.yyyy + "-" + n.mm + "-" + n.dd + "T00:00";
+
+        const filterObj = { PriceArea: [REGION] };
+        const url =
+          "https://api.energidataservice.dk/dataset/Elspotprices?start=" +
+          encodeURIComponent(startStr) +
+          "&end=" +
+          encodeURIComponent(endStr) +
+          "&filter=" +
+          encodeURIComponent(JSON.stringify(filterObj)) +
+          "&sort=HourDK%20asc&limit=100";
+
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("energidataservice HTTP " + res.status);
+        const json = await res.json();
+        const records = json.records || [];
+        if (!records.length) throw new Error("ingen rækker");
+
+        return records.map(function (rec) {
+          const start = new Date(rec.HourDK);
+          const end = new Date(start.getTime() + 60 * 60 * 1000);
+          return {
+            start: start,
+            end: end,
+            dkk: Number(rec.SpotPriceDKK) / 1000
+          };
+        });
+      }
+
+      async function fetchDayPrices(dateObj) {
+        try {
+          const rows = await fetchFromElprisenLigeNu(dateObj);
+          return { rows: rows, source: "elprisenligenu.dk" };
+        } catch (e1) {
+          const rows = await fetchFromEnergiDataService(dateObj);
+          return { rows: rows, source: "energidataservice.dk" };
         }
       }
-      groups.push(current);
 
-      return groups
-        .map((g) => {
-          const hStart = String(g[0].start.getHours()).padStart(2, "0");
-          const endHourDate = g[g.length - 1].end;
-          const hEnd = endHourDate.getHours() === 0 && g[g.length - 1].end.getDate() !== g[0].start.getDate()
-            ? "24"
-            : String(endHourDate.getHours()).padStart(2, "0");
-          return hStart === hEnd ? `${hStart}` : `${hStart}–${hEnd}`;
-        })
-        .join(", ");
-    }
+      function formatCompactIntervals(items) {
+        if (!items.length) return "Ingen";
+        const groups = [];
+        let current = [items[0]];
 
-    async function loadPrices() {
-      const statusEl = document.getElementById("statusText");
-      statusEl.textContent = "Opdaterer DK1-priser...";
-      try {
-        const { rows, source } = await fetchDayPrices(new Date());
-        renderPrices(rows);
-        statusEl.textContent = `Opdateret ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · ${source}`;
-      } catch (err) {
-        statusEl.textContent = `Kunne ikke hente priser (${err.message}).`;
+        for (let i = 1; i < items.length; i++) {
+          const prevEnd = current[current.length - 1].end.getTime();
+          const diffMinutes = Math.abs(items[i].start.getTime() - prevEnd) / 60000;
+          if (diffMinutes <= 5) {
+            current.push(items[i]);
+          } else {
+            groups.push(current);
+            current = [items[i]];
+          }
+        }
+        groups.push(current);
+
+        return groups
+          .map(function (g) {
+            const hStart = String(g[0].start.getHours()).padStart(2, "0");
+            const endHourDate = g[g.length - 1].end;
+            const hEnd =
+              endHourDate.getHours() === 0 && g[g.length - 1].end.getDate() !== g[0].start.getDate()
+                ? "24"
+                : String(endHourDate.getHours()).padStart(2, "0");
+            return hStart === hEnd ? hStart : hStart + "–" + hEnd;
+          })
+          .join(", ");
       }
-    }
 
-    function renderPrices(rows) {
-      if (!rows.length) return;
+      function fmtKr(v) {
+        return v.toFixed(2).replace(".", ",") + " kr.";
+      }
 
-      const now = new Date();
-      const values = rows.map((r) => r.dkk);
-      const minVal = Math.min(...values);
-      const maxVal = Math.max(...values);
-
-      const span = maxVal - minVal;
-      const cheapMax = minVal + span / 3;
-      const midMax = minVal + (span * 2) / 3;
-
-      const annotated = rows.map((r) => {
-        let tier = "mid";
-        if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
-        else if (r.dkk > midMax) tier = "high";
-        return { ...r, tier };
-      });
-
-      const cheapItems = annotated.filter((r) => r.tier === "cheap");
-      const midItems = annotated.filter((r) => r.tier === "mid");
-      const highItems = annotated.filter((r) => r.tier === "high");
-
-      const current = annotated.find((r) => now >= r.start && now < r.end) || annotated[0];
-
-      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
-      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+      function fmtTime(d) {
+        return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+      }
 
       function fmtRange(list) {
         if (!list.length) return "--";
-        const vals = list.map((x) => x.dkk);
-        const lo = Math.min(...vals);
-        const hi = Math.max(...vals);
-        return lo === hi ? fmtKr(lo) : `${fmtKr(lo)}–${fmtKr(hi)}`;
+        const vals = list.map(function (x) { return x.dkk; });
+        const lo = Math.min.apply(null, vals);
+        const hi = Math.max.apply(null, vals);
+        return lo === hi ? fmtKr(lo) : fmtKr(lo) + "–" + fmtKr(hi);
       }
 
-      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
+      function renderPrices(rows) {
+        if (!rows || !rows.length) return;
 
-      document.getElementById("cheapRangePrice").textContent = fmtRange(cheapItems);
-      document.getElementById("cheapSlots").textContent = formatCompactIntervals(cheapItems);
+        const now = new Date();
+        const values = rows.map(function (r) { return r.dkk; });
+        const minVal = Math.min.apply(null, values);
+        const maxVal = Math.max.apply(null, values);
+        const span = maxVal - minVal;
+        const cheapMax = minVal + span / 3;
+        const midMax = minVal + (span * 2) / 3;
 
-      document.getElementById("midRangePrice").textContent = fmtRange(midItems);
-      document.getElementById("midSlots").textContent = formatCompactIntervals(midItems);
+        const annotated = rows.map(function (r) {
+          let tier = "mid";
+          if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
+          else if (r.dkk > midMax) tier = "high";
+          return { start: r.start, end: r.end, dkk: r.dkk, tier: tier };
+        });
 
-      document.getElementById("highRangePrice").textContent = fmtRange(highItems);
-      document.getElementById("highSlots").textContent = formatCompactIntervals(highItems);
+        const cheapItems = annotated.filter(function (r) { return r.tier === "cheap"; });
+        const midItems = annotated.filter(function (r) { return r.tier === "mid"; });
+        const highItems = annotated.filter(function (r) { return r.tier === "high"; });
 
-      document.getElementById("detailCheap").innerHTML =
-        `<strong>Billigst (${fmtRange(cheapItems)}):</strong> ${formatCompactIntervals(cheapItems)}`;
-      document.getElementById("detailMid").innerHTML =
-        `<strong>Mellem (${fmtRange(midItems)}):</strong> ${formatCompactIntervals(midItems)}`;
-      document.getElementById("detailHigh").innerHTML =
-        `<strong>Høj (${fmtRange(highItems)}):</strong> ${formatCompactIntervals(highItems)}`;
+        const current = annotated.find(function (r) {
+          return now >= r.start && now < r.end;
+        }) || annotated[0];
 
-      const grid = document.getElementById("hoursGrid");
-      grid.innerHTML = "";
+        document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
+        document.getElementById("nowSlot").textContent = fmtTime(current.start) + "–" + fmtTime(current.end);
 
-      annotated.forEach((row) => {
-        const isNow = now >= row.start && now < row.end;
-        const pct = span > 0 ? Math.max(12, Math.round(((row.dkk - minVal) / span) * 100)) : 50;
-
-        const item = document.createElement("div");
-        item.className = `hour-item tier-${row.tier}${isNow ? " is-now" : ""}`;
-        item.innerHTML = `
-          <div class="hour-top">
-            <span>${fmtTime(row.start)}${isNow ? " · Nu" : ""}</span>
-            <span>${fmtKr(row.dkk)}</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill ${row.tier}" style="width: ${pct}%"></div>
-          </div>
-        `;
-        grid.appendChild(item);
-      });
-    }
-
-    updateClock();
-    setInterval(updateClock, 15000);
-    loadPrices();
-  </script>
-</body>
-</html>
+        document.getElementById("cheapRangePrice").textContent = fmtRange(cheapItems);
+        document.getElementById("cheapSlots").textContent = formatCompactIntervals(
