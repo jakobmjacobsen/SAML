@@ -430,7 +430,7 @@
         <div class="module-header">
           <div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
-            <p class="module-sub">DK1 spotpris ekskl. moms &amp; afgifter</p>
+            <p class="module-sub">DK1 ca. inkl. afgifter, net &amp; moms</p>
           </div>
           <span class="badge">DK1</span>
         </div>
@@ -465,7 +465,7 @@
 
         <div id="detailsPanel" class="details-panel">
           <div class="details-top">
-            <span class="module-sub">DK1 døgnoversigt</span>
+            <span class="module-sub">Estimat inkl. afgifter, net &amp; 25 % moms</span>
             <button type="button" class="btn" id="refreshBtn">Opdater</button>
           </div>
           <div class="tier-groups">
@@ -494,6 +494,13 @@
   <script>
     (function () {
       const REGION = "DK1";
+      // Omtrentligt tillæg ekskl. moms for elafgift, system-/transmissions- og nettarif pr. kWh før 25 % moms
+      const EXTRA_BEFORE_VAT = 0.95;
+      const VAT_FACTOR = 1.25;
+
+      function toConsumerPrice(spotDkkPerKwh) {
+        return (spotDkkPerKwh + EXTRA_BEFORE_VAT) * VAT_FACTOR;
+      }
 
       function setActiveBox(el) {
         document.querySelectorAll("[data-selectable]").forEach(function (item) {
@@ -565,7 +572,7 @@
           return {
             start: new Date(row.time_start),
             end: new Date(row.time_end),
-            dkk: Number(row.DKK_per_kWh)
+            dkk: toConsumerPrice(Number(row.DKK_per_kWh))
           };
         });
       }
@@ -600,7 +607,7 @@
           return {
             start: start,
             end: end,
-            dkk: Number(rec.SpotPriceDKK) / 1000
+            dkk: toConsumerPrice(Number(rec.SpotPriceDKK) / 1000)
           };
         });
       }
@@ -640,55 +647,3 @@
               endHourDate.getHours() === 0 && g[g.length - 1].end.getDate() !== g[0].start.getDate()
                 ? "24"
                 : String(endHourDate.getHours()).padStart(2, "0");
-            return hStart === hEnd ? hStart : hStart + "–" + hEnd;
-          })
-          .join(", ");
-      }
-
-      function fmtKr(v) {
-        return v.toFixed(2).replace(".", ",") + " kr.";
-      }
-
-      function fmtTime(d) {
-        return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-      }
-
-      function fmtRange(list) {
-        if (!list.length) return "--";
-        const vals = list.map(function (x) { return x.dkk; });
-        const lo = Math.min.apply(null, vals);
-        const hi = Math.max.apply(null, vals);
-        return lo === hi ? fmtKr(lo) : fmtKr(lo) + "–" + fmtKr(hi);
-      }
-
-      function renderPrices(rows) {
-        if (!rows || !rows.length) return;
-
-        const now = new Date();
-        const values = rows.map(function (r) { return r.dkk; });
-        const minVal = Math.min.apply(null, values);
-        const maxVal = Math.max.apply(null, values);
-        const span = maxVal - minVal;
-        const cheapMax = minVal + span / 3;
-        const midMax = minVal + (span * 2) / 3;
-
-        const annotated = rows.map(function (r) {
-          let tier = "mid";
-          if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
-          else if (r.dkk > midMax) tier = "high";
-          return { start: r.start, end: r.end, dkk: r.dkk, tier: tier };
-        });
-
-        const cheapItems = annotated.filter(function (r) { return r.tier === "cheap"; });
-        const midItems = annotated.filter(function (r) { return r.tier === "mid"; });
-        const highItems = annotated.filter(function (r) { return r.tier === "high"; });
-
-        const current = annotated.find(function (r) {
-          return now >= r.start && now < r.end;
-        }) || annotated[0];
-
-        document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
-        document.getElementById("nowSlot").textContent = fmtTime(current.start) + "–" + fmtTime(current.end);
-
-        document.getElementById("cheapRangePrice").textContent = fmtRange(cheapItems);
-        document.getElementById("cheapSlots").textContent = formatCompactIntervals(
