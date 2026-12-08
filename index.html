@@ -426,40 +426,6 @@
       border-color: rgba(255, 255, 255, 0.24);
     }
 
-    .tier-groups {
-      display: grid;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .tier-row {
-      border-radius: 11px;
-      padding: 8px 10px;
-      font-size: 0.77rem;
-      line-height: 1.35;
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .tier-row.cheap {
-      border-color: rgba(46, 229, 157, 0.3);
-      background: rgba(46, 229, 157, 0.07);
-    }
-
-    .tier-row.mid {
-      border-color: rgba(255, 209, 102, 0.32);
-      background: rgba(255, 209, 102, 0.07);
-    }
-
-    .tier-row.high {
-      border-color: rgba(255, 92, 119, 0.32);
-      background: rgba(255, 92, 119, 0.07);
-    }
-
-    .tier-row.cheap strong { color: var(--good); }
-    .tier-row.mid strong { color: var(--mid); }
-    .tier-row.high strong { color: var(--high); }
-
     .hours-list {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -603,11 +569,6 @@
           <div class="details-top">
             <span class="module-sub">I dag · Estimat inkl. afgifter, net &amp; 25 % moms</span>
             <button type="button" class="btn" onclick="samlRefreshPrices(event)">Opdater</button>
-          </div>
-          <div class="tier-groups">
-            <div id="detailCheap" class="tier-row cheap"><strong>Billigst:</strong> --</div>
-            <div id="detailMid" class="tier-row mid"><strong>Mellem:</strong> --</div>
-            <div id="detailHigh" class="tier-row high"><strong>Høj:</strong> --</div>
           </div>
           <div id="hoursGrid" class="hours-list"></div>
 
@@ -870,114 +831,4 @@
       document.getElementById("midRangePrice").textContent = samlFmtRange(today.mid);
       document.getElementById("midSlots").textContent = samlFormatIntervals(today.mid);
 
-      document.getElementById("highRangePrice").textContent = samlFmtRange(today.high);
-      document.getElementById("highSlots").textContent = samlFormatIntervals(today.high);
-
-      document.getElementById("detailCheap").innerHTML =
-        "<strong>Billigst (" + samlFmtRange(today.cheap) + "):</strong> " + samlFormatIntervals(today.cheap);
-      document.getElementById("detailMid").innerHTML =
-        "<strong>Mellem (" + samlFmtRange(today.mid) + "):</strong> " + samlFormatIntervals(today.mid);
-      document.getElementById("detailHigh").innerHTML =
-        "<strong>Høj (" + samlFmtRange(today.high) + "):</strong> " + samlFormatIntervals(today.high);
-
-      samlRenderHoursIntoGrid(document.getElementById("hoursGrid"), today, true);
-      samlRenderTomorrow(tomorrowRows);
-
-      const st = document.getElementById("statusText");
-      if (st) {
-        st.textContent =
-          "Opdateret " +
-          new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) +
-          " · " +
-          sourceLabel;
-      }
-    }
-
-    async function samlFetchLiveDay(dateObj) {
-      const yyyy = dateObj.getFullYear();
-      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
-      const dd = String(dateObj.getDate()).padStart(2, "0");
-
-      try {
-        const u1 = "https://www.elprisenligenu.dk/api/v1/prices/" + yyyy + "/" + mm + "-" + dd + "_" + SAML_REGION + ".json";
-        const r1 = await fetch(u1, { cache: "no-store" });
-        if (r1.ok) {
-          const d1 = await r1.json();
-          if (Array.isArray(d1) && d1.length) {
-            return {
-              source: "elprisenligenu.dk",
-              rows: d1.map(function (row) {
-                return {
-                  start: new Date(row.time_start),
-                  end: new Date(row.time_end),
-                  dkk: samlToConsumerPrice(Number(row.DKK_per_kWh))
-                };
-              })
-            };
-          }
-        }
-      } catch (_) {}
-
-      try {
-        const next = new Date(dateObj);
-        next.setDate(next.getDate() + 1);
-        const nY = next.getFullYear();
-        const nM = String(next.getMonth() + 1).padStart(2, "0");
-        const nD = String(next.getDate()).padStart(2, "0");
-        const startStr = yyyy + "-" + mm + "-" + dd + "T00:00";
-        const endStr = nY + "-" + nM + "-" + nD + "T00:00";
-        const filterObj = { PriceArea: [SAML_REGION] };
-        const u2 =
-          "https://api.energidataservice.dk/dataset/Elspotprices?start=" +
-          encodeURIComponent(startStr) +
-          "&end=" +
-          encodeURIComponent(endStr) +
-          "&filter=" +
-          encodeURIComponent(JSON.stringify(filterObj)) +
-          "&sort=HourDK%20asc&limit=100";
-
-        const r2 = await fetch(u2, { cache: "no-store" });
-        if (r2.ok) {
-          const d2 = await r2.json();
-          const recs = d2.records || [];
-          if (recs.length) {
-            return {
-              source: "energidataservice.dk",
-              rows: recs.map(function (rec) {
-                const start = new Date(rec.HourDK);
-                const end = new Date(start.getTime() + 3600000);
-                return {
-                  start: start,
-                  end: end,
-                  dkk: samlToConsumerPrice(Number(rec.SpotPriceDKK) / 1000)
-                };
-              })
-            };
-          }
-        }
-      } catch (_) {}
-
-      return null;
-    }
-
-    async function samlLoadPrices() {
-      const st = document.getElementById("statusText");
-      if (st) st.textContent = "Henter DK1-priser...";
-
-      const now = new Date();
-      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-      const todayLive = await samlFetchLiveDay(now);
-      const tomorrowLive = await samlFetchLiveDay(tomorrow);
-
-      const todayRows = todayLive ? todayLive.rows : samlFallbackDay(now);
-      const sourceLabel = todayLive ? todayLive.source : "lokal backup-profil";
-      const tomorrowRows = tomorrowLive ? tomorrowLive.rows : null;
-
-      samlRenderPrices(todayRows, tomorrowRows, sourceLabel);
-    }
-
-    samlLoadPrices();
-  </script>
-</body>
-</html>
+      document.getElementById("
