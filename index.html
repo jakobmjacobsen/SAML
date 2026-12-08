@@ -566,3 +566,94 @@
     async function fetchDayPrices(dateObj) {
       const { yyyy, mm, dd } = formatDateParts(dateObj);
       const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${REGION}.json`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data.map((row) => ({
+        start: new Date(row.time_start),
+        end: new Date(row.time_end),
+        dkk: Number(row.DKK_per_kWh)
+      }));
+    }
+
+    async function loadPrices() {
+      const statusEl = document.getElementById("statusText");
+      statusEl.textContent = "Opdaterer DK1-priser...";
+      try {
+        const rows = await fetchDayPrices(new Date());
+        renderPrices(rows);
+        statusEl.textContent = `Opdateret kl. ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · elprisenligenu.dk`;
+      } catch (err) {
+        statusEl.textContent = `Kunne ikke hente priser (${err.message}).`;
+      }
+    }
+
+    function renderPrices(rows) {
+      if (!rows.length) return;
+
+      const now = new Date();
+      const values = rows.map((r) => r.dkk);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+
+      const current = rows.find((r) => now >= r.start && now < r.end) || rows[0];
+      const minRow = rows.find((r) => r.dkk === minVal);
+      const maxRow = rows.find((r) => r.dkk === maxVal);
+
+      const sorted = [...rows].sort((a, b) => a.dkk - b.dkk);
+      const cheapThreshold = sorted[Math.max(0, Math.floor(sorted.length * 0.25) - 1)].dkk;
+      const cheapSlots = rows.filter((r) => r.dkk <= cheapThreshold);
+
+      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
+      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+
+      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
+      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
+
+      document.getElementById("minPrice").textContent = fmtKr(minVal);
+      document.getElementById("minSlot").textContent = `${fmtTime(minRow.start)}–${fmtTime(minRow.end)}`;
+
+      document.getElementById("maxPrice").textContent = fmtKr(maxVal);
+      document.getElementById("maxSlot").textContent = `${fmtTime(maxRow.start)}–${fmtTime(maxRow.end)}`;
+
+      const cheapText = cheapSlots
+        .slice(0, 6)
+        .map((r) => `${fmtTime(r.start)}–${fmtTime(r.end)} (${fmtKr(r.dkk)})`)
+        .join(", ");
+
+      document.getElementById("cheapestSummary").innerHTML =
+        `<strong>Billigste tidspunkter (DK1):</strong> ${cheapText}`;
+
+      const grid = document.getElementById("hoursGrid");
+      grid.innerHTML = "";
+
+      rows.forEach((row) => {
+        const isNow = now >= row.start && now < row.end;
+        const isCheap = row.dkk <= cheapThreshold;
+        const pct = maxVal > minVal ? Math.max(10, Math.round(((row.dkk - minVal) / (maxVal - minVal)) * 100)) : 50;
+
+        let barClass = "mid";
+        if (isCheap) barClass = "cheap";
+        else if (pct > 75) barClass = "high";
+
+        const item = document.createElement("div");
+        item.className = `hour-item${isNow ? " is-now" : ""}${isCheap ? " is-cheap" : ""}`;
+        item.innerHTML = `
+          <div class="hour-top">
+            <span>${fmtTime(row.start)}${isNow ? " · Nu" : ""}</span>
+            <span>${fmtKr(row.dkk)}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${barClass}" style="width: ${pct}%"></div>
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadPrices();
+  </script>
+</body>
+</html>
