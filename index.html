@@ -524,7 +524,7 @@
         <div class="module-header">
           <div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
-            <p class="module-sub">DK1 · Pris inkl. afgifter, net &amp; moms</p>
+            <p id="sourceSub" class="module-sub">DK1 · Pris inkl. afgifter, net &amp; moms</p>
           </div>
           <span class="badge">DK1</span>
         </div>
@@ -673,71 +673,4 @@
       groups.push(current);
 
       return groups
-        .map(function (g) {
-          const hStart = String(g[0].start.getHours()).padStart(2, "0");
-          const endD = g[g.length - 1].end;
-          const hEnd =
-            endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
-              ? "24"
-              : String(endD.getHours()).padStart(2, "0");
-          return hStart === hEnd ? hStart : hStart + "–" + hEnd;
-        })
-        .join(", ");
-    }
-
-    function samlApplyNowTierFrame(tier) {
-      const nowCard = document.getElementById("nowCard");
-      const badge = document.getElementById("nowTierBadge");
-      const cheapCard = document.getElementById("cheapCard");
-      const midCard = document.getElementById("midCard");
-      const highCard = document.getElementById("highCard");
-
-      if (nowCard) {
-        nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-        nowCard.classList.add("tier-" + tier);
-      }
-
-      if (badge) {
-        if (tier === "cheap") badge.textContent = "Billigst";
-        else if (tier === "high") badge.textContent = "Høj";
-        else badge.textContent = "Mellem";
-      }
-
-      if (cheapCard) cheapCard.classList.toggle("is-current-tier", tier === "cheap");
-      if (midCard) midCard.classList.toggle("is-current-tier", tier === "mid");
-      if (highCard) highCard.classList.toggle("is-current-tier", tier === "high");
-    }
-
-    function samlAnnotateRows(rows) {
-      const vals = rows.map(function (r) { return r.dkk; });
-      const minVal = Math.min.apply(null, vals);
-      const maxVal = Math.max.apply(null, vals);
-      const span = maxVal - minVal;
-      const cheapMax = minVal + span / 3;
-      const midMax = minVal + (span * 2) / 3;
-
-      const items = rows.map(function (r) {
-        let tier = "mid";
-        if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
-        else if (r.dkk > midMax) tier = "high";
-        return { start: r.start, end: r.end, dkk: r.dkk, tier: tier };
-      });
-
-      return {
-        items: items,
-        minVal: minVal,
-        span: span,
-        cheap: items.filter(function (r) { return r.tier === "cheap"; }),
-        mid: items.filter(function (r) { return r.tier === "mid"; }),
-        high: items.filter(function (r) { return r.tier === "high"; })
-      };
-    }
-
-    function samlRenderHoursIntoGrid(gridEl, annotatedObj, markCurrentAndPast) {
-      if (!gridEl) return;
-      gridEl.innerHTML = "";
-      const now = new Date();
-      annotatedObj.items.forEach(function (row) {
-        const isNow = markCurrentAndPast && now >= row.start && now < row.end;
-        const isPast = markCurrentAndPast && !isNow && now >= row.end;
-        const
+        .map(function
