@@ -1,1 +1,652 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070911" />
+  <title>SAML — Husstandens Hub</title>
+  <style>
+    :root {
+      --bg: #070911;
+      --surface: #0e1322;
+      --surface-2: #141b30;
+      --text: #f3f6ff;
+      --muted: #9aa6c7;
+      --border: rgba(255, 255, 255, 0.09);
+      --neon-1: #00f5d4;
+      --neon-2: #7b61ff;
+      --neon-3: #ff2a85;
+      --good: #2ee59d;
+      --mid: #ffd166;
+      --high: #ff5c77;
+      --angle: 0deg;
+    }
 
+    @property --angle {
+      syntax: "<angle>";
+      initial-value: 0deg;
+      inherits: false;
+    }
+
+    @keyframes spinNeon {
+      to {
+        --angle: 360deg;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(123, 97, 255, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.12), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      padding: 18px 14px 48px;
+    }
+
+    .app {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    /* Bevægelig neonkant ved markering / fokus / aktiv tilstand */
+    .neon-selectable {
+      position: relative;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .neon-selectable::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 24px;
+      padding: 2px;
+      background: conic-gradient(
+        from var(--angle),
+        transparent 0%,
+        transparent 58%,
+        var(--neon-1) 72%,
+        var(--neon-2) 85%,
+        var(--neon-3) 95%,
+        var(--neon-1) 100%
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      animation: spinNeon 3.2s linear infinite;
+      filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.35));
+    }
+
+    .neon-selectable:hover::before,
+    .neon-selectable:focus-visible::before,
+    .neon-selectable.is-active::before {
+      opacity: 1;
+    }
+
+    .neon-selectable:hover,
+    .neon-selectable.is-active {
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 24px rgba(0, 245, 212, 0.12);
+    }
+
+    .neon-selectable:focus {
+      outline: none;
+    }
+
+    /* Header */
+    .header {
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.7rem;
+      letter-spacing: 0.14em;
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffffff, var(--neon-1));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .brand span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .members {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .member-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .member-pill.adult {
+      border-color: rgba(0, 245, 212, 0.28);
+    }
+
+    .member-pill.kid {
+      border-color: rgba(123, 97, 255, 0.32);
+    }
+
+    /* Grid til moduler */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      body {
+        padding: 28px 20px 60px;
+      }
+      .grid {
+        grid-template-columns: 1.35fr 0.65fr;
+        align-items: start;
+      }
+    }
+
+    .module {
+      padding: 20px;
+    }
+
+    .module-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .module-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .module-sub {
+      margin: 4px 0 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--neon-1);
+      border: 1px solid rgba(0, 245, 212, 0.28);
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn.is-selected {
+      background: rgba(0, 245, 212, 0.14);
+      border-color: var(--neon-1);
+      color: var(--neon-1);
+    }
+
+    /* Nøgletal for elpris */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 520px) {
+      .kpi-row {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-note {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .cheapest-box {
+      background: rgba(46, 229, 157, 0.08);
+      border: 1px solid rgba(46, 229, 157, 0.28);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .cheapest-box strong {
+      color: var(--good);
+    }
+
+    /* Time-søjler */
+    .hours-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 560px) {
+      .hours-list {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .hour-item {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+    }
+
+    .hour-item.is-now {
+      border-color: var(--neon-1);
+      box-shadow: inset 0 0 0 1px rgba(0, 245, 212, 0.25);
+    }
+
+    .hour-item.is-cheap {
+      background: rgba(46, 229, 157, 0.1);
+      border-color: rgba(46, 229, 157, 0.35);
+    }
+
+    .hour-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .tag-cheap {
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(46, 229, 157, 0.2);
+      color: var(--good);
+    }
+
+    .tag-now {
+      font-size: 0.68rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(0, 245, 212, 0.2);
+      color: var(--neon-1);
+    }
+
+    .bar-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--neon-2);
+    }
+
+    .bar-fill.cheap {
+      background: var(--good);
+    }
+
+    .bar-fill.mid {
+      background: var(--mid);
+    }
+
+    .bar-fill.high {
+      background: var(--high);
+    }
+
+    .status {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .placeholder-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .placeholder-list li {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .placeholder-list strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header neon-selectable" tabindex="0" data-selectable>
+      <div class="header-top">
+        <div class="brand">
+          <h1>SAML</h1>
+          <span>Husstandens side</span>
+        </div>
+        <div id="clock" class="badge">Indlæser tid...</div>
+      </div>
+      <div class="members" aria-label="Husstandens medlemmer">
+        <span class="member-pill adult">Jakob</span>
+        <span class="member-pill adult">Heidi</span>
+        <span class="member-pill kid">Rebekka</span>
+        <span class="member-pill kid">Benjamin</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="el-title">
+        <div class="module-head">
+          <div>
+            <h2 id="el-title" class="module-title">Modul 1 · Elpriser</h2>
+            <p class="module-sub">Dansk spotpris (kr./kWh ekskl. moms, afgifter &amp; nettarif)</p>
+          </div>
+          <span class="badge">DK1 / DK2</span>
+        </div>
+
+        <div class="controls" role="group" aria-label="Prisområde">
+          <button type="button" class="btn is-selected" data-region="DK1">Vestdanmark (DK1)</button>
+          <button type="button" class="btn" data-region="DK2">Østdanmark (DK2)</button>
+          <button type="button" class="btn" id="refreshBtn">Opdater nu</button>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="kpi-label">Pris lige nu</div>
+            <div id="nowPrice" class="kpi-value">--</div>
+            <div id="nowSlot" class="kpi-note">Venter på data</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Billigste i dag</div>
+            <div id="minPrice" class="kpi-value">--</div>
+            <div id="minSlot" class="kpi-note">--</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Dyreste i dag</div>
+            <div id="maxPrice" class="kpi-value">--</div>
+            <div id="maxSlot" class="kpi-note">--</div>
+          </div>
+        </div>
+
+        <div id="cheapestSummary" class="cheapest-box">
+          Beregner hvornår strømmen er billigst i løbet af dagen...
+        </div>
+
+        <div id="hoursGrid" class="hours-list"></div>
+        <div id="statusText" class="status">Henter elpriser...</div>
+      </section>
+
+      <aside class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="next-title">
+        <div class="module-head">
+          <div>
+            <h2 id="next-title" class="module-title">Næste moduler</h2>
+            <p class="module-sub">Klar til at bygge videre på SAML</p>
+          </div>
+          <span class="badge">Modulær</span>
+        </div>
+        <ul class="placeholder-list">
+          <li>
+            <strong>Modul 2 · Madplan &amp; indkøb</strong>
+            Ugens aftensmad for Jakob, Heidi, Rebekka og Benjamin.
+          </li>
+          <li>
+            <strong>Modul 3 · Ugeplan &amp; huskelister</strong>
+            Fritid, aftaler og ting, der skal huskes.
+          </li>
+          <li>
+            <strong>Tryk eller klik på et modul</strong>
+            Prøv at markere et kort for at se den bevægelige neonkant i aktion.
+          </li>
+        </ul>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      region: "DK1",
+      prices: []
+    };
+
+    // Gør bokse nemme at markere med både mus og touch/tastatur
+    document.querySelectorAll("[data-selectable]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        document.querySelectorAll("[data-selectable]").forEach((item) => item.classList.remove("is-active"));
+        el.classList.add("is-active");
+      });
+    });
+
+    // Region-knapper
+    document.querySelectorAll("[data-region]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-region]").forEach((b) => b.classList.remove("is-selected"));
+        btn.classList.add("is-selected");
+        state.region = btn.dataset.region;
+        loadPrices();
+      });
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadPrices);
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock").textContent = now.toLocaleTimeString("da-DK", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function formatDateParts(date) {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, "0");
+      const dd = String(date.getDate()).padStart(2, "0");
+      return { yyyy, mm, dd };
+    }
+
+    // Henter spotpriser fra elprisenligenu.dk (DKR pr. kWh)
+    async function fetchDayPrices(dateObj, region) {
+      const { yyyy, mm, dd } = formatDateParts(dateObj);
+      const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${region}.json`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Kunne ikke hente data (${res.status})`);
+      const data = await res.json();
+      return data.map((row) => ({
+        start: new Date(row.time_start),
+        end: new Date(row.time_end),
+        dkk: Number(row.DKK_per_kWh)
+      }));
+    }
+
+    async function loadPrices() {
+      const statusEl = document.getElementById("statusText");
+      statusEl.textContent = `Henter ${state.region}-priser...`;
+
+      try {
+        const today = new Date();
+        const rows = await fetchDayPrices(today, state.region);
+        state.prices = rows;
+        renderPrices(rows);
+        statusEl.textContent = `Opdateret ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · Kilde: elprisenligenu.dk`;
+      } catch (err) {
+        statusEl.textContent = `Kunne ikke indlæse live-priser lige nu (${err.message}). Prøv "Opdater nu" om et øjeblik.`;
+      }
+    }
+
+    function renderPrices(rows) {
+      if (!rows.length) return;
+
+      const now = new Date();
+      const values = rows.map((r) => r.dkk);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+
+      // Find nuværende periode
+      const current = rows.find((r) => now >= r.start && now < r.end) || rows[0];
+
+      // Definer "billigste timer" som de laveste ~25% priser (eller tæt på minimum)
+      const sorted = [...rows].sort((a, b) => a.dkk - b.dkk);
+      const cheapThreshold = sorted[Math.max(0, Math.floor(sorted.length * 0.25) - 1)].dkk;
+      const cheapSlots = rows.filter((r) => r.dkk <= cheapThreshold);
+
+      const minRow = rows.find((r) => r.dkk === minVal);
+      const maxRow = rows.find((r) => r.dkk === maxVal);
+
+      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
+      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+
+      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
+      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
+
+      document.getElementById("minPrice").textContent = fmtKr(minVal);
+      document.getElementById("minSlot").textContent = `${fmtTime(minRow.start)}–${fmtTime(minRow.end)}`;
+
+      document.getElementById("maxPrice").textContent = fmtKr(maxVal);
+      document.getElementById("maxSlot").textContent = `${fmtTime(maxRow.start)}–${fmtTime(maxRow.end)}`;
+
+      const cheapIntervals = cheapSlots
+        .slice(0, 6)
+        .map((r) => `${fmtTime(r.start)}–${fmtTime(r.end)} (${fmtKr(r.dkk)})`)
+        .join(", ");
+
+      document.getElementById("cheapestSummary").innerHTML =
+        `<strong>Billigst i dag:</strong> Strømmen ligger lavest omkring <strong>${fmtTime(minRow.start)}–${fmtTime(minRow.end)}</strong>. Andre billige tidspunkter: ${cheapIntervals}.`;
+
+      const grid = document.getElementById("hoursGrid");
+      grid.innerHTML = "";
+
+      rows.forEach((row) => {
+        const isNow = now >= row.start && now < row.end;
+        const isCheap = row.dkk <= cheapThreshold;
+        const pct = maxVal > minVal ? Math.max(10, Math.round(((row.dkk - minVal) / (maxVal - minVal)) * 100)) : 50;
+
+        let barClass = "mid";
+        if (isCheap) barClass = "cheap";
+        else if (pct > 75) barClass = "high";
+
+        const item = document.createElement("div");
+        item.className = `hour-item${isNow ? " is-now" : ""}${isCheap ? " is-cheap" : ""}`;
+        item.innerHTML = `
+          <div class="hour-top">
+            <span>${fmtTime(row.start)}</span>
+            <span>${fmtKr(row.dkk)}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${barClass}" style="width: ${pct}%"></div>
+          </div>
+          <div>
+            ${isNow ? '<span class="tag-now">Lige nu</span>' : ""}
+            ${isCheap ? '<span class="tag-cheap">Billig</span>' : ""}
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadPrices();
+  </script>
+</body>
+</html>
