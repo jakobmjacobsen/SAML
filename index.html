@@ -193,6 +193,55 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .now-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tier-pill {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+
+    /* Ramme omkring "Lige nu" afhængigt af prisgruppen */
+    .now-card.tier-cheap {
+      border: 2px solid var(--good);
+      background: rgba(46, 229, 157, 0.11);
+      box-shadow: 0 0 16px rgba(46, 229, 157, 0.22);
+    }
+    .now-card.tier-cheap .tier-pill {
+      background: rgba(46, 229, 157, 0.2);
+      color: var(--good);
+    }
+
+    .now-card.tier-mid {
+      border: 2px solid var(--mid);
+      background: rgba(255, 209, 102, 0.11);
+      box-shadow: 0 0 16px rgba(255, 209, 102, 0.22);
+    }
+    .now-card.tier-mid .tier-pill {
+      background: rgba(255, 209, 102, 0.22);
+      color: var(--mid);
+    }
+
+    .now-card.tier-high {
+      border: 2px solid var(--high);
+      background: rgba(255, 92, 119, 0.12);
+      box-shadow: 0 0 16px rgba(255, 92, 119, 0.24);
+    }
+    .now-card.tier-high .tier-pill {
+      background: rgba(255, 92, 119, 0.22);
+      color: var(--high);
     }
 
     .stat-card.cheap-card {
@@ -208,6 +257,20 @@
     .stat-card.exp-card {
       border-color: rgba(255, 92, 119, 0.34);
       background: rgba(255, 92, 119, 0.06);
+    }
+
+    /* Ekstra fremhævet ramme på den gruppe som "Lige nu" falder ind under */
+    .stat-card.is-current-tier.cheap-card {
+      border: 2px solid var(--good);
+      box-shadow: 0 0 12px rgba(46, 229, 157, 0.22);
+    }
+    .stat-card.is-current-tier.mid-card {
+      border: 2px solid var(--mid);
+      box-shadow: 0 0 12px rgba(255, 209, 102, 0.22);
+    }
+    .stat-card.is-current-tier.exp-card {
+      border: 2px solid var(--high);
+      box-shadow: 0 0 12px rgba(255, 92, 119, 0.24);
     }
 
     .stat-label {
@@ -436,22 +499,25 @@
         </div>
 
         <div class="summary-grid">
-          <div class="stat-card">
-            <div class="stat-label">Lige nu</div>
+          <div id="nowCard" class="stat-card now-card">
+            <div class="now-top">
+              <span class="stat-label">Lige nu</span>
+              <span id="nowTierBadge" class="tier-pill">--</span>
+            </div>
             <div id="nowPrice" class="stat-val">--</div>
             <div id="nowSlot" class="stat-sub">--:--</div>
           </div>
-          <div class="stat-card cheap-card">
+          <div id="cheapCard" class="stat-card cheap-card">
             <div class="stat-label">Billigst</div>
             <div id="cheapRangePrice" class="stat-val">--</div>
             <div id="cheapSlots" class="stat-slots">--</div>
           </div>
-          <div class="stat-card mid-card">
+          <div id="midCard" class="stat-card mid-card">
             <div class="stat-label">Mellem</div>
             <div id="midRangePrice" class="stat-val">--</div>
             <div id="midSlots" class="stat-slots">--</div>
           </div>
-          <div class="stat-card exp-card">
+          <div id="highCard" class="stat-card exp-card">
             <div class="stat-label">Høj</div>
             <div id="highRangePrice" class="stat-val">--</div>
             <div id="highSlots" class="stat-slots">--</div>
@@ -588,6 +654,29 @@
         .join(", ");
     }
 
+    function samlApplyNowTierFrame(tier) {
+      const nowCard = document.getElementById("nowCard");
+      const badge = document.getElementById("nowTierBadge");
+      const cheapCard = document.getElementById("cheapCard");
+      const midCard = document.getElementById("midCard");
+      const highCard = document.getElementById("highCard");
+
+      if (nowCard) {
+        nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
+        nowCard.classList.add("tier-" + tier);
+      }
+
+      if (badge) {
+        if (tier === "cheap") badge.textContent = "Billigst";
+        else if (tier === "high") badge.textContent = "Høj";
+        else badge.textContent = "Mellem";
+      }
+
+      if (cheapCard) cheapCard.classList.toggle("is-current-tier", tier === "cheap");
+      if (midCard) midCard.classList.toggle("is-current-tier", tier === "mid");
+      if (highCard) highCard.classList.toggle("is-current-tier", tier === "high");
+    }
+
     function samlRenderPrices(rows, sourceLabel) {
       if (!rows || !rows.length) return;
       const now = new Date();
@@ -613,133 +702,12 @@
         return now >= r.start && now < r.end;
       }) || annotated[0];
 
+      samlApplyNowTierFrame(current.tier);
+
       document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
       document.getElementById("nowSlot").textContent = samlFmtTime(current.start) + "–" + samlFmtTime(current.end);
 
       document.getElementById("cheapRangePrice").textContent = samlFmtRange(cheapItems);
       document.getElementById("cheapSlots").textContent = samlFormatIntervals(cheapItems);
 
-      document.getElementById("midRangePrice").textContent = samlFmtRange(midItems);
-      document.getElementById("midSlots").textContent = samlFormatIntervals(midItems);
-
-      document.getElementById("highRangePrice").textContent = samlFmtRange(highItems);
-      document.getElementById("highSlots").textContent = samlFormatIntervals(highItems);
-
-      document.getElementById("detailCheap").innerHTML =
-        "<strong>Billigst (" + samlFmtRange(cheapItems) + "):</strong> " + samlFormatIntervals(cheapItems);
-      document.getElementById("detailMid").innerHTML =
-        "<strong>Mellem (" + samlFmtRange(midItems) + "):</strong> " + samlFormatIntervals(midItems);
-      document.getElementById("detailHigh").innerHTML =
-        "<strong>Høj (" + samlFmtRange(highItems) + "):</strong> " + samlFormatIntervals(highItems);
-
-      const grid = document.getElementById("hoursGrid");
-      grid.innerHTML = "";
-      annotated.forEach(function (row) {
-        const isNow = now >= row.start && now < row.end;
-        const pct = span > 0 ? Math.max(12, Math.round(((row.dkk - minVal) / span) * 100)) : 50;
-        const item = document.createElement("div");
-        item.className = "hour-item tier-" + row.tier + (isNow ? " is-now" : "");
-        item.innerHTML =
-          '<div class="hour-top"><span>' +
-          samlFmtTime(row.start) +
-          (isNow ? " · Nu" : "") +
-          "</span><span>" +
-          samlFmtKr(row.dkk) +
-          '</span></div><div class="bar-track"><div class="bar-fill ' +
-          row.tier +
-          '" style="width: ' +
-          pct +
-          '%"></div></div>';
-        grid.appendChild(item);
-      });
-
-      const st = document.getElementById("statusText");
-      if (st) {
-        st.textContent =
-          "Opdateret " +
-          new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) +
-          " · " +
-          sourceLabel;
-      }
-    }
-
-    async function samlFetchDay(dateObj) {
-      const yyyy = dateObj.getFullYear();
-      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
-      const dd = String(dateObj.getDate()).padStart(2, "0");
-
-      try {
-        const u1 = "https://www.elprisenligenu.dk/api/v1/prices/" + yyyy + "/" + mm + "-" + dd + "_" + SAML_REGION + ".json";
-        const r1 = await fetch(u1, { cache: "no-store" });
-        if (r1.ok) {
-          const d1 = await r1.json();
-          if (Array.isArray(d1) && d1.length) {
-            return {
-              source: "elprisenligenu.dk",
-              rows: d1.map(function (row) {
-                return {
-                  start: new Date(row.time_start),
-                  end: new Date(row.time_end),
-                  dkk: samlToConsumerPrice(Number(row.DKK_per_kWh))
-                };
-              })
-            };
-          }
-        }
-      } catch (_) {}
-
-      try {
-        const next = new Date(dateObj);
-        next.setDate(next.getDate() + 1);
-        const nY = next.getFullYear();
-        const nM = String(next.getMonth() + 1).padStart(2, "0");
-        const nD = String(next.getDate()).padStart(2, "0");
-        const startStr = yyyy + "-" + mm + "-" + dd + "T00:00";
-        const endStr = nY + "-" + nM + "-" + nD + "T00:00";
-        const filterObj = { PriceArea: [SAML_REGION] };
-        const u2 =
-          "https://api.energidataservice.dk/dataset/Elspotprices?start=" +
-          encodeURIComponent(startStr) +
-          "&end=" +
-          encodeURIComponent(endStr) +
-          "&filter=" +
-          encodeURIComponent(JSON.stringify(filterObj)) +
-          "&sort=HourDK%20asc&limit=100";
-
-        const r2 = await fetch(u2, { cache: "no-store" });
-        if (r2.ok) {
-          const d2 = await r2.json();
-          const recs = d2.records || [];
-          if (recs.length) {
-            return {
-              source: "energidataservice.dk",
-              rows: recs.map(function (rec) {
-                const start = new Date(rec.HourDK);
-                const end = new Date(start.getTime() + 3600000);
-                return {
-                  start: start,
-                  end: end,
-                  dkk: samlToConsumerPrice(Number(rec.SpotPriceDKK) / 1000)
-                };
-              })
-            };
-          }
-        }
-      } catch (_) {}
-
-      return { source: "lokal backup-profil", rows: samlFallbackDay(dateObj) };
-    }
-
-    async function samlLoadPrices() {
-      const st = document.getElementById("statusText");
-      if (st) st.textContent = "Henter DK1-priser...";
-      const res = await samlFetchDay(new Date());
-      samlRenderPrices(res.rows, res.source);
-    }
-
-    samlUpdateClock();
-    setInterval(samlUpdateClock, 15000);
-    samlLoadPrices();
-  </script>
-</body>
-</html>
+      document.getElementById("midRangePrice").textC
