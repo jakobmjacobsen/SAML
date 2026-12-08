@@ -56,7 +56,6 @@
       margin: 0 auto;
     }
 
-    /* Bevægelig neonkant ved markering / fokus / aktiv tilstand */
     .neon-selectable {
       position: relative;
       border-radius: 22px;
@@ -107,7 +106,6 @@
       outline: none;
     }
 
-    /* Header */
     .header {
       padding: 18px 20px;
       margin-bottom: 16px;
@@ -170,7 +168,6 @@
       border-color: rgba(123, 97, 255, 0.32);
     }
 
-    /* Grid til moduler */
     .grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -189,10 +186,6 @@
 
     .module {
       padding: 18px 20px;
-    }
-
-    .power-box {
-      cursor: pointer;
     }
 
     .power-header {
@@ -226,7 +219,6 @@
       white-space: nowrap;
     }
 
-    /* Kompakt 4-felters oversigt: Nu, Billigst, Mellem, Høj */
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -293,21 +285,33 @@
       color: var(--muted);
     }
 
-    .expand-hint {
+    .expand-bar {
       margin-top: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 0.78rem;
+      gap: 10px;
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
-    .expand-pill {
+    .toggle-btn {
+      appearance: none;
+      border: 1px solid rgba(0, 245, 212, 0.35);
+      background: rgba(0, 245, 212, 0.12);
       color: var(--neon-1);
-      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
     }
 
-    /* Udfoldet detaljedel */
+    .toggle-btn:hover {
+      background: rgba(0, 245, 212, 0.2);
+    }
+
     .details-panel {
       display: none;
       margin-top: 16px;
@@ -338,6 +342,7 @@
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .btn:hover {
@@ -493,10 +498,9 @@
     <main class="grid">
       <section
         id="powerBox"
-        class="module power-box neon-selectable"
+        class="module neon-selectable"
         tabindex="0"
         data-selectable
-        aria-expanded="false"
         aria-labelledby="el-title"
       >
         <div class="power-header">
@@ -530,9 +534,9 @@
           </div>
         </div>
 
-        <div class="expand-hint">
-          <span>Tryk på boksen for timeoversigt</span>
-          <span id="expandLabel" class="expand-pill">Åbn ▾</span>
+        <div class="expand-bar">
+          <span>Flere detaljer og timeoversigt</span>
+          <button type="button" id="togglePowerBtn" class="toggle-btn" aria-expanded="false">Åbn ▾</button>
         </div>
 
         <div id="detailsPanel" class="details-panel">
@@ -575,19 +579,31 @@
   <script>
     const REGION = "DK1";
 
+    function setActiveBox(el) {
+      document.querySelectorAll("[data-selectable]").forEach((item) => item.classList.remove("is-active"));
+      if (el) el.classList.add("is-active");
+    }
+
+    function togglePowerDetails(forceState) {
+      const box = document.getElementById("powerBox");
+      const btn = document.getElementById("togglePowerBtn");
+      const nextOpen = typeof forceState === "boolean" ? forceState : !box.classList.contains("is-open");
+      box.classList.toggle("is-open", nextOpen);
+      btn.setAttribute("aria-expanded", String(nextOpen));
+      btn.textContent = nextOpen ? "Luk ▴" : "Åbn ▾";
+      setActiveBox(box);
+    }
+
     document.querySelectorAll("[data-selectable]").forEach((el) => {
       el.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
-
-        document.querySelectorAll("[data-selectable]").forEach((item) => item.classList.remove("is-active"));
-        el.classList.add("is-active");
-
-        if (el.id === "powerBox") {
-          const isOpen = el.classList.toggle("is-open");
-          el.setAttribute("aria-expanded", String(isOpen));
-          document.getElementById("expandLabel").textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-        }
+        setActiveBox(el);
       });
+    });
+
+    document.getElementById("togglePowerBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePowerDetails();
     });
 
     document.getElementById("refreshBtn").addEventListener("click", (e) => {
@@ -611,12 +627,13 @@
       };
     }
 
-    async function fetchDayPrices(dateObj) {
+    async function fetchFromElprisenLigeNu(dateObj) {
       const { yyyy, mm, dd } = formatDateParts(dateObj);
       const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${REGION}.json`;
       const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`elprisenligenu (${res.status})`);
       const data = await res.json();
+      if (!Array.isArray(data) || !data.length) throw new Error("tomt datasæt");
       return data.map((row) => ({
         start: new Date(row.time_start),
         end: new Date(row.time_end),
@@ -624,7 +641,43 @@
       }));
     }
 
-    // Samler sammenhængende rækker til smarte intervaller, f.eks. "00–04" eller "17–19"
+    async function fetchFromEnergiDataService(dateObj) {
+      const { yyyy, mm, dd } = formatDateParts(dateObj);
+      const startStr = `${yyyy}-${mm}-${dd}T00:00`;
+      const nextDay = new Date(dateObj);
+      nextDay.setDate(nextDay.getDate() + 1);
+      const n = formatDateParts(nextDay);
+      const endStr = `${n.yyyy}-${n.mm}-${n.dd}T00:00`;
+
+      const url = `https://api.energidataservice.dk/dataset/Elspotprices?start=${encodeURIComponent(startStr)}&end=${encodeURIComponent(endStr)}&filter=${encodeURIComponent(JSON.stringify({ PriceArea: [REGION] }))}&sort=HourDK%20asc&limit=100`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`energidataservice (${res.status})`);
+      const json = await res.json();
+      const records = json.records || [];
+      if (!records.length) throw new Error("ingen rækker");
+
+      return records.map((rec) => {
+        const start = new Date(rec.HourDK);
+        const end = new Date(start.getTime() + 60 * 60 * 1000);
+        const mwh = Number(rec.SpotPriceDKK);
+        return {
+          start,
+          end,
+          dkk: mwh / 1000
+        };
+      });
+    }
+
+    async function fetchDayPrices(dateObj) {
+      try {
+        const rows = await fetchFromElprisenLigeNu(dateObj);
+        return { rows, source: "elprisenligenu.dk" };
+      } catch (err1) {
+        const rows = await fetchFromEnergiDataService(dateObj);
+        return { rows, source: "energidataservice.dk" };
+      }
+    }
+
     function formatCompactIntervals(items) {
       if (!items.length) return "Ingen";
       const groups = [];
@@ -658,9 +711,9 @@
       const statusEl = document.getElementById("statusText");
       statusEl.textContent = "Opdaterer DK1-priser...";
       try {
-        const rows = await fetchDayPrices(new Date());
+        const { rows, source } = await fetchDayPrices(new Date());
         renderPrices(rows);
-        statusEl.textContent = `Opdateret kl. ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · elprisenligenu.dk`;
+        statusEl.textContent = `Opdateret kl. ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · Kilde: ${source}`;
       } catch (err) {
         statusEl.textContent = `Kunne ikke hente priser (${err.message}).`;
       }
@@ -674,7 +727,6 @@
       const minVal = Math.min(...values);
       const maxVal = Math.max(...values);
 
-      // Opdel i 3 lige store pris-niveauer ud fra spændet mellem laveste og højeste pris i dag
       const span = maxVal - minVal;
       const cheapMax = minVal + span / 3;
       const midMax = minVal + (span * 2) / 3;
