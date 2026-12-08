@@ -641,7 +641,7 @@
     }
 
     function samlFmtKr(v) {
-      return v.toFixed(2).replace(".", ",") + " kr.";
+      return Number(v).toFixed(2).replace(".", ",") + " kr.";
     }
 
     function samlFmtTime(d) {
@@ -650,9 +650,12 @@
 
     function samlFmtRange(list) {
       if (!list || !list.length) return "--";
-      const vals = list.map(function (x) { return x.dkk; });
-      const lo = Math.min(...vals);
-      const hi = Math.max(...vals);
+      let lo = list[0].dkk;
+      let hi = list[0].dkk;
+      for (let i = 1; i < list.length; i++) {
+        if (list[i].dkk < lo) lo = list[i].dkk;
+        if (list[i].dkk > hi) hi = list[i].dkk;
+      }
       return lo === hi ? samlFmtKr(lo) : samlFmtKr(lo) + "–" + samlFmtKr(hi);
     }
 
@@ -709,9 +712,12 @@
     }
 
     function samlAnnotateRows(rows) {
-      const vals = rows.map(function (r) { return r.dkk; });
-      const minVal = Math.min(...vals);
-      const maxVal = Math.max(...vals);
+      let minVal = rows[0].dkk;
+      let maxVal = rows[0].dkk;
+      for (let i = 1; i < rows.length; i++) {
+        if (rows[i].dkk < minVal) minVal = rows[i].dkk;
+        if (rows[i].dkk > maxVal) maxVal = rows[i].dkk;
+      }
       const span = maxVal - minVal;
       const cheapMax = minVal + span / 3;
       const midMax = minVal + (span * 2) / 3;
@@ -788,6 +794,4 @@
 
       if (banner) {
         banner.innerHTML =
-          '<div class="tomorrow-title">I morgen</div>' +
-          '<div class="tomorrow-tiers">' +
-          '<div class="tm-tier cheap"><span class
+          '<div class="tomorrow-title
