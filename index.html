@@ -52,7 +52,7 @@
     }
 
     .app {
-      max-width: 1040px;
+      max-width: 960px;
       margin: 0 auto;
     }
 
@@ -110,10 +110,10 @@
     /* Header */
     .header {
       padding: 18px 20px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .header-top {
@@ -182,37 +182,41 @@
         padding: 28px 20px 60px;
       }
       .grid {
-        grid-template-columns: 1.35fr 0.65fr;
+        grid-template-columns: 1.2fr 0.8fr;
         align-items: start;
       }
     }
 
     .module {
-      padding: 20px;
+      padding: 18px 20px;
     }
 
-    .module-head {
+    .power-box {
+      cursor: pointer;
+    }
+
+    .power-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 10px;
+      margin-bottom: 14px;
     }
 
     .module-title {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       font-weight: 700;
     }
 
     .module-sub {
-      margin: 4px 0 0;
-      font-size: 0.84rem;
+      margin: 3px 0 0;
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
     .badge {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 999px;
@@ -222,11 +226,87 @@
       white-space: nowrap;
     }
 
-    .controls {
+    /* Kompakt 3-felters oversigt */
+    .summary-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 460px) {
+      .summary-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 15px;
+      padding: 12px;
+    }
+
+    .stat-card.cheap-card {
+      border-color: rgba(46, 229, 157, 0.32);
+      background: rgba(46, 229, 157, 0.06);
+    }
+
+    .stat-card.exp-card {
+      border-color: rgba(255, 92, 119, 0.28);
+      background: rgba(255, 92, 119, 0.05);
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .expand-hint {
+      margin-top: 12px;
       display: flex;
-      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .expand-pill {
+      color: var(--neon-1);
+      font-weight: 600;
+    }
+
+    /* Udfoldet detaljedel */
+    .details-panel {
+      display: none;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .power-box.is-open .details-panel {
+      display: block;
+    }
+
+    .details-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      margin-bottom: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
     }
 
     .btn {
@@ -234,85 +314,38 @@
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
-      padding: 8px 12px;
-      border-radius: 12px;
-      font-size: 0.84rem;
+      padding: 7px 12px;
+      border-radius: 11px;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .btn:hover {
       border-color: rgba(255, 255, 255, 0.24);
     }
 
-    .btn.is-selected {
-      background: rgba(0, 245, 212, 0.14);
-      border-color: var(--neon-1);
-      color: var(--neon-1);
-    }
-
-    /* Nøgletal for elpris */
-    .kpi-row {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    @media (min-width: 520px) {
-      .kpi-row {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 16px;
-      padding: 14px;
-    }
-
-    .kpi-label {
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .kpi-value {
-      font-size: 1.35rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-
-    .kpi-note {
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .cheapest-box {
+    .cheapest-note {
       background: rgba(46, 229, 157, 0.08);
-      border: 1px solid rgba(46, 229, 157, 0.28);
-      border-radius: 16px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      font-size: 0.88rem;
-      line-height: 1.45;
+      border: 1px solid rgba(46, 229, 157, 0.25);
+      border-radius: 13px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.83rem;
+      line-height: 1.4;
     }
 
-    .cheapest-box strong {
+    .cheapest-note strong {
       color: var(--good);
     }
 
-    /* Time-søjler */
     .hours-list {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
 
-    @media (min-width: 560px) {
+    @media (min-width: 540px) {
       .hours-list {
         grid-template-columns: repeat(3, 1fr);
       }
@@ -321,49 +354,31 @@
     .hour-item {
       background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 12px;
-      padding: 9px 11px;
+      border-radius: 11px;
+      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      font-size: 0.82rem;
+      gap: 4px;
+      font-size: 0.78rem;
     }
 
     .hour-item.is-now {
       border-color: var(--neon-1);
-      box-shadow: inset 0 0 0 1px rgba(0, 245, 212, 0.25);
     }
 
     .hour-item.is-cheap {
-      background: rgba(46, 229, 157, 0.1);
       border-color: rgba(46, 229, 157, 0.35);
+      background: rgba(46, 229, 157, 0.08);
     }
 
     .hour-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
       font-weight: 700;
     }
 
-    .tag-cheap {
-      font-size: 0.68rem;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(46, 229, 157, 0.2);
-      color: var(--good);
-    }
-
-    .tag-now {
-      font-size: 0.68rem;
-      padding: 2px 6px;
-      border-radius: 999px;
-      background: rgba(0, 245, 212, 0.2);
-      color: var(--neon-1);
-    }
-
     .bar-track {
-      height: 5px;
+      height: 4px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
@@ -388,9 +403,9 @@
     }
 
     .status {
-      font-size: 0.84rem;
+      font-size: 0.76rem;
       color: var(--muted);
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .placeholder-list {
@@ -406,7 +421,7 @@
       border-radius: 14px;
       background: var(--surface-2);
       border: 1px dashed rgba(255, 255, 255, 0.14);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--muted);
     }
 
@@ -425,7 +440,7 @@
           <h1>SAML</h1>
           <span>Husstandens side</span>
         </div>
-        <div id="clock" class="badge">Indlæser tid...</div>
+        <div id="clock" class="badge">--:--</div>
       </div>
       <div class="members" aria-label="Husstandens medlemmer">
         <span class="member-pill adult">Jakob</span>
@@ -436,49 +451,58 @@
     </header>
 
     <main class="grid">
-      <section class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="el-title">
-        <div class="module-head">
+      <section
+        id="powerBox"
+        class="module power-box neon-selectable"
+        tabindex="0"
+        data-selectable
+        aria-expanded="false"
+        aria-labelledby="el-title"
+      >
+        <div class="power-header">
           <div>
-            <h2 id="el-title" class="module-title">Modul 1 · Elpriser</h2>
-            <p class="module-sub">Dansk spotpris (kr./kWh ekskl. moms, afgifter &amp; nettarif)</p>
+            <h2 id="el-title" class="module-title">Elpriser · Vest (DK1)</h2>
+            <p class="module-sub">Spotpris ekskl. moms, afgifter &amp; nettarif</p>
           </div>
-          <span class="badge">DK1 / DK2</span>
+          <span class="badge">DK1</span>
         </div>
 
-        <div class="controls" role="group" aria-label="Prisområde">
-          <button type="button" class="btn is-selected" data-region="DK1">Vestdanmark (DK1)</button>
-          <button type="button" class="btn" data-region="DK2">Østdanmark (DK2)</button>
-          <button type="button" class="btn" id="refreshBtn">Opdater nu</button>
-        </div>
-
-        <div class="kpi-row">
-          <div class="kpi">
-            <div class="kpi-label">Pris lige nu</div>
-            <div id="nowPrice" class="kpi-value">--</div>
-            <div id="nowSlot" class="kpi-note">Venter på data</div>
+        <div class="summary-3">
+          <div class="stat-card">
+            <div class="stat-label">Lige nu</div>
+            <div id="nowPrice" class="stat-val">--</div>
+            <div id="nowSlot" class="stat-sub">--:--</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">Billigste i dag</div>
-            <div id="minPrice" class="kpi-value">--</div>
-            <div id="minSlot" class="kpi-note">--</div>
+          <div class="stat-card cheap-card">
+            <div class="stat-label">Billigst i dag</div>
+            <div id="minPrice" class="stat-val">--</div>
+            <div id="minSlot" class="stat-sub">--:--</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">Dyreste i dag</div>
-            <div id="maxPrice" class="kpi-value">--</div>
-            <div id="maxSlot" class="kpi-note">--</div>
+          <div class="stat-card exp-card">
+            <div class="stat-label">Dyrest i dag</div>
+            <div id="maxPrice" class="stat-val">--</div>
+            <div id="maxSlot" class="stat-sub">--:--</div>
           </div>
         </div>
 
-        <div id="cheapestSummary" class="cheapest-box">
-          Beregner hvornår strømmen er billigst i løbet af dagen...
+        <div class="expand-hint">
+          <span>Tryk på boksen for flere detaljer</span>
+          <span id="expandLabel" class="expand-pill">Åbn ▾</span>
         </div>
 
-        <div id="hoursGrid" class="hours-list"></div>
-        <div id="statusText" class="status">Henter elpriser...</div>
+        <div id="detailsPanel" class="details-panel">
+          <div class="details-top">
+            <span class="module-sub">Døgnets timer for DK1</span>
+            <button type="button" class="btn" id="refreshBtn">Opdater priser</button>
+          </div>
+          <div id="cheapestSummary" class="cheapest-note">Indlæser billige tidspunkter...</div>
+          <div id="hoursGrid" class="hours-list"></div>
+          <div id="statusText" class="status">Henter DK1-priser...</div>
+        </div>
       </section>
 
       <aside class="module neon-selectable" tabindex="0" data-selectable aria-labelledby="next-title">
-        <div class="module-head">
+        <div class="power-header">
           <div>
             <h2 id="next-title" class="module-title">Næste moduler</h2>
             <p class="module-sub">Klar til at bygge videre på SAML</p>
@@ -487,16 +511,12 @@
         </div>
         <ul class="placeholder-list">
           <li>
-            <strong>Modul 2 · Madplan &amp; indkøb</strong>
-            Ugens aftensmad for Jakob, Heidi, Rebekka og Benjamin.
+            <strong>Næste modul</strong>
+            Hvad skal vi bygge som det næste til Jakob, Heidi, Rebekka og Benjamin?
           </li>
           <li>
-            <strong>Modul 3 · Ugeplan &amp; huskelister</strong>
-            Fritid, aftaler og ting, der skal huskes.
-          </li>
-          <li>
-            <strong>Tryk eller klik på et modul</strong>
-            Prøv at markere et kort for at se den bevægelige neonkant i aktion.
+            <strong>Neonramme ved tryk</strong>
+            Tryk på et område for at aktivere den bevægelige neonkant.
           </li>
         </ul>
       </aside>
@@ -504,31 +524,28 @@
   </div>
 
   <script>
-    const state = {
-      region: "DK1",
-      prices: []
-    };
+    const REGION = "DK1";
 
-    // Gør bokse nemme at markere med både mus og touch/tastatur
+    // Markering med neonkant + fold ud/ind på elpris-boksen
     document.querySelectorAll("[data-selectable]").forEach((el) => {
       el.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
+
         document.querySelectorAll("[data-selectable]").forEach((item) => item.classList.remove("is-active"));
         el.classList.add("is-active");
+
+        if (el.id === "powerBox") {
+          const isOpen = el.classList.toggle("is-open");
+          el.setAttribute("aria-expanded", String(isOpen));
+          document.getElementById("expandLabel").textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+        }
       });
     });
 
-    // Region-knapper
-    document.querySelectorAll("[data-region]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-region]").forEach((b) => b.classList.remove("is-selected"));
-        btn.classList.add("is-selected");
-        state.region = btn.dataset.region;
-        loadPrices();
-      });
+    document.getElementById("refreshBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      loadPrices();
     });
-
-    document.getElementById("refreshBtn").addEventListener("click", loadPrices);
 
     function updateClock() {
       const now = new Date();
@@ -539,114 +556,13 @@
     }
 
     function formatDateParts(date) {
-      const yyyy = date.getFullYear();
-      const mm = String(date.getMonth() + 1).padStart(2, "0");
-      const dd = String(date.getDate()).padStart(2, "0");
-      return { yyyy, mm, dd };
+      return {
+        yyyy: date.getFullYear(),
+        mm: String(date.getMonth() + 1).padStart(2, "0"),
+        dd: String(date.getDate()).padStart(2, "0")
+      };
     }
 
-    // Henter spotpriser fra elprisenligenu.dk (DKR pr. kWh)
-    async function fetchDayPrices(dateObj, region) {
+    async function fetchDayPrices(dateObj) {
       const { yyyy, mm, dd } = formatDateParts(dateObj);
-      const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${region}.json`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`Kunne ikke hente data (${res.status})`);
-      const data = await res.json();
-      return data.map((row) => ({
-        start: new Date(row.time_start),
-        end: new Date(row.time_end),
-        dkk: Number(row.DKK_per_kWh)
-      }));
-    }
-
-    async function loadPrices() {
-      const statusEl = document.getElementById("statusText");
-      statusEl.textContent = `Henter ${state.region}-priser...`;
-
-      try {
-        const today = new Date();
-        const rows = await fetchDayPrices(today, state.region);
-        state.prices = rows;
-        renderPrices(rows);
-        statusEl.textContent = `Opdateret ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · Kilde: elprisenligenu.dk`;
-      } catch (err) {
-        statusEl.textContent = `Kunne ikke indlæse live-priser lige nu (${err.message}). Prøv "Opdater nu" om et øjeblik.`;
-      }
-    }
-
-    function renderPrices(rows) {
-      if (!rows.length) return;
-
-      const now = new Date();
-      const values = rows.map((r) => r.dkk);
-      const minVal = Math.min(...values);
-      const maxVal = Math.max(...values);
-
-      // Find nuværende periode
-      const current = rows.find((r) => now >= r.start && now < r.end) || rows[0];
-
-      // Definer "billigste timer" som de laveste ~25% priser (eller tæt på minimum)
-      const sorted = [...rows].sort((a, b) => a.dkk - b.dkk);
-      const cheapThreshold = sorted[Math.max(0, Math.floor(sorted.length * 0.25) - 1)].dkk;
-      const cheapSlots = rows.filter((r) => r.dkk <= cheapThreshold);
-
-      const minRow = rows.find((r) => r.dkk === minVal);
-      const maxRow = rows.find((r) => r.dkk === maxVal);
-
-      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
-      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-
-      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
-
-      document.getElementById("minPrice").textContent = fmtKr(minVal);
-      document.getElementById("minSlot").textContent = `${fmtTime(minRow.start)}–${fmtTime(minRow.end)}`;
-
-      document.getElementById("maxPrice").textContent = fmtKr(maxVal);
-      document.getElementById("maxSlot").textContent = `${fmtTime(maxRow.start)}–${fmtTime(maxRow.end)}`;
-
-      const cheapIntervals = cheapSlots
-        .slice(0, 6)
-        .map((r) => `${fmtTime(r.start)}–${fmtTime(r.end)} (${fmtKr(r.dkk)})`)
-        .join(", ");
-
-      document.getElementById("cheapestSummary").innerHTML =
-        `<strong>Billigst i dag:</strong> Strømmen ligger lavest omkring <strong>${fmtTime(minRow.start)}–${fmtTime(minRow.end)}</strong>. Andre billige tidspunkter: ${cheapIntervals}.`;
-
-      const grid = document.getElementById("hoursGrid");
-      grid.innerHTML = "";
-
-      rows.forEach((row) => {
-        const isNow = now >= row.start && now < row.end;
-        const isCheap = row.dkk <= cheapThreshold;
-        const pct = maxVal > minVal ? Math.max(10, Math.round(((row.dkk - minVal) / (maxVal - minVal)) * 100)) : 50;
-
-        let barClass = "mid";
-        if (isCheap) barClass = "cheap";
-        else if (pct > 75) barClass = "high";
-
-        const item = document.createElement("div");
-        item.className = `hour-item${isNow ? " is-now" : ""}${isCheap ? " is-cheap" : ""}`;
-        item.innerHTML = `
-          <div class="hour-top">
-            <span>${fmtTime(row.start)}</span>
-            <span>${fmtKr(row.dkk)}</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill ${barClass}" style="width: ${pct}%"></div>
-          </div>
-          <div>
-            ${isNow ? '<span class="tag-now">Lige nu</span>' : ""}
-            ${isCheap ? '<span class="tag-cheap">Billig</span>' : ""}
-          </div>
-        `;
-        grid.appendChild(item);
-      });
-    }
-
-    updateClock();
-    setInterval(updateClock, 15000);
-    loadPrices();
-  </script>
-</body>
-</html>
+      const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${REGION}.json`;
