@@ -3,472 +3,203 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070911" />
   <title>SAML</title>
   <style>
-    :root {
-      --bg: #070911;
-      --surface: #0e1322;
-      --surface-2: #141b30;
-      --text: #f3f6ff;
-      --muted: #9aa6c7;
-      --border: rgba(255, 255, 255, 0.09);
-      --neon-1: #00f5d4;
-      --neon-2: #7b61ff;
-      --neon-3: #ff2a85;
-      --good: #2ee59d;
-      --mid: #ffd166;
-      --high: #ff5c77;
-      --angle: 0deg;
-    }
-
-    @property --angle {
-      syntax: "<angle>";
-      initial-value: 0deg;
-      inherits: false;
-    }
-
-    @keyframes spinNeon {
-      to { --angle: 360deg; }
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
     body {
       margin: 0;
-      min-height: 100vh;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(123, 97, 255, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.1), transparent 42%),
-        var(--bg);
-      color: var(--text);
-      padding: 12px 12px 40px;
+      font-family: system-ui, sans-serif;
+      background: #070911;
+      color: #f3f6ff;
+      padding: 16px;
     }
-
-    .app { max-width: 1120px; margin: 0 auto; }
-
-    .neon-selectable {
-      position: relative;
-      border-radius: 18px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      transition: box-shadow 0.25s ease;
+    .box {
+      max-width: 420px;
+      background: #0e1322;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
     }
-
-    .neon-selectable::before {
-      content: "";
-      position: absolute;
-      inset: -2px;
-      border-radius: 20px;
-      padding: 2px;
-      background: conic-gradient(from var(--angle), transparent 0%, transparent 58%, var(--neon-1) 72%, var(--neon-2) 85%, var(--neon-3) 95%, var(--neon-1) 100%);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask-composite: exclude;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-      animation: spinNeon 3.2s linear infinite;
-    }
-
-    .neon-selectable:hover::before,
-    .neon-selectable:focus-visible::before,
-    .neon-selectable.is-active::before { opacity: 1; }
-
-    .header { padding: 11px 16px; margin-bottom: 12px; }
-    .brand h1 {
-      margin: 0;
-      font-size: 1.3rem;
-      letter-spacing: 0.14em;
-      font-weight: 800;
-      background: linear-gradient(90deg, #ffffff, var(--neon-1));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
-      gap: 12px;
-      align-items: start;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0;
     }
-
-    .module { padding: 13px 14px; }
-    .module-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .module-title { margin: 0; font-size: 0.98rem; font-weight: 700; }
-    .module-sub { margin: 2px 0 0; font-size: 0.72rem; color: var(--muted); }
-
-    .badge {
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: rgba(0, 245, 212, 0.12);
-      color: var(--neon-1);
-      border: 1px solid rgba(0, 245, 212, 0.28);
-    }
-
-    .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-
-    .stat-card {
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .now-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .tier-pill { font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--muted); }
-
-    .now-card.tier-cheap, .stat-card.is-current-tier.cheap-card { border: 2px solid var(--good); background: rgba(46, 229, 157, 0.14); box-shadow: 0 0 18px rgba(46, 229, 157, 0.4); }
-    .now-card.tier-cheap .tier-pill { background: rgba(46, 229, 157, 0.25); color: var(--good); }
-
-    .now-card.tier-mid, .stat-card.is-current-tier.mid-card { border: 2px solid var(--mid); background: rgba(255, 209, 102, 0.14); box-shadow: 0 0 18px rgba(255, 209, 102, 0.4); }
-    .now-card.tier-mid .tier-pill { background: rgba(255, 209, 102, 0.25); color: var(--mid); }
-
-    .now-card.tier-high, .stat-card.is-current-tier.exp-card { border: 2px solid var(--high); background: rgba(255, 92, 119, 0.15); box-shadow: 0 0 18px rgba(255, 92, 119, 0.45); }
-    .now-card.tier-high .tier-pill { background: rgba(255, 92, 119, 0.25); color: var(--high); }
-
-    .stat-card.cheap-card { border-color: rgba(46, 229, 157, 0.42); background: rgba(46, 229, 157, 0.07); }
-    .stat-card.mid-card { border-color: rgba(255, 209, 102, 0.44); background: rgba(255, 209, 102, 0.07); }
-    .stat-card.exp-card { border-color: rgba(255, 92, 119, 0.42); background: rgba(255, 92, 119, 0.07); }
-
-    .stat-label { font-size: 0.7rem; font-weight: 700; color: var(--muted); }
-    .cheap-card .stat-label { color: var(--good); }
-    .mid-card .stat-label { color: var(--mid); }
-    .exp-card .stat-label { color: var(--high); }
-
-    .stat-val { font-size: 0.98rem; font-weight: 800; }
-    .stat-slots { font-size: 0.71rem; line-height: 1.3; color: var(--text); }
-    .stat-sub { font-size: 0.7rem; color: var(--muted); }
-
-    .tomorrow-banner {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.72rem;
-      line-height: 1.4;
-      color: var(--muted);
-    }
-
-    .tomorrow-title { font-weight: 700; color: var(--text); margin-bottom: 4px; }
-    .tomorrow-tiers { display: grid; gap: 4px; }
-    .tm-tier { padding: 4px 7px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06); color: var(--text); }
-    .tm-tier.cheap { border-color: rgba(46, 229, 157, 0.36); background: rgba(46, 229, 157, 0.09); }
-    .tm-tier.cheap .tm-lbl { color: var(--good); font-weight: 700; }
-    .tm-tier.mid { border-color: rgba(255, 209, 102, 0.38); background: rgba(255, 209, 102, 0.09); }
-    .tm-tier.mid .tm-lbl { color: var(--mid); font-weight: 700; }
-    .tm-tier.high { border-color: rgba(255, 92, 119, 0.38); background: rgba(255, 92, 119, 0.09); }
-    .tm-tier.high .tm-lbl { color: var(--high); font-weight: 700; }
-
-    .expand-bar { margin-top: 9px; display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: var(--muted); }
-    .toggle-btn {
-      border: 1px solid rgba(0, 245, 212, 0.35);
-      background: rgba(0, 245, 212, 0.12);
-      color: var(--neon-1);
-      padding: 5px 11px;
+    .card {
+      background: #141b30;
       border-radius: 10px;
-      font-size: 0.76rem;
+      padding: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .val { font-size: 1.05rem; font-weight: 800; margin-top: 4px; }
+    .sub { font-size: 0.78rem; color: #9aa6c7; margin-top: 2px; }
+    button {
+      background: rgba(0,245,212,0.15);
+      color: #00f5d4;
+      border: 1px solid rgba(0,245,212,0.4);
+      padding: 7px 12px;
+      border-radius: 8px;
       font-weight: 700;
       cursor: pointer;
     }
-
-    .details-panel { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-    .module.is-open .details-panel { display: block; }
-    .details-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 5px 10px; border-radius: 9px; font-size: 0.74rem; cursor: pointer; }
-
-    .hours-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .hour-item { background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 0.73rem; }
-    .hour-item.is-past { opacity: 0.42; filter: saturate(0.55); }
-    .hour-item.is-now { border-color: var(--neon-1); opacity: 1; }
-    .hour-item.tier-cheap { border-color: rgba(46, 229, 157, 0.34); background: rgba(46, 229, 157, 0.07); }
-    .hour-item.tier-mid { border-color: rgba(255, 209, 102, 0.32); background: rgba(255, 209, 102, 0.06); }
-    .hour-item.tier-high { border-color: rgba(255, 92, 119, 0.34); background: rgba(255, 92, 119, 0.07); }
-
-    .hour-top { display: flex; justify-content: space-between; font-weight: 700; }
-    .bar-track { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; }
-    .bar-fill.cheap { background: var(--good); }
-    .bar-fill.mid { background: var(--mid); }
-    .bar-fill.high { background: var(--high); }
-
-    .tomorrow-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-    .tomorrow-heading { font-size: 0.82rem; font-weight: 700; margin: 0 0 8px; }
-    .status { font-size: 0.72rem; color: var(--muted); margin-top: 8px; }
-    .compact-note { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+    #panel { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1); }
+    #panel.open { display: block; }
+    .hour { display: flex; justify-content: space-between; font-size: 0.82rem; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
   </style>
 </head>
 <body>
-  <div class="app">
-    <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-      <div class="brand"><h1>SAML</h1></div>
-    </header>
+  <div class="box">
+    <h1 style="margin:0;letter-spacing:0.14em;">SAML</h1>
+  </div>
 
-    <main class="grid">
-      <section id="powerBox" class="module neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-        <div class="module-header">
-          <div>
-            <h2 class="module-title">Elpriser</h2>
-            <p id="sourceSub" class="module-sub">DK1 · Pris inkl. afgifter, net &amp; moms</p>
-          </div>
-          <span class="badge">DK1</span>
-        </div>
+  <div class="box">
+    <strong>Elpriser (DK1)</strong>
+    <div class="sub">Pris inkl. afgifter, net &amp; moms</div>
 
-        <div class="summary-grid">
-          <div id="nowCard" class="stat-card now-card">
-            <div class="now-top">
-              <span class="stat-label">Lige nu</span>
-              <span id="nowTierBadge" class="tier-pill">--</span>
-            </div>
-            <div id="nowPrice" class="stat-val">--</div>
-            <div id="nowSlot" class="stat-sub">--:--</div>
-          </div>
-          <div id="cheapCard" class="stat-card cheap-card">
-            <div class="stat-label">Billigst</div>
-            <div id="cheapRangePrice" class="stat-val">--</div>
-            <div id="cheapSlots" class="stat-slots">--</div>
-          </div>
-          <div id="midCard" class="stat-card mid-card">
-            <div class="stat-label">Mellem</div>
-            <div id="midRangePrice" class="stat-val">--</div>
-            <div id="midSlots" class="stat-slots">--</div>
-          </div>
-          <div id="highCard" class="stat-card exp-card">
-            <div class="stat-label">Høj</div>
-            <div id="highRangePrice" class="stat-val">--</div>
-            <div id="highSlots" class="stat-slots">--</div>
-          </div>
-        </div>
+    <div class="grid">
+      <div class="card">
+        <div class="sub">Lige nu</div>
+        <div id="nowVal" class="val">Indlæser...</div>
+        <div id="nowSlot" class="sub">--:--</div>
+      </div>
+      <div class="card">
+        <div class="sub">Billigst</div>
+        <div id="cheapVal" class="val">--</div>
+        <div id="cheapSlot" class="sub">--</div>
+      </div>
+      <div class="card">
+        <div class="sub">Mellem</div>
+        <div id="midVal" class="val">--</div>
+        <div id="midSlot" class="sub">--</div>
+      </div>
+      <div class="card">
+        <div class="sub">Høj</div>
+        <div id="highVal" class="val">--</div>
+        <div id="highSlot" class="sub">--</div>
+      </div>
+    </div>
 
-        <div id="tomorrowOverview" class="tomorrow-banner">
-          <div class="tomorrow-title">I morgen</div>
-          <div>Tjekker næste dag...</div>
-        </div>
+    <div id="tomorrowBox" class="card" style="margin-bottom:12px;">
+      <div class="sub"><strong>I morgen</strong></div>
+      <div id="tomorrowText" class="sub">Tjekker næste dag...</div>
+    </div>
 
-        <div class="expand-bar">
-          <span>Timer og niveauer</span>
-          <button type="button" id="togglePowerBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
-        </div>
+    <button type="button" id="openBtn" onclick="toggleBox()">Åbn ▾</button>
 
-        <div id="detailsPanel" class="details-panel">
-          <div class="details-top">
-            <span class="module-sub">I dag · Pris inkl. afgifter, net &amp; moms</span>
-            <button type="button" class="btn" onclick="samlLoadPrices()">Opdater</button>
-          </div>
-          <div id="hoursGrid" class="hours-list"></div>
-          <div class="tomorrow-section">
-            <h3 class="tomorrow-heading">I morgen (DK1)</h3>
-            <div id="tomorrowHoursGrid" class="hours-list"></div>
-          </div>
-          <div id="statusText" class="status">Indlæser...</div>
-        </div>
-      </section>
-
-      <section class="module neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-        <div class="module-header">
-          <div>
-            <h2 class="module-title">Næste boks</h2>
-            <p class="module-sub">Klar til nyt modul</p>
-          </div>
-          <span class="badge">Klar</span>
-        </div>
-        <p class="compact-note">Kompakt modulplads — hvad skal vi lægge her som det næste?</p>
-      </section>
-    </main>
+    <div id="panel">
+      <div id="hoursList"></div>
+      <div id="statusMsg" class="sub" style="margin-top:8px;"></div>
+    </div>
   </div>
 
   <script>
-    const SAML_REGION = "DK1";
-    const SAML_EXTRA_BEFORE_VAT = 0.95;
-    const SAML_VAT_FACTOR = 1.25;
-
-    function samlSelectBox(el) {
-      document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
-      if (el) el.classList.add("is-active");
+    function toggleBox() {
+      const p = document.getElementById("panel");
+      const b = document.getElementById("openBtn");
+      const isOpen = p.classList.toggle("open");
+      b.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
     }
 
-    function samlTogglePower(ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const box = document.getElementById("powerBox");
-      const btn = document.getElementById("togglePowerBtn");
-      if (!box || !btn) return;
-      const open = !box.classList.contains("is-open");
-      box.classList.toggle("is-open", open);
-      btn.textContent = open ? "Luk ▴" : "Åbn ▾";
-      samlSelectBox(box);
+    function fmtKr(v) {
+      return v.toFixed(2).replace(".", ",") + " kr.";
     }
 
-    function samlToConsumerPrice(spot) {
-      return (spot + SAML_EXTRA_BEFORE_VAT) * SAML_VAT_FACTOR;
+    function toConsumer(spot) {
+      return (spot + 0.95) * 1.25;
     }
 
-    function samlFallbackDay(dateObj) {
-      const profile = [
-        0.35, 0.30, 0.28, 0.26, 0.28, 0.38,
-        0.58, 0.78, 0.85, 0.72, 0.62, 0.56,
-        0.52, 0.48, 0.46, 0.54, 0.74, 0.98,
-        1.12, 0.96, 0.78, 0.64, 0.50, 0.40
-      ];
-      return profile.map((spot, hr) => {
-        const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), hr, 0, 0);
-        return { start, end: new Date(start.getTime() + 3600000), dkk: samlToConsumerPrice(spot) };
+    function fallbackRows(dateObj) {
+      const p = [0.35,0.30,0.28,0.26,0.28,0.38,0.58,0.78,0.85,0.72,0.62,0.56,0.52,0.48,0.46,0.54,0.74,0.98,1.12,0.96,0.78,0.64,0.50,0.40];
+      return p.map((s, h) => {
+        const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), h, 0, 0);
+        return { start, end: new Date(start.getTime() + 3600000), dkk: toConsumer(s) };
       });
     }
 
-    function samlFmtKr(v) {
-      return Number(v).toFixed(2).replace(".", ",") + " kr.";
+    function rangeText(list) {
+      if (!list.length) return "--";
+      const vals = list.map(x => x.dkk);
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      return lo === hi ? fmtKr(lo) : fmtKr(lo) + "–" + fmtKr(hi);
     }
 
-    function samlFmtTime(d) {
-      return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+    function hoursText(list) {
+      if (!list.length) return "Ingen";
+      return list.map(x => String(x.start.getHours()).padStart(2, "0")).join(", ");
     }
 
-    function samlFmtRange(list) {
-      if (!list || !list.length) return "--";
-      const vals = list.map((x) => x.dkk);
-      const lo = Math.min(...vals);
-      const hi = Math.max(...vals);
-      return lo === hi ? samlFmtKr(lo) : samlFmtKr(lo) + "–" + samlFmtKr(hi);
-    }
-
-    function samlFormatIntervals(items) {
-      if (!items || !items.length) return "Ingen";
-      const groups = [];
-      let current = [items[0]];
-      for (let i = 1; i < items.length; i++) {
-        const diffMin = Math.abs(items[i].start.getTime() - current[current.length - 1].end.getTime()) / 60000;
-        if (diffMin <= 5) current.push(items[i]);
-        else { groups.push(current); current = [items[i]]; }
-      }
-      groups.push(current);
-      return groups.map((g) => {
-        const hStart = String(g[0].start.getHours()).padStart(2, "0");
-        const endD = g[g.length - 1].end;
-        const hEnd = endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate() ? "24" : String(endD.getHours()).padStart(2, "0");
-        return hStart === hEnd ? hStart : hStart + "–" + hEnd;
-      }).join(", ");
-    }
-
-    function samlAnnotateRows(rows) {
-      const vals = rows.map((r) => r.dkk);
-      const minVal = Math.min(...vals);
-      const maxVal = Math.max(...vals);
-      const span = maxVal - minVal;
-      const cheapMax = minVal + span / 3;
-      const midMax = minVal + (span * 2) / 3;
-      const items = rows.map((r) => ({
-        start: r.start,
-        end: r.end,
-        dkk: r.dkk,
-        tier: span === 0 || r.dkk <= cheapMax ? "cheap" : r.dkk > midMax ? "high" : "mid"
-      }));
-      return {
-        items,
-        minVal,
-        span,
-        cheap: items.filter((r) => r.tier === "cheap"),
-        mid: items.filter((r) => r.tier === "mid"),
-        high: items.filter((r) => r.tier === "high")
-      };
-    }
-
-    function samlRenderHours(gridEl, info, markNowAndPast) {
-      if (!gridEl) return;
-      gridEl.innerHTML = "";
-      const now = new Date();
-      info.items.forEach((row) => {
-        const isNow = markNowAndPast && now >= row.start && now < row.end;
-        const isPast = markNowAndPast && !isNow && now >= row.end;
-        const pct = info.span > 0 ? Math.max(12, Math.round(((row.dkk - info.minVal) / info.span) * 100)) : 50;
-        const div = document.createElement("div");
-        div.className = "hour-item tier-" + row.tier + (isNow ? " is-now" : "") + (isPast ? " is-past" : "");
-        div.innerHTML =
-          '<div class="hour-top"><span>' + samlFmtTime(row.start) + (isNow ? " · Nu" : "") + "</span><span>" + samlFmtKr(row.dkk) + "</span></div>" +
-          '<div class="bar-track"><div class="bar-fill ' + row.tier + '" style="width:' + pct + '%"></div></div>';
-        gridEl.appendChild(div);
-      });
-    }
-
-    function samlRenderTomorrow(tomorrowRows) {
-      const banner = document.getElementById("tomorrowOverview");
-      const grid = document.getElementById("tomorrowHoursGrid");
-      if (!tomorrowRows || !tomorrowRows.length) {
-        if (banner) banner.innerHTML = '<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>';
-        if (grid) grid.innerHTML = "";
-        return;
-      }
-      const info = samlAnnotateRows(tomorrowRows);
-      if (banner) {
-        banner.innerHTML =
-          '<div class="tomorrow-title">I morgen</div><div class="tomorrow-tiers">' +
-          '<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ' + samlFmtRange(info.cheap) + " (" + samlFormatIntervals(info.cheap) + ")</div>" +
-          '<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ' + samlFmtRange(info.mid) + " (" + samlFormatIntervals(info.mid) + ")</div>" +
-          '<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ' + samlFmtRange(info.high) + " (" + samlFormatIntervals(info.high) + ")</div>" +
-          "</div>";
-      }
-      samlRenderHours(grid, info, false);
-    }
-
-    async function samlFetchDay(dateObj) {
+    async function fetchDay(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, "0");
       const d = String(dateObj.getDate()).padStart(2, "0");
       try {
-        const res = await fetch("https://www.elprisenligenu.dk/api/v1/prices/" + y + "/" + m + "-" + d + "_" + SAML_REGION + ".json", { cache: "no-store" });
-        if (!res.ok) return null;
-        const json = await res.json();
-        if (!Array.isArray(json) || !json.length) return null;
-        const rows = json
-          .map((r) => ({ start: new Date(r.time_start), end: new Date(r.time_end), dkk: samlToConsumerPrice(Number(r.DKK_per_kWh)) }))
-          .filter((r) => !isNaN(r.start) && !isNaN(r.end) && !isNaN(r.dkk));
+        const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
+        if (!r.ok) return null;
+        const arr = await r.json();
+        if (!Array.isArray(arr) || !arr.length) return null;
+        const rows = arr
+          .map(x => ({ start: new Date(x.time_start), end: new Date(x.time_end), dkk: toConsumer(Number(x.DKK_per_kWh)) }))
+          .filter(x => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
         return rows.length ? rows : null;
-      } catch (_) {
+      } catch {
         return null;
       }
     }
 
-    async function samlLoadPrices() {
+    async function init() {
       const now = new Date();
       const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      const liveToday = await samlFetchDay(now);
-      const liveTomorrow = await samlFetchDay(tomorrow);
 
-      const todayRows = liveToday || samlFallbackDay(now);
-      const source = liveToday ? "elprisenligenu.dk" : "lokal backup-profil";
-      const today = samlAnnotateRows(todayRows);
-      const current = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
+      const liveToday = await fetchDay(now);
+      const liveTomorrow = await fetchDay(tomorrow);
 
-      const nowCard = document.getElementById("nowCard");
-      if (nowCard) {
-        nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-        nowCard.classList.add("tier-" + current.tier);
-      }
-      const badge = document.getElementById("nowTierBadge");
-      if (badge) badge.textContent = current.tier === "cheap" ? "Billigst" : current.tier === "high" ? "Høj" : "Mellem";
+      const rows = liveToday || fallbackRows(now);
+      const source = liveToday ? "elprisenligenu.dk" : "backup-profil";
 
-      document.getElementById("cheapCard").classList.toggle("is-current-tier", current.tier === "cheap");
-      document.getElementById("midCard").classList.toggle("is-current-tier", current.tier === "mid");
-      document.getElementById("highCard").classList.toggle("is-current-tier", current.tier === "high");
+      const vals = rows.map(r => r.dkk);
+      const minV = Math.min(...vals), maxV = Math.max(...vals);
+      const span = maxV - minV;
+      const cMax = minV + span / 3;
+      const mMax = minV + (span * 2) / 3;
 
-      document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = samlFmtTime(current.start) + "–" + samlFmtTime(current.end);
-      document.getElementById("cheapRangePrice").textContent = samlFmtRange(today.cheap);
-      document.getElementById("cheapSlots").textContent = samlFormatIntervals(today.cheap);
-      document.getElementById("midRangePrice").textContent = samlFmtRange(today.mid);
-      document.getElementById("midSlots").textContent = samlFormatIntervals(today.mid);
-      document.getElementById("highRangePrice").textContent = samlFmtRange(today.high);
-      document.getElementById("highSlots").textContent = samlFormatIntervals(today.high);
+      const items = rows.map(r => ({
+        ...r,
+        tier: span === 0 || r.dkk <= cMax ? "cheap" : r.dkk > mMax ? "high" : "mid"
+      }));
 
-      samlRenderHours(document.getElementById("hoursGrid"), today, true);
-      samlRenderTomorrow(liveTomorrow);
+      const cur = items.find(r => now >= r.start && now < r.end) || items[0];
+      const cheap = items.filter(r => r.tier === "cheap");
+      const mid = items.filter(r => r.tier === "mid");
+      const high = items.filter(r => r.tier === "high");
 
-      document.getElementById("sourceSub").textContent = "DK1 · Pris inkl. afgifter, net & moms · " + source;
-      document.getElementById("statusText").text
+      document.getElementById("nowVal").textContent = fmtKr(cur.dkk);
+      document.getElementById("nowSlot").textContent =
+        cur.start.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) + "–" +
+        cur.end.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+
+      document.getElementById("cheapVal").textContent = rangeText(cheap);
+      document.getElementById("cheapSlot").textContent = hoursText(cheap);
+
+      document.getElementById("midVal").textContent = rangeText(mid);
+      document.getElementById("midSlot").textContent = hoursText(mid);
+
+      document.getElementById("highVal").textContent = rangeText(high);
+      document.getElementById("highSlot").textContent = hoursText(high);
+
+      document.getElementById("tomorrowText").textContent =
+        liveTomorrow && liveTomorrow.length
+          ? "Offentliggjort (" + liveTomorrow.length + " intervaller)"
+          : "Ikke offentliggjort endnu";
+
+      document.getElementById("hoursList").innerHTML = items.map(r =>
+        `<div class="hour"><span>${r.start.toLocaleTimeString("da-DK",{hour:"2-digit",minute:"2-digit"})}</span><strong>${fmtKr(r.dkk)}</strong></div>`
+      ).join("");
+
+      document.getElementById("statusMsg").textContent = "Kilde: " + source;
+    }
+
+    init();
+  </script>
+</body>
+</html>
