@@ -638,3 +638,85 @@
     }
 
     function renderPrices(rows) {
+      if (!rows.length) return;
+
+      const now = new Date();
+      const values = rows.map((r) => r.dkk);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+
+      const span = maxVal - minVal;
+      const cheapMax = minVal + span / 3;
+      const midMax = minVal + (span * 2) / 3;
+
+      const annotated = rows.map((r) => {
+        let tier = "mid";
+        if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
+        else if (r.dkk > midMax) tier = "high";
+        return { ...r, tier };
+      });
+
+      const cheapItems = annotated.filter((r) => r.tier === "cheap");
+      const midItems = annotated.filter((r) => r.tier === "mid");
+      const highItems = annotated.filter((r) => r.tier === "high");
+
+      const current = annotated.find((r) => now >= r.start && now < r.end) || annotated[0];
+
+      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
+      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+
+      function fmtRange(list) {
+        if (!list.length) return "--";
+        const vals = list.map((x) => x.dkk);
+        const lo = Math.min(...vals);
+        const hi = Math.max(...vals);
+        return lo === hi ? fmtKr(lo) : `${fmtKr(lo)}–${fmtKr(hi)}`;
+      }
+
+      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
+      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
+
+      document.getElementById("cheapRangePrice").textContent = fmtRange(cheapItems);
+      document.getElementById("cheapSlots").textContent = formatCompactIntervals(cheapItems);
+
+      document.getElementById("midRangePrice").textContent = fmtRange(midItems);
+      document.getElementById("midSlots").textContent = formatCompactIntervals(midItems);
+
+      document.getElementById("highRangePrice").textContent = fmtRange(highItems);
+      document.getElementById("highSlots").textContent = formatCompactIntervals(highItems);
+
+      document.getElementById("detailCheap").innerHTML =
+        `<strong>Billigst (${fmtRange(cheapItems)}):</strong> ${formatCompactIntervals(cheapItems)}`;
+      document.getElementById("detailMid").innerHTML =
+        `<strong>Mellem (${fmtRange(midItems)}):</strong> ${formatCompactIntervals(midItems)}`;
+      document.getElementById("detailHigh").innerHTML =
+        `<strong>Høj (${fmtRange(highItems)}):</strong> ${formatCompactIntervals(highItems)}`;
+
+      const grid = document.getElementById("hoursGrid");
+      grid.innerHTML = "";
+
+      annotated.forEach((row) => {
+        const isNow = now >= row.start && now < row.end;
+        const pct = span > 0 ? Math.max(12, Math.round(((row.dkk - minVal) / span) * 100)) : 50;
+
+        const item = document.createElement("div");
+        item.className = `hour-item tier-${row.tier}${isNow ? " is-now" : ""}`;
+        item.innerHTML = `
+          <div class="hour-top">
+            <span>${fmtTime(row.start)}${isNow ? " · Nu" : ""}</span>
+            <span>${fmtKr(row.dkk)}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${row.tier}" style="width: ${pct}%"></div>
+          </div>
+        `;
+        grid.appendChild(item);
+      });
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    loadPrices();
+  </script>
+</body>
+</html>
