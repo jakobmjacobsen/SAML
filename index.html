@@ -182,7 +182,7 @@
         padding: 28px 20px 60px;
       }
       .grid {
-        grid-template-columns: 1.2fr 0.8fr;
+        grid-template-columns: 1.25fr 0.75fr;
         align-items: start;
       }
     }
@@ -226,52 +226,71 @@
       white-space: nowrap;
     }
 
-    /* Kompakt 3-felters oversigt */
-    .summary-3 {
+    /* Kompakt 4-felters oversigt: Nu, Billigst, Mellem, Høj */
+    .summary-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
 
-    @media (max-width: 460px) {
-      .summary-3 {
-        grid-template-columns: 1fr;
+    @media (min-width: 560px) {
+      .summary-grid {
+        grid-template-columns: repeat(4, 1fr);
       }
     }
 
     .stat-card {
       background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 15px;
       padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
 
     .stat-card.cheap-card {
-      border-color: rgba(46, 229, 157, 0.32);
+      border-color: rgba(46, 229, 157, 0.34);
       background: rgba(46, 229, 157, 0.06);
     }
 
+    .stat-card.mid-card {
+      border-color: rgba(255, 209, 102, 0.36);
+      background: rgba(255, 209, 102, 0.06);
+    }
+
     .stat-card.exp-card {
-      border-color: rgba(255, 92, 119, 0.28);
-      background: rgba(255, 92, 119, 0.05);
+      border-color: rgba(255, 92, 119, 0.34);
+      background: rgba(255, 92, 119, 0.06);
     }
 
     .stat-label {
       font-size: 0.74rem;
+      font-weight: 700;
       color: var(--muted);
-      margin-bottom: 4px;
     }
 
+    .cheap-card .stat-label { color: var(--good); }
+    .mid-card .stat-label { color: var(--mid); }
+    .exp-card .stat-label { color: var(--high); }
+
     .stat-val {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
 
-    .stat-sub {
+    .stat-slots {
       font-size: 0.76rem;
+      line-height: 1.35;
+      color: var(--text);
+      opacity: 0.92;
+      word-break: break-word;
+    }
+
+    .stat-sub {
+      font-size: 0.72rem;
       color: var(--muted);
-      margin-top: 3px;
     }
 
     .expand-hint {
@@ -325,19 +344,39 @@
       border-color: rgba(255, 255, 255, 0.24);
     }
 
-    .cheapest-note {
-      background: rgba(46, 229, 157, 0.08);
-      border: 1px solid rgba(46, 229, 157, 0.25);
-      border-radius: 13px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      font-size: 0.83rem;
-      line-height: 1.4;
+    .tier-groups {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
     }
 
-    .cheapest-note strong {
-      color: var(--good);
+    .tier-row {
+      border-radius: 13px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.06);
     }
+
+    .tier-row.cheap {
+      border-color: rgba(46, 229, 157, 0.3);
+      background: rgba(46, 229, 157, 0.07);
+    }
+
+    .tier-row.mid {
+      border-color: rgba(255, 209, 102, 0.32);
+      background: rgba(255, 209, 102, 0.07);
+    }
+
+    .tier-row.high {
+      border-color: rgba(255, 92, 119, 0.32);
+      background: rgba(255, 92, 119, 0.07);
+    }
+
+    .tier-row.cheap strong { color: var(--good); }
+    .tier-row.mid strong { color: var(--mid); }
+    .tier-row.high strong { color: var(--high); }
 
     .hours-list {
       display: grid;
@@ -366,9 +405,19 @@
       border-color: var(--neon-1);
     }
 
-    .hour-item.is-cheap {
-      border-color: rgba(46, 229, 157, 0.35);
-      background: rgba(46, 229, 157, 0.08);
+    .hour-item.tier-cheap {
+      border-color: rgba(46, 229, 157, 0.34);
+      background: rgba(46, 229, 157, 0.07);
+    }
+
+    .hour-item.tier-mid {
+      border-color: rgba(255, 209, 102, 0.32);
+      background: rgba(255, 209, 102, 0.06);
+    }
+
+    .hour-item.tier-high {
+      border-color: rgba(255, 92, 119, 0.34);
+      background: rgba(255, 92, 119, 0.07);
     }
 
     .hour-top {
@@ -387,20 +436,11 @@
     .bar-fill {
       height: 100%;
       border-radius: 999px;
-      background: var(--neon-2);
     }
 
-    .bar-fill.cheap {
-      background: var(--good);
-    }
-
-    .bar-fill.mid {
-      background: var(--mid);
-    }
-
-    .bar-fill.high {
-      background: var(--high);
-    }
+    .bar-fill.cheap { background: var(--good); }
+    .bar-fill.mid { background: var(--mid); }
+    .bar-fill.high { background: var(--high); }
 
     .status {
       font-size: 0.76rem;
@@ -467,35 +507,44 @@
           <span class="badge">DK1</span>
         </div>
 
-        <div class="summary-3">
+        <div class="summary-grid">
           <div class="stat-card">
             <div class="stat-label">Lige nu</div>
             <div id="nowPrice" class="stat-val">--</div>
             <div id="nowSlot" class="stat-sub">--:--</div>
           </div>
           <div class="stat-card cheap-card">
-            <div class="stat-label">Billigst i dag</div>
-            <div id="minPrice" class="stat-val">--</div>
-            <div id="minSlot" class="stat-sub">--:--</div>
+            <div class="stat-label">Billigst</div>
+            <div id="cheapRangePrice" class="stat-val">--</div>
+            <div id="cheapSlots" class="stat-slots">--</div>
+          </div>
+          <div class="stat-card mid-card">
+            <div class="stat-label">Mellem</div>
+            <div id="midRangePrice" class="stat-val">--</div>
+            <div id="midSlots" class="stat-slots">--</div>
           </div>
           <div class="stat-card exp-card">
-            <div class="stat-label">Dyrest i dag</div>
-            <div id="maxPrice" class="stat-val">--</div>
-            <div id="maxSlot" class="stat-sub">--:--</div>
+            <div class="stat-label">Høj</div>
+            <div id="highRangePrice" class="stat-val">--</div>
+            <div id="highSlots" class="stat-slots">--</div>
           </div>
         </div>
 
         <div class="expand-hint">
-          <span>Tryk på boksen for flere detaljer</span>
+          <span>Tryk på boksen for timeoversigt</span>
           <span id="expandLabel" class="expand-pill">Åbn ▾</span>
         </div>
 
         <div id="detailsPanel" class="details-panel">
           <div class="details-top">
-            <span class="module-sub">Døgnets timer for DK1</span>
+            <span class="module-sub">Alle timer fordelt på billigst, mellem og høj</span>
             <button type="button" class="btn" id="refreshBtn">Opdater priser</button>
           </div>
-          <div id="cheapestSummary" class="cheapest-note">Indlæser billige tidspunkter...</div>
+          <div class="tier-groups">
+            <div id="detailCheap" class="tier-row cheap"><strong>Billigst:</strong> --</div>
+            <div id="detailMid" class="tier-row mid"><strong>Mellem:</strong> --</div>
+            <div id="detailHigh" class="tier-row high"><strong>Høj:</strong> --</div>
+          </div>
           <div id="hoursGrid" class="hours-list"></div>
           <div id="statusText" class="status">Henter DK1-priser...</div>
         </div>
@@ -526,7 +575,6 @@
   <script>
     const REGION = "DK1";
 
-    // Markering med neonkant + fold ud/ind på elpris-boksen
     document.querySelectorAll("[data-selectable]").forEach((el) => {
       el.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
@@ -566,94 +614,4 @@
     async function fetchDayPrices(dateObj) {
       const { yyyy, mm, dd } = formatDateParts(dateObj);
       const url = `https://www.elprisenligenu.dk/api/v1/prices/${yyyy}/${mm}-${dd}_${REGION}.json`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data.map((row) => ({
-        start: new Date(row.time_start),
-        end: new Date(row.time_end),
-        dkk: Number(row.DKK_per_kWh)
-      }));
-    }
-
-    async function loadPrices() {
-      const statusEl = document.getElementById("statusText");
-      statusEl.textContent = "Opdaterer DK1-priser...";
-      try {
-        const rows = await fetchDayPrices(new Date());
-        renderPrices(rows);
-        statusEl.textContent = `Opdateret kl. ${new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} · elprisenligenu.dk`;
-      } catch (err) {
-        statusEl.textContent = `Kunne ikke hente priser (${err.message}).`;
-      }
-    }
-
-    function renderPrices(rows) {
-      if (!rows.length) return;
-
-      const now = new Date();
-      const values = rows.map((r) => r.dkk);
-      const minVal = Math.min(...values);
-      const maxVal = Math.max(...values);
-
-      const current = rows.find((r) => now >= r.start && now < r.end) || rows[0];
-      const minRow = rows.find((r) => r.dkk === minVal);
-      const maxRow = rows.find((r) => r.dkk === maxVal);
-
-      const sorted = [...rows].sort((a, b) => a.dkk - b.dkk);
-      const cheapThreshold = sorted[Math.max(0, Math.floor(sorted.length * 0.25) - 1)].dkk;
-      const cheapSlots = rows.filter((r) => r.dkk <= cheapThreshold);
-
-      const fmtKr = (v) => `${v.toFixed(2).replace(".", ",")} kr.`;
-      const fmtTime = (d) => d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-
-      document.getElementById("nowPrice").textContent = fmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = `${fmtTime(current.start)}–${fmtTime(current.end)}`;
-
-      document.getElementById("minPrice").textContent = fmtKr(minVal);
-      document.getElementById("minSlot").textContent = `${fmtTime(minRow.start)}–${fmtTime(minRow.end)}`;
-
-      document.getElementById("maxPrice").textContent = fmtKr(maxVal);
-      document.getElementById("maxSlot").textContent = `${fmtTime(maxRow.start)}–${fmtTime(maxRow.end)}`;
-
-      const cheapText = cheapSlots
-        .slice(0, 6)
-        .map((r) => `${fmtTime(r.start)}–${fmtTime(r.end)} (${fmtKr(r.dkk)})`)
-        .join(", ");
-
-      document.getElementById("cheapestSummary").innerHTML =
-        `<strong>Billigste tidspunkter (DK1):</strong> ${cheapText}`;
-
-      const grid = document.getElementById("hoursGrid");
-      grid.innerHTML = "";
-
-      rows.forEach((row) => {
-        const isNow = now >= row.start && now < row.end;
-        const isCheap = row.dkk <= cheapThreshold;
-        const pct = maxVal > minVal ? Math.max(10, Math.round(((row.dkk - minVal) / (maxVal - minVal)) * 100)) : 50;
-
-        let barClass = "mid";
-        if (isCheap) barClass = "cheap";
-        else if (pct > 75) barClass = "high";
-
-        const item = document.createElement("div");
-        item.className = `hour-item${isNow ? " is-now" : ""}${isCheap ? " is-cheap" : ""}`;
-        item.innerHTML = `
-          <div class="hour-top">
-            <span>${fmtTime(row.start)}${isNow ? " · Nu" : ""}</span>
-            <span>${fmtKr(row.dkk)}</span>
-          </div>
-          <div class="bar-track">
-            <div class="bar-fill ${barClass}" style="width: ${pct}%"></div>
-          </div>
-        `;
-        grid.appendChild(item);
-      });
-    }
-
-    updateClock();
-    setInterval(updateClock, 15000);
-    loadPrices();
-  </script>
-</body>
-</html>
+      const res = await fetch(url, { cache: "no-
