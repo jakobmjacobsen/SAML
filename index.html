@@ -613,8 +613,7 @@
 
           <div class="tomorrow-section">
             <h3 class="tomorrow-heading">I morgen (DK1)</h3>
-            <div id="tomorrowDetailsText" class="tier-row">Afventer priser for i morgen...</div>
-            <div id="tomorrowHoursGrid" class="hours-list" style="margin-top: 8px;"></div>
+            <div id="tomorrowHoursGrid" class="hours-list"></div>
           </div>
 
           <div id="statusText" class="status">Indlæser...</div>
@@ -807,16 +806,12 @@
 
     function samlRenderTomorrow(tomorrowRows) {
       const banner = document.getElementById("tomorrowOverview");
-      const detailsText = document.getElementById("tomorrowDetailsText");
       const gridEl = document.getElementById("tomorrowHoursGrid");
 
       if (!tomorrowRows || !tomorrowRows.length) {
         if (banner) {
           banner.innerHTML =
             '<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>';
-        }
-        if (detailsText) {
-          detailsText.textContent = "Priserne for i morgen er endnu ikke offentliggjort.";
         }
         if (gridEl) gridEl.innerHTML = "";
         return;
@@ -850,13 +845,6 @@
           highSlots +
           ")</div>" +
           "</div>";
-      }
-
-      if (detailsText) {
-        detailsText.innerHTML =
-          "<strong>Billigst (" + cheapRange + "):</strong> " + cheapSlots +
-          " · <strong>Mellem (" + midRange + "):</strong> " + midSlots +
-          " · <strong>Dyrest (" + highRange + "):</strong> " + highSlots;
       }
 
       samlRenderHoursIntoGrid(gridEl, info, false);
