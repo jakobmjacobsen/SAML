@@ -29,20 +29,15 @@
     }
 
     @keyframes spinNeon {
-      to {
-        --angle: 360deg;
-      }
+      to { --angle: 360deg; }
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
       background:
         radial-gradient(circle at 15% 10%, rgba(123, 97, 255, 0.14), transparent 40%),
         radial-gradient(circle at 85% 15%, rgba(0, 245, 212, 0.1), transparent 42%),
@@ -51,10 +46,7 @@
       padding: 12px 12px 40px;
     }
 
-    .app {
-      max-width: 1120px;
-      margin: 0 auto;
-    }
+    .app { max-width: 1120px; margin: 0 auto; }
 
     .neon-selectable {
       position: relative;
@@ -70,50 +62,21 @@
       inset: -2px;
       border-radius: 20px;
       padding: 2px;
-      background: conic-gradient(
-        from var(--angle),
-        transparent 0%,
-        transparent 58%,
-        var(--neon-1) 72%,
-        var(--neon-2) 85%,
-        var(--neon-3) 95%,
-        var(--neon-1) 100%
-      );
-      -webkit-mask:
-        linear-gradient(#fff 0 0) content-box,
-        linear-gradient(#fff 0 0);
+      background: conic-gradient(from var(--angle), transparent 0%, transparent 58%, var(--neon-1) 72%, var(--neon-2) 85%, var(--neon-3) 95%, var(--neon-1) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
       mask-composite: exclude;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
       animation: spinNeon 3.2s linear infinite;
-      filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.35));
     }
 
     .neon-selectable:hover::before,
     .neon-selectable:focus-visible::before,
-    .neon-selectable.is-active::before {
-      opacity: 1;
-    }
+    .neon-selectable.is-active::before { opacity: 1; }
 
-    .neon-selectable:hover,
-    .neon-selectable.is-active {
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(0, 245, 212, 0.12);
-    }
-
-    .neon-selectable:focus {
-      outline: none;
-    }
-
-    .header {
-      padding: 11px 16px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-    }
-
+    .header { padding: 11px 16px; margin-bottom: 12px; }
     .brand h1 {
       margin: 0;
       font-size: 1.3rem;
@@ -132,29 +95,10 @@
       align-items: start;
     }
 
-    .module {
-      padding: 13px 14px;
-    }
-
-    .module-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .module-title {
-      margin: 0;
-      font-size: 0.98rem;
-      font-weight: 700;
-    }
-
-    .module-sub {
-      margin: 2px 0 0;
-      font-size: 0.72rem;
-      color: var(--muted);
-    }
+    .module { padding: 13px 14px; }
+    .module-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .module-title { margin: 0; font-size: 0.98rem; font-weight: 700; }
+    .module-sub { margin: 2px 0 0; font-size: 0.72rem; color: var(--muted); }
 
     .badge {
       font-size: 0.7rem;
@@ -164,14 +108,9 @@
       background: rgba(0, 245, 212, 0.12);
       color: var(--neon-1);
       border: 1px solid rgba(0, 245, 212, 0.28);
-      white-space: nowrap;
     }
 
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
     .stat-card {
       background: var(--surface-2);
@@ -181,115 +120,32 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
 
-    .now-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
+    .now-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tier-pill { font-size: 0.66rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--muted); }
 
-    .tier-pill {
-      font-size: 0.66rem;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      letter-spacing: 0.02em;
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--muted);
-    }
+    .now-card.tier-cheap, .stat-card.is-current-tier.cheap-card { border: 2px solid var(--good); background: rgba(46, 229, 157, 0.14); box-shadow: 0 0 18px rgba(46, 229, 157, 0.4); }
+    .now-card.tier-cheap .tier-pill { background: rgba(46, 229, 157, 0.25); color: var(--good); }
 
-    .now-card.tier-cheap {
-      border: 2px solid var(--good);
-      background: rgba(46, 229, 157, 0.14);
-      box-shadow: 0 0 18px rgba(46, 229, 157, 0.45), inset 0 0 10px rgba(46, 229, 157, 0.18);
-    }
-    .now-card.tier-cheap .tier-pill {
-      background: rgba(46, 229, 157, 0.25);
-      color: var(--good);
-    }
+    .now-card.tier-mid, .stat-card.is-current-tier.mid-card { border: 2px solid var(--mid); background: rgba(255, 209, 102, 0.14); box-shadow: 0 0 18px rgba(255, 209, 102, 0.4); }
+    .now-card.tier-mid .tier-pill { background: rgba(255, 209, 102, 0.25); color: var(--mid); }
 
-    .now-card.tier-mid {
-      border: 2px solid var(--mid);
-      background: rgba(255, 209, 102, 0.14);
-      box-shadow: 0 0 18px rgba(255, 209, 102, 0.45), inset 0 0 10px rgba(255, 209, 102, 0.18);
-    }
-    .now-card.tier-mid .tier-pill {
-      background: rgba(255, 209, 102, 0.25);
-      color: var(--mid);
-    }
+    .now-card.tier-high, .stat-card.is-current-tier.exp-card { border: 2px solid var(--high); background: rgba(255, 92, 119, 0.15); box-shadow: 0 0 18px rgba(255, 92, 119, 0.45); }
+    .now-card.tier-high .tier-pill { background: rgba(255, 92, 119, 0.25); color: var(--high); }
 
-    .now-card.tier-high {
-      border: 2px solid var(--high);
-      background: rgba(255, 92, 119, 0.15);
-      box-shadow: 0 0 20px rgba(255, 92, 119, 0.5), inset 0 0 10px rgba(255, 92, 119, 0.2);
-    }
-    .now-card.tier-high .tier-pill {
-      background: rgba(255, 92, 119, 0.25);
-      color: var(--high);
-    }
+    .stat-card.cheap-card { border-color: rgba(46, 229, 157, 0.42); background: rgba(46, 229, 157, 0.07); }
+    .stat-card.mid-card { border-color: rgba(255, 209, 102, 0.44); background: rgba(255, 209, 102, 0.07); }
+    .stat-card.exp-card { border-color: rgba(255, 92, 119, 0.42); background: rgba(255, 92, 119, 0.07); }
 
-    .stat-card.cheap-card {
-      border: 1.5px solid rgba(46, 229, 157, 0.42);
-      background: rgba(46, 229, 157, 0.07);
-    }
-
-    .stat-card.mid-card {
-      border: 1.5px solid rgba(255, 209, 102, 0.44);
-      background: rgba(255, 209, 102, 0.07);
-    }
-
-    .stat-card.exp-card {
-      border: 1.5px solid rgba(255, 92, 119, 0.42);
-      background: rgba(255, 92, 119, 0.07);
-    }
-
-    .stat-card.is-current-tier.cheap-card {
-      border: 2px solid var(--good);
-      background: rgba(46, 229, 157, 0.14);
-      box-shadow: 0 0 18px rgba(46, 229, 157, 0.45), inset 0 0 10px rgba(46, 229, 157, 0.16);
-    }
-    .stat-card.is-current-tier.mid-card {
-      border: 2px solid var(--mid);
-      background: rgba(255, 209, 102, 0.14);
-      box-shadow: 0 0 18px rgba(255, 209, 102, 0.45), inset 0 0 10px rgba(255, 209, 102, 0.16);
-    }
-    .stat-card.is-current-tier.exp-card {
-      border: 2px solid var(--high);
-      background: rgba(255, 92, 119, 0.15);
-      box-shadow: 0 0 20px rgba(255, 92, 119, 0.5), inset 0 0 10px rgba(255, 92, 119, 0.18);
-    }
-
-    .stat-label {
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
+    .stat-label { font-size: 0.7rem; font-weight: 700; color: var(--muted); }
     .cheap-card .stat-label { color: var(--good); }
     .mid-card .stat-label { color: var(--mid); }
     .exp-card .stat-label { color: var(--high); }
 
-    .stat-val {
-      font-size: 0.98rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-
-    .stat-slots {
-      font-size: 0.71rem;
-      line-height: 1.3;
-      color: var(--text);
-      opacity: 0.92;
-      word-break: break-word;
-    }
-
-    .stat-sub {
-      font-size: 0.7rem;
-      color: var(--muted);
-    }
+    .stat-val { font-size: 0.98rem; font-weight: 800; }
+    .stat-slots { font-size: 0.71rem; line-height: 1.3; color: var(--text); }
+    .stat-sub { font-size: 0.7rem; color: var(--muted); }
 
     .tomorrow-banner {
       margin-top: 8px;
@@ -302,78 +158,18 @@
       color: var(--muted);
     }
 
-    .tomorrow-title {
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 4px;
-    }
+    .tomorrow-title { font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .tomorrow-tiers { display: grid; gap: 4px; }
+    .tm-tier { padding: 4px 7px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06); color: var(--text); }
+    .tm-tier.cheap { border-color: rgba(46, 229, 157, 0.36); background: rgba(46, 229, 157, 0.09); }
+    .tm-tier.cheap .tm-lbl { color: var(--good); font-weight: 700; }
+    .tm-tier.mid { border-color: rgba(255, 209, 102, 0.38); background: rgba(255, 209, 102, 0.09); }
+    .tm-tier.mid .tm-lbl { color: var(--mid); font-weight: 700; }
+    .tm-tier.high { border-color: rgba(255, 92, 119, 0.38); background: rgba(255, 92, 119, 0.09); }
+    .tm-tier.high .tm-lbl { color: var(--high); font-weight: 700; }
 
-    .tomorrow-tiers {
-      display: grid;
-      gap: 4px;
-    }
-
-    .tm-tier {
-      padding: 4px 7px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .tm-tier.cheap {
-      border-color: rgba(46, 229, 157, 0.36);
-      background: rgba(46, 229, 157, 0.09);
-      color: var(--text);
-    }
-    .tm-tier.cheap .tm-lbl {
-      color: var(--good);
-      font-weight: 700;
-    }
-
-    .tm-tier.mid {
-      border-color: rgba(255, 209, 102, 0.38);
-      background: rgba(255, 209, 102, 0.09);
-      color: var(--text);
-    }
-    .tm-tier.mid .tm-lbl {
-      color: var(--mid);
-      font-weight: 700;
-    }
-
-    .tm-tier.high {
-      border-color: rgba(255, 92, 119, 0.38);
-      background: rgba(255, 92, 119, 0.09);
-      color: var(--text);
-    }
-    .tm-tier.high .tm-lbl {
-      color: var(--high);
-      font-weight: 700;
-    }
-
-    .tomorrow-section {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-
-    .tomorrow-heading {
-      font-size: 0.82rem;
-      font-weight: 700;
-      margin: 0 0 8px;
-    }
-
-    .expand-bar {
-      margin-top: 9px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.74rem;
-      color: var(--muted);
-    }
-
+    .expand-bar { margin-top: 9px; display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: var(--muted); }
     .toggle-btn {
-      appearance: none;
       border: 1px solid rgba(0, 245, 212, 0.35);
       background: rgba(0, 245, 212, 0.12);
       color: var(--neon-1);
@@ -382,148 +178,45 @@
       font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
-      touch-action: manipulation;
     }
 
-    .toggle-btn:hover {
-      background: rgba(0, 245, 212, 0.2);
-    }
+    .details-panel { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .module.is-open .details-panel { display: block; }
+    .details-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 5px 10px; border-radius: 9px; font-size: 0.74rem; cursor: pointer; }
 
-    .details-panel {
-      display: none;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
+    .hours-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .hour-item { background: var(--surface-2); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 0.73rem; }
+    .hour-item.is-past { opacity: 0.42; filter: saturate(0.55); }
+    .hour-item.is-now { border-color: var(--neon-1); opacity: 1; }
+    .hour-item.tier-cheap { border-color: rgba(46, 229, 157, 0.34); background: rgba(46, 229, 157, 0.07); }
+    .hour-item.tier-mid { border-color: rgba(255, 209, 102, 0.32); background: rgba(255, 209, 102, 0.06); }
+    .hour-item.tier-high { border-color: rgba(255, 92, 119, 0.34); background: rgba(255, 92, 119, 0.07); }
 
-    .module.is-open .details-panel {
-      display: block;
-    }
-
-    .details-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      padding: 5px 10px;
-      border-radius: 9px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    .btn:hover {
-      border-color: rgba(255, 255, 255, 0.24);
-    }
-
-    .hours-list {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-    }
-
-    .hour-item {
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 10px;
-      padding: 6px 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      font-size: 0.73rem;
-      transition: opacity 0.2s ease, filter 0.2s ease;
-    }
-
-    .hour-item.is-past {
-      opacity: 0.42;
-      filter: saturate(0.55);
-    }
-
-    .hour-item.is-now {
-      border-color: var(--neon-1);
-      opacity: 1;
-    }
-
-    .hour-item.tier-cheap {
-      border-color: rgba(46, 229, 157, 0.34);
-      background: rgba(46, 229, 157, 0.07);
-    }
-
-    .hour-item.tier-mid {
-      border-color: rgba(255, 209, 102, 0.32);
-      background: rgba(255, 209, 102, 0.06);
-    }
-
-    .hour-item.tier-high {
-      border-color: rgba(255, 92, 119, 0.34);
-      background: rgba(255, 92, 119, 0.07);
-    }
-
-    .hour-top {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 700;
-    }
-
-    .bar-track {
-      height: 3px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-    }
-
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-    }
-
+    .hour-top { display: flex; justify-content: space-between; font-weight: 700; }
+    .bar-track { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
     .bar-fill.cheap { background: var(--good); }
     .bar-fill.mid { background: var(--mid); }
     .bar-fill.high { background: var(--high); }
 
-    .status {
-      font-size: 0.72rem;
-      color: var(--muted);
-      margin-top: 8px;
-    }
-
-    .compact-note {
-      margin: 0;
-      font-size: 0.8rem;
-      color: var(--muted);
-      line-height: 1.4;
-    }
+    .tomorrow-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .tomorrow-heading { font-size: 0.82rem; font-weight: 700; margin: 0 0 8px; }
+    .status { font-size: 0.72rem; color: var(--muted); margin-top: 8px; }
+    .compact-note { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-      <div class="brand">
-        <h1>SAML</h1>
-      </div>
+      <div class="brand"><h1>SAML</h1></div>
     </header>
 
     <main class="grid">
-      <section
-        id="powerBox"
-        class="module neon-selectable"
-        tabindex="0"
-        onclick="samlSelectBox(this)"
-        aria-labelledby="el-title"
-      >
+      <section id="powerBox" class="module neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
         <div class="module-header">
           <div>
-            <h2 id="el-title" class="module-title">Elpriser</h2>
+            <h2 class="module-title">Elpriser</h2>
             <p id="sourceSub" class="module-sub">DK1 · Pris inkl. afgifter, net &amp; moms</p>
           </div>
           <span class="badge">DK1</span>
@@ -568,23 +261,21 @@
         <div id="detailsPanel" class="details-panel">
           <div class="details-top">
             <span class="module-sub">I dag · Pris inkl. afgifter, net &amp; moms</span>
-            <button type="button" class="btn" onclick="samlRefreshPrices(event)">Opdater</button>
+            <button type="button" class="btn" onclick="samlLoadPrices()">Opdater</button>
           </div>
           <div id="hoursGrid" class="hours-list"></div>
-
           <div class="tomorrow-section">
             <h3 class="tomorrow-heading">I morgen (DK1)</h3>
             <div id="tomorrowHoursGrid" class="hours-list"></div>
           </div>
-
           <div id="statusText" class="status">Indlæser...</div>
         </div>
       </section>
 
-      <section class="module neon-selectable" tabindex="0" onclick="samlSelectBox(this)" aria-labelledby="slot-title">
+      <section class="module neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
         <div class="module-header">
           <div>
-            <h2 id="slot-title" class="module-title">Næste boks</h2>
+            <h2 class="module-title">Næste boks</h2>
             <p class="module-sub">Klar til nyt modul</p>
           </div>
           <span class="badge">Klar</span>
@@ -600,9 +291,7 @@
     const SAML_VAT_FACTOR = 1.25;
 
     function samlSelectBox(el) {
-      document.querySelectorAll(".neon-selectable").forEach(function (item) {
-        item.classList.remove("is-active");
-      });
+      document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
       if (el) el.classList.add("is-active");
     }
 
@@ -617,13 +306,8 @@
       samlSelectBox(box);
     }
 
-    function samlRefreshPrices(ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      samlLoadPrices();
-    }
-
-    function samlToConsumerPrice(spotDkkPerKwh) {
-      return (spotDkkPerKwh + SAML_EXTRA_BEFORE_VAT) * SAML_VAT_FACTOR;
+    function samlToConsumerPrice(spot) {
+      return (spot + SAML_EXTRA_BEFORE_VAT) * SAML_VAT_FACTOR;
     }
 
     function samlFallbackDay(dateObj) {
@@ -633,10 +317,9 @@
         0.52, 0.48, 0.46, 0.54, 0.74, 0.98,
         1.12, 0.96, 0.78, 0.64, 0.50, 0.40
       ];
-      return profile.map(function (spot, hr) {
+      return profile.map((spot, hr) => {
         const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), hr, 0, 0);
-        const end = new Date(start.getTime() + 3600000);
-        return { start: start, end: end, dkk: samlToConsumerPrice(spot) };
+        return { start, end: new Date(start.getTime() + 3600000), dkk: samlToConsumerPrice(spot) };
       });
     }
 
@@ -650,12 +333,9 @@
 
     function samlFmtRange(list) {
       if (!list || !list.length) return "--";
-      let lo = list[0].dkk;
-      let hi = list[0].dkk;
-      for (let i = 1; i < list.length; i++) {
-        if (list[i].dkk < lo) lo = list[i].dkk;
-        if (list[i].dkk > hi) hi = list[i].dkk;
-      }
+      const vals = list.map((x) => x.dkk);
+      const lo = Math.min(...vals);
+      const hi = Math.max(...vals);
       return lo === hi ? samlFmtKr(lo) : samlFmtKr(lo) + "–" + samlFmtKr(hi);
     }
 
@@ -664,130 +344,131 @@
       const groups = [];
       let current = [items[0]];
       for (let i = 1; i < items.length; i++) {
-        const prevEnd = current[current.length - 1].end.getTime();
-        const diffMin = Math.abs(items[i].start.getTime() - prevEnd) / 60000;
-        if (diffMin <= 5) {
-          current.push(items[i]);
-        } else {
-          groups.push(current);
-          current = [items[i]];
-        }
+        const diffMin = Math.abs(items[i].start.getTime() - current[current.length - 1].end.getTime()) / 60000;
+        if (diffMin <= 5) current.push(items[i]);
+        else { groups.push(current); current = [items[i]]; }
       }
       groups.push(current);
-
-      return groups
-        .map(function (g) {
-          const hStart = String(g[0].start.getHours()).padStart(2, "0");
-          const endD = g[g.length - 1].end;
-          const hEnd =
-            endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
-              ? "24"
-              : String(endD.getHours()).padStart(2, "0");
-          return hStart === hEnd ? hStart : hStart + "–" + hEnd;
-        })
-        .join(", ");
-    }
-
-    function samlApplyNowTierFrame(tier) {
-      const nowCard = document.getElementById("nowCard");
-      const badge = document.getElementById("nowTierBadge");
-      const cheapCard = document.getElementById("cheapCard");
-      const midCard = document.getElementById("midCard");
-      const highCard = document.getElementById("highCard");
-
-      if (nowCard) {
-        nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-        nowCard.classList.add("tier-" + tier);
-      }
-
-      if (badge) {
-        if (tier === "cheap") badge.textContent = "Billigst";
-        else if (tier === "high") badge.textContent = "Høj";
-        else badge.textContent = "Mellem";
-      }
-
-      if (cheapCard) cheapCard.classList.toggle("is-current-tier", tier === "cheap");
-      if (midCard) midCard.classList.toggle("is-current-tier", tier === "mid");
-      if (highCard) highCard.classList.toggle("is-current-tier", tier === "high");
+      return groups.map((g) => {
+        const hStart = String(g[0].start.getHours()).padStart(2, "0");
+        const endD = g[g.length - 1].end;
+        const hEnd = endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate() ? "24" : String(endD.getHours()).padStart(2, "0");
+        return hStart === hEnd ? hStart : hStart + "–" + hEnd;
+      }).join(", ");
     }
 
     function samlAnnotateRows(rows) {
-      let minVal = rows[0].dkk;
-      let maxVal = rows[0].dkk;
-      for (let i = 1; i < rows.length; i++) {
-        if (rows[i].dkk < minVal) minVal = rows[i].dkk;
-        if (rows[i].dkk > maxVal) maxVal = rows[i].dkk;
-      }
+      const vals = rows.map((r) => r.dkk);
+      const minVal = Math.min(...vals);
+      const maxVal = Math.max(...vals);
       const span = maxVal - minVal;
       const cheapMax = minVal + span / 3;
       const midMax = minVal + (span * 2) / 3;
-
-      const items = rows.map(function (r) {
-        let tier = "mid";
-        if (span === 0 || r.dkk <= cheapMax) tier = "cheap";
-        else if (r.dkk > midMax) tier = "high";
-        return { start: r.start, end: r.end, dkk: r.dkk, tier: tier };
-      });
-
+      const items = rows.map((r) => ({
+        start: r.start,
+        end: r.end,
+        dkk: r.dkk,
+        tier: span === 0 || r.dkk <= cheapMax ? "cheap" : r.dkk > midMax ? "high" : "mid"
+      }));
       return {
-        items: items,
-        minVal: minVal,
-        span: span,
-        cheap: items.filter(function (r) { return r.tier === "cheap"; }),
-        mid: items.filter(function (r) { return r.tier === "mid"; }),
-        high: items.filter(function (r) { return r.tier === "high"; })
+        items,
+        minVal,
+        span,
+        cheap: items.filter((r) => r.tier === "cheap"),
+        mid: items.filter((r) => r.tier === "mid"),
+        high: items.filter((r) => r.tier === "high")
       };
     }
 
-    function samlRenderHoursIntoGrid(gridEl, annotatedObj, markCurrentAndPast) {
+    function samlRenderHours(gridEl, info, markNowAndPast) {
       if (!gridEl) return;
       gridEl.innerHTML = "";
       const now = new Date();
-      annotatedObj.items.forEach(function (row) {
-        const isNow = markCurrentAndPast && now >= row.start && now < row.end;
-        const isPast = markCurrentAndPast && !isNow && now >= row.end;
-        const pct =
-          annotatedObj.span > 0
-            ? Math.max(12, Math.round(((row.dkk - annotatedObj.minVal) / annotatedObj.span) * 100))
-            : 50;
-        const item = document.createElement("div");
-        item.className =
-          "hour-item tier-" +
-          row.tier +
-          (isNow ? " is-now" : "") +
-          (isPast ? " is-past" : "");
-        item.innerHTML =
-          '<div class="hour-top"><span>' +
-          samlFmtTime(row.start) +
-          (isNow ? " · Nu" : "") +
-          "</span><span>" +
-          samlFmtKr(row.dkk) +
-          '</span></div><div class="bar-track"><div class="bar-fill ' +
-          row.tier +
-          '" style="width: ' +
-          pct +
-          '%"></div></div>';
-        gridEl.appendChild(item);
+      info.items.forEach((row) => {
+        const isNow = markNowAndPast && now >= row.start && now < row.end;
+        const isPast = markNowAndPast && !isNow && now >= row.end;
+        const pct = info.span > 0 ? Math.max(12, Math.round(((row.dkk - info.minVal) / info.span) * 100)) : 50;
+        const div = document.createElement("div");
+        div.className = "hour-item tier-" + row.tier + (isNow ? " is-now" : "") + (isPast ? " is-past" : "");
+        div.innerHTML =
+          '<div class="hour-top"><span>' + samlFmtTime(row.start) + (isNow ? " · Nu" : "") + "</span><span>" + samlFmtKr(row.dkk) + "</span></div>" +
+          '<div class="bar-track"><div class="bar-fill ' + row.tier + '" style="width:' + pct + '%"></div></div>';
+        gridEl.appendChild(div);
       });
     }
 
     function samlRenderTomorrow(tomorrowRows) {
       const banner = document.getElementById("tomorrowOverview");
-      const gridEl = document.getElementById("tomorrowHoursGrid");
-
+      const grid = document.getElementById("tomorrowHoursGrid");
       if (!tomorrowRows || !tomorrowRows.length) {
-        if (banner) {
-          banner.innerHTML =
-            '<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>';
-        }
-        if (gridEl) gridEl.innerHTML = "";
+        if (banner) banner.innerHTML = '<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>';
+        if (grid) grid.innerHTML = "";
         return;
       }
-
       const info = samlAnnotateRows(tomorrowRows);
-      const cheapRange = samlFmtRange(info.cheap);
-      const cheapSlots = samlFormatIntervals(info.cheap);
-      const midRange = samlFmtRange(info.mid);
-      const midSlots = samlFormatIntervals(info.mid);
-      const highRange = samlFmtRange(info.high);
-      const highSlots = samlFormatIntervals(info.high
+      if (banner) {
+        banner.innerHTML =
+          '<div class="tomorrow-title">I morgen</div><div class="tomorrow-tiers">' +
+          '<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ' + samlFmtRange(info.cheap) + " (" + samlFormatIntervals(info.cheap) + ")</div>" +
+          '<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ' + samlFmtRange(info.mid) + " (" + samlFormatIntervals(info.mid) + ")</div>" +
+          '<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ' + samlFmtRange(info.high) + " (" + samlFormatIntervals(info.high) + ")</div>" +
+          "</div>";
+      }
+      samlRenderHours(grid, info, false);
+    }
+
+    async function samlFetchDay(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      try {
+        const res = await fetch("https://www.elprisenligenu.dk/api/v1/prices/" + y + "/" + m + "-" + d + "_" + SAML_REGION + ".json", { cache: "no-store" });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (!Array.isArray(json) || !json.length) return null;
+        const rows = json
+          .map((r) => ({ start: new Date(r.time_start), end: new Date(r.time_end), dkk: samlToConsumerPrice(Number(r.DKK_per_kWh)) }))
+          .filter((r) => !isNaN(r.start) && !isNaN(r.end) && !isNaN(r.dkk));
+        return rows.length ? rows : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function samlLoadPrices() {
+      const now = new Date();
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const liveToday = await samlFetchDay(now);
+      const liveTomorrow = await samlFetchDay(tomorrow);
+
+      const todayRows = liveToday || samlFallbackDay(now);
+      const source = liveToday ? "elprisenligenu.dk" : "lokal backup-profil";
+      const today = samlAnnotateRows(todayRows);
+      const current = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
+
+      const nowCard = document.getElementById("nowCard");
+      if (nowCard) {
+        nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
+        nowCard.classList.add("tier-" + current.tier);
+      }
+      const badge = document.getElementById("nowTierBadge");
+      if (badge) badge.textContent = current.tier === "cheap" ? "Billigst" : current.tier === "high" ? "Høj" : "Mellem";
+
+      document.getElementById("cheapCard").classList.toggle("is-current-tier", current.tier === "cheap");
+      document.getElementById("midCard").classList.toggle("is-current-tier", current.tier === "mid");
+      document.getElementById("highCard").classList.toggle("is-current-tier", current.tier === "high");
+
+      document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
+      document.getElementById("nowSlot").textContent = samlFmtTime(current.start) + "–" + samlFmtTime(current.end);
+      document.getElementById("cheapRangePrice").textContent = samlFmtRange(today.cheap);
+      document.getElementById("cheapSlots").textContent = samlFormatIntervals(today.cheap);
+      document.getElementById("midRangePrice").textContent = samlFmtRange(today.mid);
+      document.getElementById("midSlots").textContent = samlFormatIntervals(today.mid);
+      document.getElementById("highRangePrice").textContent = samlFmtRange(today.high);
+      document.getElementById("highSlots").textContent = samlFormatIntervals(today.high);
+
+      samlRenderHours(document.getElementById("hoursGrid"), today, true);
+      samlRenderTomorrow(liveTomorrow);
+
+      document.getElementById("sourceSub").textContent = "DK1 · Pris inkl. afgifter, net & moms · " + source;
+      document.getElementById("statusText").text
