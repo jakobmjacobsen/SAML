@@ -524,7 +524,7 @@
         <div class="module-header">
           <div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
-            <p class="module-sub">DK1 ca. inkl. afgifter, net &amp; moms</p>
+            <p class="module-sub">DK1 · Pris inkl. afgifter, net &amp; moms</p>
           </div>
           <span class="badge">DK1</span>
         </div>
@@ -567,7 +567,7 @@
 
         <div id="detailsPanel" class="details-panel">
           <div class="details-top">
-            <span class="module-sub">I dag · Estimat inkl. afgifter, net &amp; 25 % moms</span>
+            <span class="module-sub">I dag · Pris inkl. afgifter, net &amp; moms</span>
             <button type="button" class="btn" onclick="samlRefreshPrices(event)">Opdater</button>
           </div>
           <div id="hoursGrid" class="hours-list"></div>
@@ -818,17 +818,4 @@
 
       const current = today.items.find(function (r) {
         return now >= r.start && now < r.end;
-      }) || today.items[0];
-
-      samlApplyNowTierFrame(current.tier);
-
-      document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
-      document.getElementById("nowSlot").textContent = samlFmtTime(current.start) + "–" + samlFmtTime(current.end);
-
-      document.getElementById("cheapRangePrice").textContent = samlFmtRange(today.cheap);
-      document.getElementById("cheapSlots").textContent = samlFormatIntervals(today.cheap);
-
-      document.getElementById("midRangePrice").textContent = samlFmtRange(today.mid);
-      document.getElementById("midSlots").textContent = samlFormatIntervals(today.mid);
-
-      document.getElementById("
+      }) || today.items
