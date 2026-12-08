@@ -111,30 +111,18 @@
       margin-bottom: 12px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
+      justify-content: flex-start;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.3rem;
       letter-spacing: 0.14em;
       font-weight: 800;
       background: linear-gradient(90deg, #ffffff, var(--neon-1));
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-    }
-
-    .brand span {
-      font-size: 0.78rem;
-      color: var(--muted);
     }
 
     .grid {
@@ -416,10 +404,17 @@
       flex-direction: column;
       gap: 3px;
       font-size: 0.73rem;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .hour-item.is-past {
+      opacity: 0.42;
+      filter: saturate(0.55);
     }
 
     .hour-item.is-now {
       border-color: var(--neon-1);
+      opacity: 1;
     }
 
     .hour-item.tier-cheap {
@@ -478,9 +473,7 @@
     <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
       <div class="brand">
         <h1>SAML</h1>
-        <span>Vest · DK1</span>
       </div>
-      <div id="clock" class="badge">--:--</div>
     </header>
 
     <main class="grid">
@@ -584,12 +577,6 @@
     function samlRefreshPrices(ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       samlLoadPrices();
-    }
-
-    function samlUpdateClock() {
-      const el = document.getElementById("clock");
-      if (!el) return;
-      el.textContent = new Date().toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
     }
 
     function samlToConsumerPrice(spotDkkPerKwh) {
@@ -703,7 +690,9 @@
         return now >= r.start && now < r.end;
       }) || annotated[0];
 
-      samlApplyNowTierFrame(current.tier);      document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
+      samlApplyNowTierFrame(current.tier);
+
+      document.getElementById("nowPrice").textContent = samlFmtKr(current.dkk);
       document.getElementById("nowSlot").textContent = samlFmtTime(current.start) + "–" + samlFmtTime(current.end);
 
       document.getElementById("cheapRangePrice").textContent = samlFmtRange(cheapItems);
@@ -726,9 +715,14 @@
       grid.innerHTML = "";
       annotated.forEach(function (row) {
         const isNow = now >= row.start && now < row.end;
+        const isPast = !isNow && now >= row.end;
         const pct = span > 0 ? Math.max(12, Math.round(((row.dkk - minVal) / span) * 100)) : 50;
         const item = document.createElement("div");
-        item.className = "hour-item tier-" + row.tier + (isNow ? " is-now" : "");
+        item.className =
+          "hour-item tier-" +
+          row.tier +
+          (isNow ? " is-now" : "") +
+          (isPast ? " is-past" : "");
         item.innerHTML =
           '<div class="hour-top"><span>' +
           samlFmtTime(row.start) +
@@ -752,6 +746,7 @@
           sourceLabel;
       }
     }
+
     async function samlFetchDay(dateObj) {
       const yyyy = dateObj.getFullYear();
       const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -826,10 +821,7 @@
       samlRenderPrices(res.rows, res.source);
     }
 
-    samlUpdateClock();
-    setInterval(samlUpdateClock, 15000);
     samlLoadPrices();
   </script>
 </body>
 </html>
-
