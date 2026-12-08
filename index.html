@@ -529,6 +529,20 @@
       return (spotDkkPerKwh + SAML_EXTRA_BEFORE_VAT) * SAML_VAT_FACTOR;
     }
 
+    function samlFallbackDay(dateObj) {
+      const profile = [
+        0.35, 0.30, 0.28, 0.26, 0.28, 0.38,
+        0.58, 0.78, 0.85, 0.72, 0.62, 0.56,
+        0.52, 0.48, 0.46, 0.54, 0.74, 0.98,
+        1.12, 0.96, 0.78, 0.64, 0.50, 0.40
+      ];
+      return profile.map(function (spot, hr) {
+        const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), hr, 0, 0);
+        const end = new Date(start.getTime() + 3600000);
+        return { start: start, end: end, dkk: samlToConsumerPrice(spot) };
+      });
+    }
+
     function samlFmtKr(v) {
       return v.toFixed(2).replace(".", ",") + " kr.";
     }
@@ -674,52 +688,53 @@
         }
       } catch (_) {}
 
-      const next = new Date(dateObj);
-      next.setDate(next.getDate() + 1);
-      const nY = next.getFullYear();
-      const nM = String(next.getMonth() + 1).padStart(2, "0");
-      const nD = String(next.getDate()).padStart(2, "0");
-      const startStr = yyyy + "-" + mm + "-" + dd + "T00:00";
-      const endStr = nY + "-" + nM + "-" + nD + "T00:00";
-      const filterObj = { PriceArea: [SAML_REGION] };
-      const u2 =
-        "https://api.energidataservice.dk/dataset/Elspotprices?start=" +
-        encodeURIComponent(startStr) +
-        "&end=" +
-        encodeURIComponent(endStr) +
-        "&filter=" +
-        encodeURIComponent(JSON.stringify(filterObj)) +
-        "&sort=HourDK%20asc&limit=100";
+      try {
+        const next = new Date(dateObj);
+        next.setDate(next.getDate() + 1);
+        const nY = next.getFullYear();
+        const nM = String(next.getMonth() + 1).padStart(2, "0");
+        const nD = String(next.getDate()).padStart(2, "0");
+        const startStr = yyyy + "-" + mm + "-" + dd + "T00:00";
+        const endStr = nY + "-" + nM + "-" + nD + "T00:00";
+        const filterObj = { PriceArea: [SAML_REGION] };
+        const u2 =
+          "https://api.energidataservice.dk/dataset/Elspotprices?start=" +
+          encodeURIComponent(startStr) +
+          "&end=" +
+          encodeURIComponent(endStr) +
+          "&filter=" +
+          encodeURIComponent(JSON.stringify(filterObj)) +
+          "&sort=HourDK%20asc&limit=100";
 
-      const r2 = await fetch(u2, { cache: "no-store" });
-      if (!r2.ok) throw new Error("ingen forbindelse til el-data");
-      const d2 = await r2.json();
-      const recs = d2.records || [];
-      if (!recs.length) throw new Error("ingen data for i dag");
+        const r2 = await fetch(u2, { cache: "no-store" });
+        if (r2.ok) {
+          const d2 = await r2.json();
+          const recs = d2.records || [];
+          if (recs.length) {
+            return {
+              source: "energidataservice.dk",
+              rows: recs.map(function (rec) {
+                const start = new Date(rec.HourDK);
+                const end = new Date(start.getTime() + 3600000);
+                return {
+                  start: start,
+                  end: end,
+                  dkk: samlToConsumerPrice(Number(rec.SpotPriceDKK) / 1000)
+                };
+              })
+            };
+          }
+        }
+      } catch (_) {}
 
-      return {
-        source: "energidataservice.dk",
-        rows: recs.map(function (rec) {
-          const start = new Date(rec.HourDK);
-          const end = new Date(start.getTime() + 3600000);
-          return {
-            start: start,
-            end: end,
-            dkk: samlToConsumerPrice(Number(rec.SpotPriceDKK) / 1000)
-          };
-        })
-      };
+      return { source: "lokal backup-profil", rows: samlFallbackDay(dateObj) };
     }
 
     async function samlLoadPrices() {
       const st = document.getElementById("statusText");
       if (st) st.textContent = "Henter DK1-priser...";
-      try {
-        const res = await samlFetchDay(new Date());
-        samlRenderPrices(res.rows, res.source);
-      } catch (err) {
-        if (st) st.textContent = "Kunne ikke hente live-priser (" + err.message + ").";
-      }
+      const res = await samlFetchDay(new Date());
+      samlRenderPrices(res.rows, res.source);
     }
 
     samlUpdateClock();
