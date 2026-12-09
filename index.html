@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="app">
@@ -18,7 +18,7 @@
     <main class="grid">
       <section
         id="powerBox"
-        class="module neon-selectable"
+        class="module neon-selectable is-collapsed"
         tabindex="0"
         onclick="samlSelectBox(this)"
         onfocusin="samlSelectBox(this)"
@@ -29,75 +29,85 @@
             <h2 id="el-title" class="module-title">Elpriser</h2>
             <p class="module-sub">Inkl. afgift, nettariffer og moms</p>
           </div>
-          <span class="badge">DK1</span>
+          <div class="module-actions">
+            <span class="badge">DK1</span>
+            <button
+              type="button"
+              id="collapse-powerBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('powerBox', event)"
+            >Åbn</button>
+          </div>
         </div>
 
-        <div class="summary-grid">
-          <div id="nowCard" class="stat-card now-card">
-            <div class="now-top">
-              <span class="stat-label">Lige nu</span>
-              <span id="nowTierBadge" class="tier-pill">--</span>
+        <div class="module-body">
+          <div class="summary-grid">
+            <div id="nowCard" class="stat-card now-card">
+              <div class="now-top">
+                <span class="stat-label">Lige nu</span>
+                <span id="nowTierBadge" class="tier-pill">--</span>
+              </div>
+              <div id="nowVal" class="stat-val">Indlæser...</div>
+              <div id="nowSlot" class="stat-sub">--:--</div>
             </div>
-            <div id="nowVal" class="stat-val">Indlæser...</div>
-            <div id="nowSlot" class="stat-sub">--:--</div>
-          </div>
-          <div id="cheapCard" class="stat-card cheap-card">
-            <div class="stat-label">Billigst</div>
-            <div id="cheapVal" class="stat-val">--</div>
-            <div id="cheapSlot" class="stat-slots">--</div>
-          </div>
-          <div id="midCard" class="stat-card mid-card">
-            <div class="stat-label">Mellem</div>
-            <div id="midVal" class="stat-val">--</div>
-            <div id="midSlot" class="stat-slots">--</div>
-          </div>
-          <div id="highCard" class="stat-card exp-card">
-            <div class="stat-label">Høj</div>
-            <div id="highVal" class="stat-val">--</div>
-            <div id="highSlot" class="stat-slots">--</div>
-          </div>
-        </div>
-
-        <div id="tomorrowOverview" class="tomorrow-banner">
-          <div class="tomorrow-title">I morgen</div>
-          <div>Tjekker næste dag...</div>
-        </div>
-
-        <div class="expand-bar">
-          <span>Timer og niveauer</span>
-          <button type="button" id="openBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
-        </div>
-
-        <div id="panel" class="details-panel">
-          <div class="details-top">
-            <span class="module-sub">I dag · Inkl. afgift, nettariffer og moms</span>
-            <button type="button" class="btn" onclick="samlLoadPrices(event)">Opdater</button>
-          </div>
-
-          <div id="pastSection" style="display:none;">
-            <button type="button" id="pastToggleBtn" class="past-toggle-btn" onclick="samlTogglePastHours(event)">
-              <span id="pastLabel">Passerede timer</span>
-              <span id="pastArrow">Vis ▾</span>
-            </button>
-            <div id="pastHoursWrap" class="past-hours-wrap">
-              <div id="pastHoursList" class="hours-list"></div>
+            <div id="cheapCard" class="stat-card cheap-card">
+              <div class="stat-label">Billigst</div>
+              <div id="cheapVal" class="stat-val">--</div>
+              <div id="cheapSlot" class="stat-slots">--</div>
+            </div>
+            <div id="midCard" class="stat-card mid-card">
+              <div class="stat-label">Mellem</div>
+              <div id="midVal" class="stat-val">--</div>
+              <div id="midSlot" class="stat-slots">--</div>
+            </div>
+            <div id="highCard" class="stat-card exp-card">
+              <div class="stat-label">Høj</div>
+              <div id="highVal" class="stat-val">--</div>
+              <div id="highSlot" class="stat-slots">--</div>
             </div>
           </div>
 
-          <div id="hoursList" class="hours-list"></div>
-
-          <div class="tomorrow-section">
-            <h3 class="tomorrow-heading">I morgen (DK1)</h3>
-            <div id="tomorrowHoursList" class="hours-list"></div>
+          <div id="tomorrowOverview" class="tomorrow-banner">
+            <div class="tomorrow-title">I morgen</div>
+            <div>Tjekker næste dag...</div>
           </div>
 
-          <div id="statusMsg" class="status"></div>
+          <div class="expand-bar">
+            <span>Timer og niveauer</span>
+            <button type="button" id="openBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
+          </div>
+
+          <div id="panel" class="details-panel">
+            <div class="details-top">
+              <span class="module-sub">I dag · Inkl. afgift, nettariffer og moms</span>
+              <button type="button" class="btn" onclick="samlLoadPrices(event)">Opdater</button>
+            </div>
+
+            <div id="pastSection" style="display:none;">
+              <button type="button" id="pastToggleBtn" class="past-toggle-btn" onclick="samlTogglePastHours(event)">
+                <span id="pastLabel">Passerede timer</span>
+                <span id="pastArrow">Vis ▾</span>
+              </button>
+              <div id="pastHoursWrap" class="past-hours-wrap">
+                <div id="pastHoursList" class="hours-list"></div>
+              </div>
+            </div>
+
+            <div id="hoursList" class="hours-list"></div>
+
+            <div class="tomorrow-section">
+              <h3 class="tomorrow-heading">I morgen (DK1)</h3>
+              <div id="tomorrowHoursList" class="hours-list"></div>
+            </div>
+
+            <div id="statusMsg" class="status"></div>
+          </div>
         </div>
       </section>
 
       <section
         id="shopBox"
-        class="module neon-selectable is-active"
+        class="module neon-selectable is-collapsed"
         tabindex="0"
         onclick="samlSelectBox(this)"
         onfocusin="samlSelectBox(this)"
@@ -108,27 +118,37 @@
             <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
             <p id="shopCountSub" class="module-sub">0 mangler</p>
           </div>
-          <span class="badge badge-shop">Liste</span>
+          <div class="module-actions">
+            <span class="badge badge-shop">Liste</span>
+            <button
+              type="button"
+              id="collapse-shopBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('shopBox', event)"
+            >Åbn</button>
+          </div>
         </div>
 
-        <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-          <input
-            id="shopInput"
-            class="shop-input"
-            type="text"
-            placeholder="Tilføj vare (f.eks. mælk, brød)..."
-            autocomplete="off"
-          />
-          <button type="submit" class="shop-add-btn">Tilføj</button>
-        </form>
+        <div class="module-body">
+          <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+            <input
+              id="shopInput"
+              class="shop-input"
+              type="text"
+              placeholder="Tilføj vare (f.eks. mælk, brød)..."
+              autocomplete="off"
+            />
+            <button type="submit" class="shop-add-btn">Tilføj</button>
+          </form>
 
-        <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
+          <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
-        <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-          <span id="shopStatus">Gemmes automatisk</span>
-          <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
-            Ryd krydsede
-          </button>
+          <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+            <span id="shopStatus">Gemmes automatisk</span>
+            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+              Ryd krydsede
+            </button>
+          </div>
         </div>
       </section>
     </main>
@@ -139,8 +159,18 @@
       document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
       if (el) el.classList.add("is-active");
     };
+
+    window.samlToggleCollapse = function (boxId, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const box = document.getElementById(boxId);
+      const btn = document.getElementById("collapse-" + boxId);
+      if (!box) return;
+      const collapsed = box.classList.toggle("is-collapsed");
+      if (btn) btn.textContent = collapsed ? "Åbn" : "Luk";
+      window.samlSelectBox(box);
+    };
   </script>
-  <script src="elpriser.js?v=7"></script>
-  <script src="indkoebsliste.js?v=7"></script>
+  <script src="elpriser.js?v=8"></script>
+  <script src="indkoebsliste.js?v=8"></script>
 </body>
 </html>
