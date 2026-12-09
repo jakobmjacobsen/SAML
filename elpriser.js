@@ -1,10 +1,6 @@
 (function () {
-  const SAML_REGION = "DK1";
-  const SAML_EXTRA_BEFORE_VAT = 0.95;
-  const SAML_VAT_FACTOR = 1.25;
-
   function fmtKr(v) {
-    return Number(v).toFixed(2).replace(".", ",") + " kr.";
+    return v.toFixed(2).replace(".", ",") + " kr.";
   }
 
   function fmtTime(d) {
@@ -12,16 +8,11 @@
   }
 
   function toConsumer(spot) {
-    return (spot + SAML_EXTRA_BEFORE_VAT) * SAML_VAT_FACTOR;
+    return (spot + 0.95) * 1.25;
   }
 
   function fallbackRows(dateObj) {
-    const p = [
-      0.35, 0.30, 0.28, 0.26, 0.28, 0.38,
-      0.58, 0.78, 0.85, 0.72, 0.62, 0.56,
-      0.52, 0.48, 0.46, 0.54, 0.74, 0.98,
-      1.12, 0.96, 0.78, 0.64, 0.50, 0.40
-    ];
+    const p = [0.35,0.30,0.28,0.26,0.28,0.38,0.58,0.78,0.85,0.72,0.62,0.56,0.52,0.48,0.46,0.54,0.74,0.98,1.12,0.96,0.78,0.64,0.50,0.40];
     return p.map((s, h) => {
       const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), h, 0, 0);
       return { start, end: new Date(start.getTime() + 3600000), dkk: toConsumer(s) };
@@ -49,15 +40,13 @@
       }
     }
     groups.push(cur);
-
     return groups
       .map((g) => {
         const hStart = String(g[0].start.getHours()).padStart(2, "0");
         const endD = g[g.length - 1].end;
-        const hEnd =
-          endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
-            ? "24"
-            : String(endD.getHours()).padStart(2, "0");
+        const hEnd = endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
+          ? "24"
+          : String(endD.getHours()).padStart(2, "0");
         return hStart === hEnd ? hStart : hStart + "–" + hEnd;
       })
       .join(", ");
@@ -118,9 +107,9 @@
       }
     }
 
-    const hoursList = document.getElementById("hoursList");
-    if (hoursList) {
-      hoursList.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
+    const hoursEl = document.getElementById("hoursList");
+    if (hoursEl) {
+      hoursEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
     }
   }
 
@@ -134,19 +123,12 @@
     const m = String(dateObj.getMonth() + 1).padStart(2, "0");
     const d = String(dateObj.getDate()).padStart(2, "0");
     try {
-      const r = await fetch(
-        `https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_${SAML_REGION}.json`,
-        { cache: "no-store" }
-      );
+      const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
       if (!r.ok) return null;
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) return null;
       const rows = arr
-        .map((x) => ({
-          start: new Date(x.time_start),
-          end: new Date(x.time_end),
-          dkk: toConsumer(Number(x.DKK_per_kWh))
-        }))
+        .map((x) => ({ start: new Date(x.time_start), end: new Date(x.time_end), dkk: toConsumer(Number(x.DKK_per_kWh)) }))
         .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
       return rows.length ? rows : null;
     } catch {
@@ -192,35 +174,46 @@
       nowCard.classList.add("tier-" + cur.tier);
     }
 
-    const badge = document.getElementById("nowTierBadge");
-    if (badge) {
-      badge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
+    const tierBadge = document.getElementById("nowTierBadge");
+    if (tierBadge) {
+      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
     }
 
-    document.getElementById("cheapCard")?.classList.toggle("is-current-tier", cur.tier === "cheap");
-    document.getElementById("midCard")?.classList.toggle("is-current-tier", cur.tier === "mid");
-    document.getElementById("highCard")?.classList.toggle("is-current-tier", cur.tier === "high");
+    const cheapCard = document.getElementById("cheapCard");
+    const midCard = document.getElementById("midCard");
+    const highCard = document.getElementById("highCard");
+    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
+    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
+    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
 
-    document.getElementById("nowVal").textContent = fmtKr(cur.dkk);
-    document.getElementById("nowSlot").textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
+    const nowVal = document.getElementById("nowVal");
+    const nowSlot = document.getElementById("nowSlot");
+    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
+    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
 
-    document.getElementById("cheapVal").textContent = rangeText(today.cheap);
-    document.getElementById("cheapSlot").textContent = intervalsText(today.cheap);
+    const cheapVal = document.getElementById("cheapVal");
+    const cheapSlot = document.getElementById("cheapSlot");
+    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
+    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
 
-    document.getElementById("midVal").textContent = rangeText(today.mid);
-    document.getElementById("midSlot").textContent = intervalsText(today.mid);
+    const midVal = document.getElementById("midVal");
+    const midSlot = document.getElementById("midSlot");
+    if (midVal) midVal.textContent = rangeText(today.mid);
+    if (midSlot) midSlot.textContent = intervalsText(today.mid);
 
-    document.getElementById("highVal").textContent = rangeText(today.high);
-    document.getElementById("highSlot").textContent = intervalsText(today.high);
+    const highVal = document.getElementById("highVal");
+    const highSlot = document.getElementById("highSlot");
+    if (highVal) highVal.textContent = rangeText(today.high);
+    if (highSlot) highSlot.textContent = intervalsText(today.high);
 
     renderTodayLists(today);
 
     const tmBanner = document.getElementById("tomorrowOverview");
     const tmGrid = document.getElementById("tomorrowHoursList");
 
-    if (liveTomorrow && liveTomorrow.length) {
-      const tm = annotate(liveTomorrow);
-      if (tmBanner) {
+    if (tmBanner && tmGrid) {
+      if (liveTomorrow && liveTomorrow.length) {
+        const tm = annotate(liveTomorrow);
         tmBanner.innerHTML =
           `<div class="tomorrow-title">I morgen</div>` +
           `<div class="tomorrow-tiers">` +
@@ -228,13 +221,11 @@
           `<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>` +
           `<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>` +
           `</div>`;
-      }
-      renderTomorrowList(tmGrid, tm);
-    } else {
-      if (tmBanner) {
+        renderTomorrowList(tmGrid, tm);
+      } else {
         tmBanner.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>`;
+        tmGrid.innerHTML = "";
       }
-      if (tmGrid) tmGrid.innerHTML = "";
     }
 
     const statusMsg = document.getElementById("statusMsg");
