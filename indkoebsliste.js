@@ -1,5 +1,6 @@
 (function () {
   const STORAGE_KEY = "saml_shopping_list_v1";
+  const PREFIX = "SAML_LISTE:";
   let memoryFallback = [];
   let storageAvailable = true;
 
@@ -81,10 +82,13 @@
     for (let i = 0; i < bytes.length; i++) {
       binary += String.fromCharCode(bytes[i]);
     }
-    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return PREFIX + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
-  function decodeListPayload(encoded) {
+  function decodeListPayload(rawText) {
+    if (!rawText) return null;
+    const match = String(rawText).match(/SAML_LISTE:([A-Za-z0-9\-_]+)/);
+    const encoded = match ? match[1] : String(rawText).trim();
     if (!encoded) return null;
     try {
       const padded = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
@@ -113,29 +117,30 @@
     }
   }
 
-  function buildSyncUrl(items) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("liste", encodeListPayload(items));
-    return url.toString();
+  function mergeImportedItems(existing, imported) {
+    const result = existing.map(normalizeItem);
+    imported.forEach((inc) => {
+      const match = result.find(
+        (cur) => cur.text.toLowerCase() === inc.text.toLowerCase() && cur.done === inc.done
+      );
+      if (match) {
+        match.qty = Math.max(match.qty, inc.qty);
+      } else {
+        result.unshift(normalizeItem(inc));
+      }
+    });
+    return result;
   }
 
-  function applyUrlSyncIfPresent() {
-    try {
-      const url = new URL(window.location.href);
-      const param = url.searchParams.get("liste");
-      if (!param) return false;
-
-      const imported = decodeListPayload(param);
-      url.searchParams.delete("liste");
-      const cleanUrl = url.pathname + (url.search ? url.search : "") + url.hash;
-      window.history.replaceState({}, "", cleanUrl);
-
-      if (imported && imported.length) {
-        saveItems(imported);
-        return true;
-      }
-    } catch (err) {}
-    return false;
+  function toggleImportBox(forceState) {
+    const box = document.getElementById("shopImportBox");
+    if (!box) return;
+    const open = typeof forceState === "boolean" ? forceState : box.classList.contains("is-hidden");
+    box.classList.toggle("is-hidden", !open);
+    if (open) {
+      const input = document.getElementById("shopImportInput");
+      if (input) input.focus();
+    }
   }
 
   function render(extraStatus) {
@@ -232,28 +237,71 @@
       .join("");
   }
 
-  window.samlSyncShopList = async function (ev) {
+  window.samlSendShopList = async function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
 
     const items = loadItems();
     if (!items.length) {
-      render("Ingen varer at synkronisere");
+      render("Ingen varer at sende");
       return;
     }
 
-    const syncUrl = buildSyncUrl(items);
+    const payload = encodeListPayload(items);
 
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(syncUrl);
-        render("Synkroniseringslink kopieret");
+        await navigator.clipboard.writeText(payload);
+        render("Liste kopieret — klar til besked");
         return;
       }
     } catch (err) {}
 
-    window.prompt("Kopiér linket for at synkronisere listen på en anden enhed:", syncUrl);
-    render("Synkroniseringslink klar");
+    window.prompt("Kopiér listen og send den i f.eks. Messenger:", payload);
+    render("Liste klar til at sende");
+  };
+
+  window.samlFetchShopList = async function (ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+
+    const input = document.getElementById("shopImportInput");
+    const box = document.getElementById("shopImportBox");
+
+    if (input && input.value.trim()) {
+      const imported = decodeListPayload(input.value.trim());
+      if (imported && imported.length) {
+        const merged = mergeImportedItems(loadItems(), imported);
+        saveItems(merged);
+        input.value = "";
+        toggleImportBox(false);
+        render(`Indlæst ${imported.length} varer`);
+        return;
+      }
+      render("Ugyldig liste-kode");
+      return;
+    }
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const clipText = await navigator.clipboard.readText();
+        const imported = decodeListPayload(clipText);
+        if (imported && imported.length) {
+          const merged = mergeImportedItems(loadItems(), imported);
+          saveItems(merged);
+          toggleImportBox(false);
+          render(`Indlæst ${imported.length} varer`);
+          return;
+        }
+      }
+    } catch (err) {}
+
+    if (box && box.classList.contains("is-hidden")) {
+      toggleImportBox(true);
+      render("Indsæt den modtagne liste herunder");
+    } else {
+      render("Ingen gyldig liste fundet");
+    }
   };
 
   window.samlAddShopItem = function (ev) {
@@ -310,6 +358,5 @@
   };
 
   checkStorage();
-  const syncedFromUrl = applyUrlSyncIfPresent();
-  render(syncedFromUrl ? "Synkroniseret fra link" : undefined);
+  render();
 })();
