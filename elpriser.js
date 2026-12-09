@@ -1,4 +1,8 @@
 (function () {
+  let lastHourKey = null;
+  let timerStarted = false;
+  let visibilityBound = false;
+
   function fmtKr(v) {
     return v.toFixed(2).replace(".", ",") + " kr.";
   }
@@ -128,6 +132,31 @@
     else badge.classList.add("price-mid");
   }
 
+  function currentHourKey(d) {
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+  }
+
+  function checkHourlyUpdate() {
+    const now = new Date();
+    const key = currentHourKey(now);
+    if (lastHourKey && key !== lastHourKey) {
+      window.samlLoadPrices();
+    }
+  }
+
+  function startAutoRefreshWatcher() {
+    if (!timerStarted) {
+      timerStarted = true;
+      setInterval(checkHourlyUpdate, 30000);
+    }
+    if (!visibilityBound) {
+      visibilityBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkHourlyUpdate();
+      });
+    }
+  }
+
   async function fetchDay(dateObj) {
     const y = dateObj.getFullYear();
     const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -168,6 +197,9 @@
   window.samlLoadPrices = async function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const now = new Date();
+    lastHourKey = currentHourKey(now);
+    startAutoRefreshWatcher();
+
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
     const initialToday = annotate(fallbackRows(now));
