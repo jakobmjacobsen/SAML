@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <div class="app">
@@ -26,12 +26,28 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <button
-              type="button"
-              class="drag-handle"
-              title="Træk for at flytte boks"
-              aria-label="Træk for at flytte Elpriser"
-            >☰</button>
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="drag-handle"
+                title="Træk for at flytte boks"
+                aria-label="Træk Elpriser"
+              >☰</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Elpriser op"
+                onclick="samlMoveBox('powerBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Elpriser ned"
+                onclick="samlMoveBox('powerBox', 1, event)"
+              >↓</button>
+            </div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
             <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
             <p class="module-sub collapse-hide">Inkl. afgift, nettariffer og moms</p>
@@ -122,12 +138,28 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <button
-              type="button"
-              class="drag-handle"
-              title="Træk for at flytte boks"
-              aria-label="Træk for at flytte Indkøbsliste"
-            >☰</button>
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="drag-handle"
+                title="Træk for at flytte boks"
+                aria-label="Træk Indkøbsliste"
+              >☰</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Indkøbsliste op"
+                onclick="samlMoveBox('shopBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Indkøbsliste ned"
+                onclick="samlMoveBox('shopBox', 1, event)"
+              >↓</button>
+            </div>
             <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
             <p id="shopCountSub" class="module-sub">0 mangler</p>
           </div>
@@ -145,10 +177,20 @@
         <div class="module-body">
           <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <input
+              id="shopQtyInput"
+              class="shop-qty-input"
+              type="number"
+              min="1"
+              step="1"
+              value="1"
+              title="Antal"
+              aria-label="Antal"
+            />
+            <input
               id="shopInput"
               class="shop-input"
               type="text"
-              placeholder="Tilføj vare (f.eks. mælk, brød)..."
+              placeholder="Tilføj vare (f.eks. mælk eller 2 brød)..."
               autocomplete="off"
             />
             <button type="submit" class="shop-add-btn">Tilføj</button>
@@ -193,6 +235,25 @@
         localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
       } catch {}
     }
+
+    window.samlMoveBox = function (boxId, delta, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const grid = document.getElementById("boxesGrid");
+      const box = document.getElementById(boxId);
+      if (!grid || !box) return;
+      const boxes = Array.from(grid.querySelectorAll(".module"));
+      const idx = boxes.indexOf(box);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= boxes.length) return;
+      const target = boxes[targetIdx];
+      if (delta < 0) {
+        grid.insertBefore(box, target);
+      } else {
+        grid.insertBefore(box, target.nextElementSibling);
+      }
+      saveBoxOrder();
+      window.samlSelectBox(box);
+    };
 
     function applySavedBoxOrder() {
       const grid = document.getElementById("boxesGrid");
@@ -272,7 +333,7 @@
     applySavedBoxOrder();
     initBoxDrag();
   </script>
-  <script src="elpriser.js?v=11"></script>
-  <script src="indkoebsliste.js?v=11"></script>
+  <script src="elpriser.js?v=13"></script>
+  <script src="indkoebsliste.js?v=13"></script>
 </body>
 </html>
