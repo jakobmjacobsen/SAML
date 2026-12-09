@@ -268,6 +268,23 @@ body {
   border-color: rgba(255, 92, 119, 0.45);
 }
 
+.shop-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.shop-pill.has-items {
+  background: rgba(123, 97, 255, 0.18);
+  color: #c8bcff;
+  border-color: rgba(123, 97, 255, 0.45);
+}
+
 .collapse-btn {
   appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.35);
@@ -610,24 +627,6 @@ body {
   display: flex;
   gap: 6px;
   margin-top: 2px;
-}
-
-.shop-qty-input {
-  width: 48px;
-  flex-shrink: 0;
-  background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
-  padding: 6px 6px;
-  color: var(--text);
-  font-size: 0.74rem;
-  text-align: center;
-  outline: none;
-}
-
-.shop-qty-input:focus {
-  border-color: var(--neon-1);
-  box-shadow: 0 0 0 2px rgba(0, 245, 212, 0.14);
 }
 
 .shop-input {
