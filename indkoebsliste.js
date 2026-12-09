@@ -1,5 +1,19 @@
 (function () {
   const STORAGE_KEY = "saml_shopping_list_v1";
+  let memoryFallback = [];
+  let storageAvailable = true;
+
+  function checkStorage() {
+    try {
+      const testKey = "__saml_storage_test__";
+      window.localStorage.setItem(testKey, "1");
+      window.localStorage.removeItem(testKey);
+      storageAvailable = true;
+    } catch (err) {
+      storageAvailable = false;
+    }
+    return storageAvailable;
+  }
 
   function escapeHtml(str) {
     return String(str)
@@ -10,22 +24,32 @@
   }
 
   function loadItems() {
+    if (!storageAvailable) {
+      return Array.isArray(memoryFallback) ? memoryFallback : [];
+    }
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
+    } catch (err) {
+      storageAvailable = false;
+      return Array.isArray(memoryFallback) ? memoryFallback : [];
     }
   }
 
   function saveItems(items) {
+    memoryFallback = items.slice();
+    if (!storageAvailable) return false;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {}
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      return true;
+    } catch (err) {
+      storageAvailable = false;
+      return false;
+    }
   }
 
-  function render() {
+  function render(extraStatus) {
     const listEl = document.getElementById("shopList");
     const subEl = document.getElementById("shopCountSub");
     const clearBtn = document.getElementById("shopClearBtn");
@@ -43,7 +67,15 @@
       clearBtn.disabled = doneCount === 0;
     }
     if (statusEl) {
-      statusEl.textContent = items.length ? `${items.length} varer på listen` : "Gemmes automatisk";
+      if (extraStatus) {
+        statusEl.textContent = extraStatus;
+      } else if (!storageAvailable) {
+        statusEl.textContent = "Kun midlertidigt (ingen lagring i browser)";
+      } else if (items.length) {
+        statusEl.textContent = `Gemt (${items.length} varer)`;
+      } else {
+        statusEl.textContent = "Klar · Gemmes lokalt";
+      }
     }
 
     if (!items.length) {
@@ -85,6 +117,7 @@
   window.samlAddShopItem = function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
+
     const input = document.getElementById("shopInput");
     if (!input) return;
     const text = (input.value || "").trim();
@@ -96,10 +129,11 @@
       text,
       done: false
     });
-    saveItems(items);
+
+    const ok = saveItems(items);
     input.value = "";
     input.focus();
-    render();
+    render(ok ? `Gemt: "${text}"` : `Tilføjet uden lagring: "${text}"`);
   };
 
   window.samlToggleShopItem = function (id) {
@@ -120,5 +154,6 @@
     render();
   };
 
+  checkStorage();
   render();
 })();
