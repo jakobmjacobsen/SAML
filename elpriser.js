@@ -112,41 +112,48 @@
     const panel = document.createElement("div");
     panel.id = "samlRatePanel";
     panel.style.cssText =
-      "margin-top:12px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.22);font-size:12px;";
+      "margin-top:14px;padding:12px;border-radius:12px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
+
+    const labelStyle =
+      "display:flex;flex-direction:column;gap:4px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:rgba(235,242,255,0.78);font-size:11px;";
+    const inputStyle =
+      "width:100%;box-sizing:border-box;padding:5px 7px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
+    const btnStyle =
+      "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
 
     panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <strong>Satser (kr./kWh ekskl. moms · +25 % moms lægges på)</strong>
-        <button type="button" id="samlSaveRatesBtn" style="padding:5px 10px;border-radius:6px;cursor:pointer;font-weight:600;">Opdater nettarif og afgift</button>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <span style="font-weight:700;color:#eef4ff;">N1 &amp; afgift (kr./kWh ekskl. moms · +25 % moms)</span>
+        <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>Elafgift (kr.)</span>
-          <input id="rateElafgift" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;">
+        <label style="${labelStyle}">
+          <span>Elafgift</span>
+          <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Vinter Lav (00–06)</span>
-          <input id="rateWinLow" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Vinter lav (00–06)</span>
+          <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Vinter Høj</span>
-          <input id="rateWinHigh" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Vinter høj</span>
+          <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Vinter Spids (17–21)</span>
-          <input id="rateWinPeak" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Vinter spids (17–21)</span>
+          <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Sommer Lav (00–06)</span>
-          <input id="rateSumLow" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Sommer lav (00–06)</span>
+          <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Sommer Høj</span>
-          <input id="rateSumHigh" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Sommer høj</span>
+          <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
         </label>
-        <label style="display:flex;flex-direction:column;gap:3px;">
-          <span>N1 Sommer Spids (17–21)</span>
-          <input id="rateSumPeak" type="number" step="0.0001" style="padding:4px 6px;border-radius:6px;" />
+        <label style="${labelStyle}">
+          <span>Sommer spids (17–21)</span>
+          <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
         </label>
       </div>
     `;
