@@ -3,6 +3,26 @@
   let timerStarted = false;
   let visibilityBound = false;
 
+  // Satser i kr./kWh ekskl. moms (tilpasset 2026 for DK1 / N1 / Vindstød via Elforbundet)
+  const RATES_EXCL_VAT = {
+    elafgift2026: 0.008, // 0,8 øre/kWh i 2026-2027
+    energinet: 0.115, // 4,3 øre transmission + 7,2 øre system i 2026
+    vindstoedSpotFee: 0.0, // Elforbundet-aftale uden selskabstillæg på kWh-pris
+    n1: {
+      summer: {
+        low: 0.1098, // 00-06 lavlast sommer
+        high: 0.1647, // 06-17 og 21-24 højlast sommer
+        peak: 0.4283 // 17-21 spidslast sommer
+      },
+      winter: {
+        low: 0.1098, // 00-06 lavlast vinter
+        high: 0.3295, // 06-17 og 21-24 højlast vinter
+        peak: 0.9884 // 17-21 spidslast vinter
+      }
+    },
+    vatMultiplier: 1.25 // 25 % moms
+  };
+
   function fmtKr(v) {
     return v.toFixed(2).replace(".", ",") + " kr.";
   }
@@ -11,15 +31,36 @@
     return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
   }
 
-  function toConsumer(spot) {
-    return (spot + 0.95) * 1.25;
+  function isWinterSeason(dateObj) {
+    // Vintertarif: oktober (9) t.o.m. marts (2)
+    const m = dateObj.getMonth();
+    return m >= 9 || m <= 2;
+  }
+
+  function getN1TariffExclVat(dateObj) {
+    const h = dateObj.getHours();
+    const season = isWinterSeason(dateObj) ? RATES_EXCL_VAT.n1.winter : RATES_EXCL_VAT.n1.summer;
+    if (h >= 0 && h < 6) return season.low;
+    if (h >= 17 && h < 21) return season.peak;
+    return season.high;
+  }
+
+  function toConsumer(spot, dateObj = new Date()) {
+    const n1Tariff = getN1TariffExclVat(dateObj);
+    const exclVat =
+      Number(spot) +
+      RATES_EXCL_VAT.elafgift2026 +
+      RATES_EXCL_VAT.energinet +
+      RATES_EXCL_VAT.vindstoedSpotFee +
+      n1Tariff;
+    return exclVat * RATES_EXCL_VAT.vatMultiplier;
   }
 
   function fallbackRows(dateObj) {
-    const p = [0.35,0.30,0.28,0.26,0.28,0.38,0.58,0.78,0.85,0.72,0.62,0.56,0.52,0.48,0.46,0.54,0.74,0.98,1.12,0.96,0.78,0.64,0.50,0.40];
+    const p = [0.35, 0.30, 0.28, 0.26, 0.28, 0.38, 0.58, 0.78, 0.85, 0.72, 0.62, 0.56, 0.52, 0.48, 0.46, 0.54, 0.74, 0.98, 1.12, 0.96, 0.78, 0.64, 0.50, 0.40];
     return p.map((s, h) => {
       const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), h, 0, 0);
-      return { start, end: new Date(start.getTime() + 3600000), dkk: toConsumer(s) };
+      return { start, end: new Date(start.getTime() + 3600000), dkk: toConsumer(s, start) };
     });
   }
 
@@ -167,7 +208,11 @@
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) return null;
       const rows = arr
-        .map((x) => ({ start: new Date(x.time_start), end: new Date(x.time_end), dkk: toConsumer(Number(x.DKK_per_kWh)) }))
+        .map((x) => {
+          const start = new Date(x.time_start);
+          const end = new Date(x.time_end);
+          return { start, end, dkk: toConsumer(Number(x.DKK_per_kWh), start) };
+        })
         .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
       return rows.length ? rows : null;
     } catch {
@@ -209,7 +254,7 @@
     const liveTomorrow = await fetchDay(tomorrow);
 
     const rows = liveToday || fallbackRows(now);
-    const source = liveToday ? "elprisenligenu.dk" : "lokal backup-profil";
+    const source = liveToday ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
     const today = annotate(rows);
     const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
 
