@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div class="app">
@@ -178,9 +178,14 @@
 
           <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <span id="shopStatus"></span>
-            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
-              Ryd krydsede
-            </button>
+            <div class="shop-footer-actions">
+              <button type="button" id="shopSyncBtn" class="shop-sync-btn" onclick="samlSyncShopList(event)">
+                Synkroniser
+              </button>
+              <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+                Ryd krydsede
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -251,7 +256,7 @@
 
     applySavedBoxOrder();
   </script>
-  <script src="elpriser.js?v=21"></script>
-  <script src="indkoebsliste.js?v=21"></script>
+  <script src="elpriser.js?v=22"></script>
+  <script src="indkoebsliste.js?v=22"></script>
 </body>
 </html>
