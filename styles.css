@@ -130,22 +130,32 @@ body {
 
 .module-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.module-heading-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .module-title {
   margin: 0;
   font-size: 0.92rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .module-sub {
-  margin: 1px 0 0;
+  margin: 0;
   font-size: 0.68rem;
   color: var(--muted);
+  line-height: 1.25;
 }
 
 .badge {
