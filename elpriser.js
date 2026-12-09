@@ -118,6 +118,16 @@
     gridEl.innerHTML = info.items.map((r) => hourCardHtml(r, false, false)).join("");
   }
 
+  function updateHeaderPriceBadge(cur) {
+    const badge = document.getElementById("elHeaderPrice");
+    if (!badge || !cur) return;
+    badge.textContent = fmtKr(cur.dkk);
+    badge.classList.remove("price-cheap", "price-mid", "price-high");
+    if (cur.tier === "cheap") badge.classList.add("price-cheap");
+    else if (cur.tier === "high") badge.classList.add("price-high");
+    else badge.classList.add("price-mid");
+  }
+
   async function fetchDay(dateObj) {
     const y = dateObj.getFullYear();
     const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -167,6 +177,8 @@
     const source = liveToday ? "elprisenligenu.dk" : "lokal backup-profil";
     const today = annotate(rows);
     const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
+
+    updateHeaderPriceBadge(cur);
 
     const nowCard = document.getElementById("nowCard");
     if (nowCard) {
