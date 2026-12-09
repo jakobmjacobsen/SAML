@@ -165,29 +165,24 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
 
     const input = document.getElementById("shopInput");
-    const qtyInput = document.getElementById("shopQtyInput");
     if (!input) return;
 
     const raw = (input.value || "").trim();
     if (!raw) return;
 
     const parsed = parseQtyAndText(raw);
-    const explicitQty = qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : 1;
-    const finalQty = parsed.text !== raw ? parsed.qty : explicitQty;
-
     const items = loadItems();
     items.unshift({
       id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
       text: parsed.text,
-      qty: finalQty,
+      qty: parsed.qty,
       done: false
     });
 
     const ok = saveItems(items);
     input.value = "";
-    if (qtyInput) qtyInput.value = "1";
     input.focus();
-    render(ok ? `Gemt: ${finalQty} × "${parsed.text}"` : `Tilføjet uden lagring: ${finalQty} × "${parsed.text}"`);
+    render(ok ? `Gemt: ${parsed.qty} × "${parsed.text}"` : `Tilføjet uden lagring: ${parsed.qty} × "${parsed.text}"`);
   };
 
   window.samlChangeShopQty = function (id, delta) {
