@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <div class="app">
@@ -44,10 +44,10 @@
             </div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
             <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
+            <span class="badge collapse-hide">DK1</span>
             <p class="module-sub collapse-hide">Inkl. afgift, nettariffer og moms</p>
           </div>
           <div class="module-actions">
-            <span class="badge">DK1</span>
             <button
               type="button"
               id="collapse-powerBox"
@@ -149,7 +149,8 @@
               >↓</button>
             </div>
             <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
-            <p id="shopCountSub" class="module-sub collapse-hide">0 mangler</p>
+            <span id="shopHeaderCount" class="shop-pill">0 ting</span>
+            <p id="shopCountSub" class="module-sub collapse-hide">0 ting</p>
           </div>
           <div class="module-actions">
             <button
@@ -250,7 +251,7 @@
 
     applySavedBoxOrder();
   </script>
-  <script src="elpriser.js?v=17"></script>
-  <script src="indkoebsliste.js?v=17"></script>
+  <script src="elpriser.js?v=18"></script>
+  <script src="indkoebsliste.js?v=18"></script>
 </body>
 </html>
