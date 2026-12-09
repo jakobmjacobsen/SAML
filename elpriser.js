@@ -117,11 +117,7 @@
     panel.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
         <strong>Satser (kr./kWh ekskl. moms · +25 % moms lægges på)</strong>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="samlFillN1Btn" style="padding:4px 8px;border-radius:6px;cursor:pointer;">Hent N1-standardsatser</button>
-          <button type="button" id="samlFillTaxBtn" style="padding:4px 8px;border-radius:6px;cursor:pointer;">Hent standard elafgift</button>
-          <button type="button" id="samlSaveRatesBtn" style="padding:4px 8px;border-radius:6px;cursor:pointer;font-weight:600;">Opdater</button>
-        </div>
+        <button type="button" id="samlSaveRatesBtn" style="padding:5px 10px;border-radius:6px;cursor:pointer;font-weight:600;">Opdater nettarif og afgift</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
         <label style="display:flex;flex-direction:column;gap:3px;">
@@ -157,23 +153,6 @@
 
     host.appendChild(panel);
     syncInputsFromRates(activeRates);
-
-    document.getElementById("samlFillN1Btn")?.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const d = cloneDefaultRates();
-      setVal("rateWinLow", d.n1.winter.low);
-      setVal("rateWinHigh", d.n1.winter.high);
-      setVal("rateWinPeak", d.n1.winter.peak);
-      setVal("rateSumLow", d.n1.summer.low);
-      setVal("rateSumHigh", d.n1.summer.high);
-      setVal("rateSumPeak", d.n1.summer.peak);
-    });
-
-    document.getElementById("samlFillTaxBtn")?.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const d = cloneDefaultRates();
-      setVal("rateElafgift", d.elafgift);
-    });
 
     document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
