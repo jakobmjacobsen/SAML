@@ -73,6 +73,71 @@
     }
   }
 
+  function encodeListPayload(items) {
+    const compact = items.map((x) => [x.text, x.qty, x.done ? 1 : 0]);
+    const json = JSON.stringify(compact);
+    const bytes = new TextEncoder().encode(json);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeListPayload(encoded) {
+    if (!encoded) return null;
+    try {
+      const padded = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
+      const binary = atob(padded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder().decode(bytes);
+      const parsed = JSON.parse(json);
+      if (!Array.isArray(parsed)) return null;
+      return parsed
+        .map((row) => {
+          if (Array.isArray(row)) {
+            return normalizeItem({
+              text: row[0],
+              qty: row[1],
+              done: Boolean(row[2])
+            });
+          }
+          return normalizeItem(row);
+        })
+        .filter((x) => x.text);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function buildSyncUrl(items) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("liste", encodeListPayload(items));
+    return url.toString();
+  }
+
+  function applyUrlSyncIfPresent() {
+    try {
+      const url = new URL(window.location.href);
+      const param = url.searchParams.get("liste");
+      if (!param) return false;
+
+      const imported = decodeListPayload(param);
+      url.searchParams.delete("liste");
+      const cleanUrl = url.pathname + (url.search ? url.search : "") + url.hash;
+      window.history.replaceState({}, "", cleanUrl);
+
+      if (imported && imported.length) {
+        saveItems(imported);
+        return true;
+      }
+    } catch (err) {}
+    return false;
+  }
+
   function render(extraStatus) {
     const listEl = document.getElementById("shopList");
     const subEl = document.getElementById("shopCountSub");
@@ -167,6 +232,30 @@
       .join("");
   }
 
+  window.samlSyncShopList = async function (ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+
+    const items = loadItems();
+    if (!items.length) {
+      render("Ingen varer at synkronisere");
+      return;
+    }
+
+    const syncUrl = buildSyncUrl(items);
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(syncUrl);
+        render("Synkroniseringslink kopieret");
+        return;
+      }
+    } catch (err) {}
+
+    window.prompt("Kopiér linket for at synkronisere listen på en anden enhed:", syncUrl);
+    render("Synkroniseringslink klar");
+  };
+
   window.samlAddShopItem = function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -221,5 +310,6 @@
   };
 
   checkStorage();
-  render();
+  const syncedFromUrl = applyUrlSyncIfPresent();
+  render(syncedFromUrl ? "Synkroniseret fra link" : undefined);
 })();
