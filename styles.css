@@ -806,6 +806,31 @@ body {
   color: var(--muted);
 }
 
+.shop-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shop-sync-btn {
+  appearance: none;
+  border: 1px solid rgba(123, 97, 255, 0.42);
+  background: rgba(123, 97, 255, 0.14);
+  color: #cfc4ff;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shop-sync-btn:hover,
+.shop-sync-btn:active {
+  background: rgba(123, 97, 255, 0.24);
+}
+
 .shop-clear-btn {
   appearance: none;
   border: 1px solid rgba(255, 92, 119, 0.35);
