@@ -104,6 +104,7 @@
     if (document.getElementById("samlRatePanel")) return;
 
     const host =
+      document.getElementById("panel") ||
       document.getElementById("powerBox") ||
       document.getElementById("hoursList")?.parentElement ||
       document.body;
