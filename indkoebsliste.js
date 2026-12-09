@@ -76,6 +76,7 @@
   function render(extraStatus) {
     const listEl = document.getElementById("shopList");
     const subEl = document.getElementById("shopCountSub");
+    const headerPill = document.getElementById("shopHeaderCount");
     const clearBtn = document.getElementById("shopClearBtn");
     const statusEl = document.getElementById("shopStatus");
     if (!listEl) return;
@@ -86,11 +87,17 @@
     const remainingUnits = remainingItems.reduce((sum, x) => sum + x.qty, 0);
     const doneCount = items.filter((x) => x.done).length;
 
+    const summaryText =
+      remainingCount === 0
+        ? "0 ting"
+        : `${remainingCount} ${remainingCount === 1 ? "ting" : "ting"} (${remainingUnits} stk)`;
+
     if (subEl) {
-      subEl.textContent =
-        remainingCount === 0
-          ? "0 mangler"
-          : `${remainingCount} ${remainingCount === 1 ? "vare" : "varer"} (${remainingUnits} stk)`;
+      subEl.textContent = summaryText;
+    }
+    if (headerPill) {
+      headerPill.textContent = remainingCount === 0 ? "0 ting" : `${remainingCount} ting`;
+      headerPill.classList.toggle("has-items", remainingCount > 0);
     }
     if (clearBtn) {
       clearBtn.disabled = doneCount === 0;
