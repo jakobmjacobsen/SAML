@@ -3,7 +3,20 @@
   const HISTORY_KEY = "saml_shopping_history_v1";
   const PREFS_KEY = "saml_shopping_prefs_v1";
   const PREFIX = "SAML_LISTE:";
-  const STARTER_SUGGESTIONS = ["Mælk", "Rugbrød", "Smør", "Æg", "Ost", "Kaffe", "Agurk", "Banans"];
+  const STARTER_SUGGESTIONS = [
+    "Mælk",
+    "Rugbrød",
+    "Smør",
+    "Æg",
+    "Ost",
+    "Kaffe",
+    "Agurk",
+    "Bananer",
+    "Hakket oksekød",
+    "Pasta",
+    "Tomater",
+    "Yoghurt"
+  ];
 
   let memoryFallback = [];
   let memoryHistory = {};
@@ -134,7 +147,7 @@
     } catch (err) {}
   }
 
-  function getSuggestions(currentItems) {
+  function getCandidateSuggestions(currentItems, limit = 12) {
     const activeNames = new Set(
       (currentItems || []).filter((x) => !x.done).map((x) => x.text.trim().toLowerCase())
     );
@@ -149,22 +162,22 @@
       })
       .map(([, entry]) => entry.label);
 
-    const picks = [];
+    const candidates = [];
     for (const name of learned) {
-      if (!activeNames.has(name.toLowerCase()) && !picks.some((p) => p.toLowerCase() === name.toLowerCase())) {
-        picks.push(name);
+      if (!activeNames.has(name.toLowerCase()) && !candidates.some((p) => p.toLowerCase() === name.toLowerCase())) {
+        candidates.push(name);
       }
-      if (picks.length === 3) return picks;
+      if (candidates.length >= limit) return candidates;
     }
 
     for (const starter of STARTER_SUGGESTIONS) {
-      if (!activeNames.has(starter.toLowerCase()) && !picks.some((p) => p.toLowerCase() === starter.toLowerCase())) {
-        picks.push(starter);
+      if (!activeNames.has(starter.toLowerCase()) && !candidates.some((p) => p.toLowerCase() === starter.toLowerCase())) {
+        candidates.push(starter);
       }
-      if (picks.length === 3) return picks;
+      if (candidates.length >= limit) return candidates;
     }
 
-    return picks;
+    return candidates;
   }
 
   function encodeListPayload(items) {
@@ -245,33 +258,62 @@
     if (!wrap || !chipsEl) return;
 
     const prefs = loadPrefs();
-    const suggestions = getSuggestions(items);
+    const candidates = getCandidateSuggestions(items, 12);
 
-    if (countEl) {
-      countEl.textContent = `Forslag (${suggestions.length})`;
-    }
     if (toggleBtn) {
       toggleBtn.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
     }
 
     wrap.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
+    chipsEl.innerHTML = "";
 
-    if (!suggestions.length) {
+    if (!candidates.length) {
+      if (countEl) countEl.textContent = "Forslag (0)";
       chipsEl.innerHTML = `<span class="shop-suggest-empty">Ingen nye forslag lige nu</span>`;
       return;
     }
 
-    chipsEl.innerHTML = suggestions
-      .map(
-        (label) => `
-          <button
-            type="button"
-            class="shop-suggest-chip"
-            onclick="samlAddSuggestion('${escapeHtml(label).replace(/'/g, "&#39;")}')"
-          >+ ${escapeHtml(label)}</button>
-        `
-      )
-      .join("");
+    let shownCount = 0;
+    let firstRowTop = null;
+
+    for (const label of candidates) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "shop-suggest-chip";
+      btn.textContent = `+ ${label}`;
+      btn.onclick = () => window.samlAddSuggestion(label);
+      chipsEl.appendChild(btn);
+
+      if (firstRowTop === null) {
+        firstRowTop = btn.offsetTop;
+      }
+
+      const rowGap = 5;
+      const singleRowHeight = btn.offsetHeight || 24;
+      const maxBottom = firstRowTop + singleRowHeight * 2 + rowGap;
+      const chipBottom = btn.offsetTop + btn.offsetHeight;
+
+      if (chipBottom > maxBottom) {
+        chipsEl.removeChild(btn);
+        break;
+      }
+
+      shownCount += 1;
+    }
+
+    if (shownCount === 0 && candidates[0]) {
+      const fallbackBtn = document.createElement("button");
+      fallbackBtn.type = "button";
+      fallbackBtn.className = "shop-suggest-chip";
+      fallbackBtn.textContent = `+ ${candidates[0]}`;
+      fallbackBtn.onclick = () => window.samlAddSuggestion(candidates[0]);
+      chipsEl.appendChild(fallbackBtn);
+      shownCount = 1;
+    }
+
+    if (countEl) {
+      countEl.textContent = `Forslag (${shownCount})`;
+    }
   }
 
   function render(extraStatus) {
@@ -513,6 +555,10 @@
     saveItems(items);
     render();
   };
+
+  window.addEventListener("resize", () => {
+    renderSuggestions(loadItems());
+  });
 
   checkStorage();
   render();
