@@ -794,6 +794,14 @@ body {
   background: rgba(255, 92, 119, 0.14);
 }
 
+.shop-import-box {
+  margin-top: 7px;
+}
+
+.shop-import-box.is-hidden {
+  display: none;
+}
+
 .shop-footer {
   margin-top: 8px;
   padding-top: 7px;
@@ -802,6 +810,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.68rem;
   color: var(--muted);
 }
@@ -809,7 +818,8 @@ body {
 .shop-footer-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-wrap: wrap;
   flex-shrink: 0;
 }
 
@@ -819,7 +829,7 @@ body {
   background: rgba(123, 97, 255, 0.14);
   color: #cfc4ff;
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
@@ -837,7 +847,7 @@ body {
   background: rgba(255, 92, 119, 0.12);
   color: #ff99aa;
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
