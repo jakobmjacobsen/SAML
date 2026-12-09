@@ -135,10 +135,18 @@ body {
 
 .module-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.module.is-collapsed .module-header {
+  margin-bottom: 0;
+}
+
+.module.is-collapsed .module-body {
+  display: none;
 }
 
 .module-heading-inline {
@@ -163,6 +171,13 @@ body {
   line-height: 1.2;
 }
 
+.module-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .badge {
   font-size: 0.66rem;
   font-weight: 700;
@@ -178,6 +193,24 @@ body {
   background: rgba(123, 97, 255, 0.16);
   color: #b7a8ff;
   border-color: rgba(123, 97, 255, 0.34);
+}
+
+.collapse-btn {
+  appearance: none;
+  border: 1px solid rgba(0, 245, 212, 0.35);
+  background: rgba(0, 245, 212, 0.12);
+  color: var(--neon-1);
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.collapse-btn:hover {
+  background: rgba(0, 245, 212, 0.22);
 }
 
 .summary-grid {
@@ -503,7 +536,7 @@ body {
 .shop-form {
   display: flex;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .shop-input {
