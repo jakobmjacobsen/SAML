@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="app">
@@ -18,9 +18,10 @@
     <main class="grid">
       <section
         id="powerBox"
-        class="module neon-selectable is-active"
+        class="module neon-selectable"
         tabindex="0"
         onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
         aria-labelledby="el-title"
       >
         <div class="module-header">
@@ -96,9 +97,10 @@
 
       <section
         id="shopBox"
-        class="module neon-selectable"
+        class="module neon-selectable is-active"
         tabindex="0"
         onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
         aria-labelledby="shop-title"
       >
         <div class="module-header">
@@ -109,7 +111,7 @@
           <span class="badge badge-shop">Liste</span>
         </div>
 
-        <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation()">
+        <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
           <input
             id="shopInput"
             class="shop-input"
@@ -120,9 +122,9 @@
           <button type="submit" class="shop-add-btn">Tilføj</button>
         </form>
 
-        <div id="shopList" class="shop-list" onclick="event.stopPropagation()"></div>
+        <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
-        <div class="shop-footer" onclick="event.stopPropagation()">
+        <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
           <span id="shopStatus">Gemmes automatisk</span>
           <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
             Ryd krydsede
@@ -138,7 +140,7 @@
       if (el) el.classList.add("is-active");
     };
   </script>
-  <script src="elpriser.js?v=4"></script>
-  <script src="indkoebsliste.js?v=4"></script>
+  <script src="elpriser.js?v=7"></script>
+  <script src="indkoebsliste.js?v=7"></script>
 </body>
 </html>
