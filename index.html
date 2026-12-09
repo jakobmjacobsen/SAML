@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body>
   <div class="app">
@@ -27,12 +27,6 @@
         <div class="module-header">
           <div class="module-heading-inline">
             <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="drag-handle"
-                title="Træk for at flytte boks"
-                aria-label="Træk Elpriser"
-              >☰</button>
               <button
                 type="button"
                 class="move-btn"
@@ -139,12 +133,6 @@
         <div class="module-header">
           <div class="module-heading-inline">
             <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="drag-handle"
-                title="Træk for at flytte boks"
-                aria-label="Træk Indkøbsliste"
-              >☰</button>
               <button
                 type="button"
                 class="move-btn"
@@ -260,69 +248,9 @@
       } catch {}
     }
 
-    function initBoxDrag() {
-      const grid = document.getElementById("boxesGrid");
-      if (!grid) return;
-
-      let activeBox = null;
-      let activeHandle = null;
-
-      grid.querySelectorAll(".drag-handle").forEach((handle) => {
-        handle.addEventListener("pointerdown", (e) => {
-          const box = handle.closest(".module");
-          if (!box) return;
-          e.preventDefault();
-          e.stopPropagation();
-          activeBox = box;
-          activeHandle = handle;
-          handle.setPointerCapture(e.pointerId);
-          box.classList.add("is-dragging");
-          window.samlSelectBox(box);
-        });
-
-        handle.addEventListener("pointermove", (e) => {
-          if (!activeBox || activeHandle !== handle) return;
-          const boxes = Array.from(grid.querySelectorAll(".module"));
-          for (const candidate of boxes) {
-            if (candidate === activeBox) continue;
-            const rect = candidate.getBoundingClientRect();
-            const midY = rect.top + rect.height / 2;
-            if (e.clientY < midY) {
-              if (activeBox.nextElementSibling !== candidate) {
-                grid.insertBefore(activeBox, candidate);
-              }
-              break;
-            } else if (e.clientY >= midY && e.clientY <= rect.bottom + 24) {
-              if (candidate.nextElementSibling !== activeBox) {
-                grid.insertBefore(activeBox, candidate.nextElementSibling);
-              }
-              break;
-            }
-          }
-        });
-
-        function finishDrag(e) {
-          if (!activeBox || activeHandle !== handle) return;
-          try {
-            if (handle.hasPointerCapture(e.pointerId)) {
-              handle.releasePointerCapture(e.pointerId);
-            }
-          } catch {}
-          activeBox.classList.remove("is-dragging");
-          activeBox = null;
-          activeHandle = null;
-          saveBoxOrder();
-        }
-
-        handle.addEventListener("pointerup", finishDrag);
-        handle.addEventListener("pointercancel", finishDrag);
-      });
-    }
-
     applySavedBoxOrder();
-    initBoxDrag();
   </script>
-  <script src="elpriser.js?v=16"></script>
-  <script src="indkoebsliste.js?v=16"></script>
+  <script src="elpriser.js?v=17"></script>
+  <script src="indkoebsliste.js?v=17"></script>
 </body>
 </html>
