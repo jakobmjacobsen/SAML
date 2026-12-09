@@ -1,7 +1,13 @@
 (function () {
   const STORAGE_KEY = "saml_shopping_list_v1";
+  const HISTORY_KEY = "saml_shopping_history_v1";
+  const PREFS_KEY = "saml_shopping_prefs_v1";
   const PREFIX = "SAML_LISTE:";
+  const STARTER_SUGGESTIONS = ["Mælk", "Rugbrød", "Smør", "Æg", "Ost", "Kaffe", "Agurk", "Banans"];
+
   let memoryFallback = [];
+  let memoryHistory = {};
+  let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
 
   function checkStorage() {
@@ -74,6 +80,93 @@
     }
   }
 
+  function loadHistory() {
+    if (!storageAvailable) return { ...memoryHistory };
+    try {
+      const raw = window.localStorage.getItem(HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (err) {
+      return { ...memoryHistory };
+    }
+  }
+
+  function saveHistory(historyObj) {
+    memoryHistory = { ...historyObj };
+    if (!storageAvailable) return;
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(historyObj));
+    } catch (err) {}
+  }
+
+  function recordHistory(text) {
+    const clean = String(text || "").trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const hist = loadHistory();
+    const current = hist[key] || { label: clean, count: 0, lastUsed: 0 };
+    hist[key] = {
+      label: current.label || clean,
+      count: (current.count || 0) + 1,
+      lastUsed: Date.now()
+    };
+    saveHistory(hist);
+  }
+
+  function loadPrefs() {
+    if (!storageAvailable) return { ...memoryPrefs };
+    try {
+      const raw = window.localStorage.getItem(PREFS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean" ? parsed.suggestionsOpen : true
+      };
+    } catch (err) {
+      return { ...memoryPrefs };
+    }
+  }
+
+  function savePrefs(prefs) {
+    memoryPrefs = { ...prefs };
+    if (!storageAvailable) return;
+    try {
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch (err) {}
+  }
+
+  function getSuggestions(currentItems) {
+    const activeNames = new Set(
+      (currentItems || []).filter((x) => !x.done).map((x) => x.text.trim().toLowerCase())
+    );
+    const hist = loadHistory();
+
+    const learned = Object.entries(hist)
+      .filter(([key]) => !activeNames.has(key))
+      .sort((a, b) => {
+        const diffCount = (b[1].count || 0) - (a[1].count || 0);
+        if (diffCount !== 0) return diffCount;
+        return (b[1].lastUsed || 0) - (a[1].lastUsed || 0);
+      })
+      .map(([, entry]) => entry.label);
+
+    const picks = [];
+    for (const name of learned) {
+      if (!activeNames.has(name.toLowerCase()) && !picks.some((p) => p.toLowerCase() === name.toLowerCase())) {
+        picks.push(name);
+      }
+      if (picks.length === 3) return picks;
+    }
+
+    for (const starter of STARTER_SUGGESTIONS) {
+      if (!activeNames.has(starter.toLowerCase()) && !picks.some((p) => p.toLowerCase() === starter.toLowerCase())) {
+        picks.push(starter);
+      }
+      if (picks.length === 3) return picks;
+    }
+
+    return picks;
+  }
+
   function encodeListPayload(items) {
     const compact = items.map((x) => [x.text, x.qty, x.done ? 1 : 0]);
     const json = JSON.stringify(compact);
@@ -120,6 +213,7 @@
   function mergeImportedItems(existing, imported) {
     const result = existing.map(normalizeItem);
     imported.forEach((inc) => {
+      recordHistory(inc.text);
       const match = result.find(
         (cur) => cur.text.toLowerCase() === inc.text.toLowerCase() && cur.done === inc.done
       );
@@ -141,6 +235,43 @@
       const input = document.getElementById("shopImportInput");
       if (input) input.focus();
     }
+  }
+
+  function renderSuggestions(items) {
+    const wrap = document.getElementById("shopSuggestions");
+    const chipsEl = document.getElementById("shopSuggestionChips");
+    const countEl = document.getElementById("shopSuggestCount");
+    const toggleBtn = document.getElementById("shopSuggestToggle");
+    if (!wrap || !chipsEl) return;
+
+    const prefs = loadPrefs();
+    const suggestions = getSuggestions(items);
+
+    if (countEl) {
+      countEl.textContent = `Forslag (${suggestions.length})`;
+    }
+    if (toggleBtn) {
+      toggleBtn.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
+    }
+
+    wrap.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
+
+    if (!suggestions.length) {
+      chipsEl.innerHTML = `<span class="shop-suggest-empty">Ingen nye forslag lige nu</span>`;
+      return;
+    }
+
+    chipsEl.innerHTML = suggestions
+      .map(
+        (label) => `
+          <button
+            type="button"
+            class="shop-suggest-chip"
+            onclick="samlAddSuggestion('${escapeHtml(label).replace(/'/g, "&#39;")}')"
+          >+ ${escapeHtml(label)}</button>
+        `
+      )
+      .join("");
   }
 
   function render(extraStatus) {
@@ -183,6 +314,8 @@
         statusEl.textContent = "";
       }
     }
+
+    renderSuggestions(items);
 
     if (!items.length) {
       listEl.innerHTML = `<div class="shop-empty">Ingen varer endnu — skriv f.eks. "2 mælk" herover.</div>`;
@@ -236,6 +369,29 @@
       )
       .join("");
   }
+
+  window.samlToggleSuggestions = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const prefs = loadPrefs();
+    prefs.suggestionsOpen = !prefs.suggestionsOpen;
+    savePrefs(prefs);
+    render();
+  };
+
+  window.samlAddSuggestion = function (label) {
+    const clean = String(label || "").trim();
+    if (!clean) return;
+    recordHistory(clean);
+    const items = loadItems();
+    items.unshift({
+      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      text: clean,
+      qty: 1,
+      done: false
+    });
+    saveItems(items);
+    render(`Tilføjet fra forslag: "${clean}"`);
+  };
 
   window.samlSendShopList = async function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
@@ -315,6 +471,7 @@
     if (!raw) return;
 
     const parsed = parseQtyAndText(raw);
+    recordHistory(parsed.text);
     const items = loadItems();
     items.unshift({
       id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
