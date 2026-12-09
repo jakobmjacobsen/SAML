@@ -99,11 +99,11 @@
       if (extraStatus) {
         statusEl.textContent = extraStatus;
       } else if (!storageAvailable) {
-        statusEl.textContent = "Kun midlertidigt (ingen lagring i browser)";
+        statusEl.textContent = "Kun midlertidigt";
       } else if (items.length) {
         statusEl.textContent = `Gemt (${items.length} varer)`;
       } else {
-        statusEl.textContent = "Klar · Gemmes lokalt";
+        statusEl.textContent = "";
       }
     }
 
