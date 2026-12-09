@@ -3,24 +3,27 @@
   let timerStarted = false;
   let visibilityBound = false;
 
-  // Satser i kr./kWh ekskl. moms (tilpasset 2026 for DK1 / N1 / Vindstød via Elforbundet)
+  // Valgfrit: sæt N1's GLN-nummer her, hvis du vil bruge mode=net_inkl_alt
+  const N1_GLN = "";
+
+  // Reservesatser i kr./kWh ekskl. moms (bruges som backup og til lokal beregning)
   const RATES_EXCL_VAT = {
-    elafgift2026: 0.008, // 0,8 øre/kWh i 2026-2027
-    energinet: 0.115, // 4,3 øre transmission + 7,2 øre system i 2026
-    vindstoedSpotFee: 0.0, // Elforbundet-aftale uden selskabstillæg på kWh-pris
+    elafgift2026: 0.008,
+    energinet: 0.115,
+    vindstoedSpotFee: 0.0,
     n1: {
       summer: {
-        low: 0.1098, // 00-06 lavlast sommer
-        high: 0.1647, // 06-17 og 21-24 højlast sommer
-        peak: 0.4283 // 17-21 spidslast sommer
+        low: 0.1098,
+        high: 0.1647,
+        peak: 0.4283
       },
       winter: {
-        low: 0.1098, // 00-06 lavlast vinter
-        high: 0.3295, // 06-17 og 21-24 højlast vinter
-        peak: 0.9884 // 17-21 spidslast vinter
+        low: 0.1098,
+        high: 0.3295,
+        peak: 0.9884
       }
     },
-    vatMultiplier: 1.25 // 25 % moms
+    vatMultiplier: 1.25
   };
 
   function fmtKr(v) {
@@ -32,7 +35,6 @@
   }
 
   function isWinterSeason(dateObj) {
-    // Vintertarif: oktober (9) t.o.m. marts (2)
     const m = dateObj.getMonth();
     return m >= 9 || m <= 2;
   }
@@ -198,26 +200,78 @@
     }
   }
 
-  async function fetchDay(dateObj) {
+  function extractPriceDkk(item) {
+    if (typeof item.dkk_per_kwh === "number") return item.dkk_per_kwh;
+    if (typeof item.DKK_per_kWh === "number") return item.DKK_per_kWh;
+    if (typeof item.price === "number") return item.price;
+    if (typeof item.total_dkk === "number") return item.total_dkk;
+    return NaN;
+  }
+
+  async function fetchFromElpriserOrg(dateObj) {
     const y = dateObj.getFullYear();
     const m = String(dateObj.getMonth() + 1).padStart(2, "0");
     const d = String(dateObj.getDate()).padStart(2, "0");
+    const dateStr = `${y}-${m}-${d}`;
+    const mode = N1_GLN ? "net_inkl_alt" : "inkl_alt";
+    const glnParam = N1_GLN ? `&gln=${encodeURIComponent(N1_GLN)}` : "";
+    const url = `https://elpriser.org/api/prices?area=DK1&mode=${mode}&date=${dateStr}${glnParam}`;
+
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) return null;
+    const data = await r.json();
+    const list = Array.isArray(data) ? data : Array.isArray(data?.prices) ? data.prices : null;
+    if (!list || !list.length) return null;
+
+    const rows = list
+      .map((x) => {
+        const start = new Date(x.time_start || x.start || x.hourStart);
+        const endRaw = x.time_end || x.end || x.hourEnd;
+        const end = endRaw ? new Date(endRaw) : new Date(start.getTime() + 3600000);
+        const dkk = extractPriceDkk(x);
+        return { start, end, dkk };
+      })
+      .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
+
+    return rows.length ? rows : null;
+  }
+
+  async function fetchFromElprisenLigeNu(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const arr = await r.json();
+    if (!Array.isArray(arr) || !arr.length) return null;
+
+    const rows = arr
+      .map((x) => {
+        const start = new Date(x.time_start);
+        const end = new Date(x.time_end);
+        return { start, end, dkk: toConsumer(Number(x.DKK_per_kWh), start) };
+      })
+      .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
+
+    return rows.length ? rows : null;
+  }
+
+  async function fetchDay(dateObj) {
     try {
-      const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
-      if (!r.ok) return null;
-      const arr = await r.json();
-      if (!Array.isArray(arr) || !arr.length) return null;
-      const rows = arr
-        .map((x) => {
-          const start = new Date(x.time_start);
-          const end = new Date(x.time_end);
-          return { start, end, dkk: toConsumer(Number(x.DKK_per_kWh), start) };
-        })
-        .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
-      return rows.length ? rows : null;
+      const orgRows = await fetchFromElpriserOrg(dateObj);
+      if (orgRows) return { rows: orgRows, label: "elpriser.org · DK1" };
     } catch {
-      return null;
+      // Falder videre til næste kilde
     }
+
+    try {
+      const spotRows = await fetchFromElprisenLigeNu(dateObj);
+      if (spotRows) return { rows: spotRows, label: "elprisenligenu.dk · N1 DK1" };
+    } catch {
+      // Falder videre til lokal backup
+    }
+
+    return { rows: fallbackRows(dateObj), label: "lokal backup-profil · N1 DK1" };
   }
 
   window.samlTogglePower = function (ev) {
@@ -250,11 +304,11 @@
     const initialToday = annotate(fallbackRows(now));
     updateHeaderPriceBadge(initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0]);
 
-    const liveToday = await fetchDay(now);
-    const liveTomorrow = await fetchDay(tomorrow);
+    const todayRes = await fetchDay(now);
+    const tomorrowRes = await fetchDay(tomorrow);
 
-    const rows = liveToday || fallbackRows(now);
-    const source = liveToday ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
+    const rows = todayRes.rows;
+    const source = todayRes.label;
     const today = annotate(rows);
     const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
 
@@ -304,8 +358,8 @@
     const tmGrid = document.getElementById("tomorrowHoursList");
 
     if (tmBanner && tmGrid) {
-      if (liveTomorrow && liveTomorrow.length) {
-        const tm = annotate(liveTomorrow);
+      if (tomorrowRes && tomorrowRes.rows && tomorrowRes.rows.length) {
+        const tm = annotate(tomorrowRes.rows);
         tmBanner.innerHTML =
           `<div class="tomorrow-title">I morgen</div>` +
           `<div class="tomorrow-tiers">` +
