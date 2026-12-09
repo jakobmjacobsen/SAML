@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <div class="app">
@@ -161,10 +161,9 @@
               >↓</button>
             </div>
             <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
-            <p id="shopCountSub" class="module-sub">0 mangler</p>
+            <p id="shopCountSub" class="module-sub collapse-hide">0 mangler</p>
           </div>
           <div class="module-actions">
-            <span class="badge badge-shop">Liste</span>
             <button
               type="button"
               id="collapse-shopBox"
@@ -176,16 +175,6 @@
 
         <div class="module-body">
           <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <input
-              id="shopQtyInput"
-              class="shop-qty-input"
-              type="number"
-              min="1"
-              step="1"
-              value="1"
-              title="Antal"
-              aria-label="Antal"
-            />
             <input
               id="shopInput"
               class="shop-input"
@@ -333,7 +322,7 @@
     applySavedBoxOrder();
     initBoxDrag();
   </script>
-  <script src="elpriser.js?v=13"></script>
-  <script src="indkoebsliste.js?v=13"></script>
+  <script src="elpriser.js?v=14"></script>
+  <script src="indkoebsliste.js?v=14"></script>
 </body>
 </html>
