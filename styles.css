@@ -195,6 +195,35 @@ body {
   border-color: rgba(123, 97, 255, 0.34);
 }
 
+.price-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  white-space: nowrap;
+}
+
+.price-pill.price-cheap {
+  background: rgba(46, 229, 157, 0.18);
+  color: var(--good);
+  border-color: rgba(46, 229, 157, 0.45);
+}
+
+.price-pill.price-mid {
+  background: rgba(255, 209, 102, 0.18);
+  color: var(--mid);
+  border-color: rgba(255, 209, 102, 0.45);
+}
+
+.price-pill.price-high {
+  background: rgba(255, 92, 119, 0.18);
+  color: var(--high);
+  border-color: rgba(255, 92, 119, 0.45);
+}
+
 .collapse-btn {
   appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.35);
