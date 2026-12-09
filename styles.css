@@ -173,7 +173,6 @@ body {
   flex-shrink: 0;
 }
 
-.drag-handle,
 .move-btn {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -188,13 +187,6 @@ body {
   touch-action: manipulation;
 }
 
-.drag-handle {
-  cursor: grab;
-  touch-action: none;
-}
-
-.drag-handle:hover,
-.drag-handle:active,
 .move-btn:hover,
 .move-btn:active {
   color: var(--neon-1);
@@ -231,12 +223,6 @@ body {
   color: var(--neon-1);
   border: 1px solid rgba(0, 245, 212, 0.28);
   white-space: nowrap;
-}
-
-.badge-shop {
-  background: rgba(123, 97, 255, 0.16);
-  color: #b7a8ff;
-  border-color: rgba(123, 97, 255, 0.34);
 }
 
 .price-pill {
@@ -625,19 +611,19 @@ body {
 /* Indkøbsliste-modul */
 .shop-form {
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 7px;
   margin-top: 2px;
 }
 
 .shop-input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
-  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 8px 10px;
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   outline: none;
 }
 
@@ -653,39 +639,45 @@ body {
 
 .shop-add-btn {
   appearance: none;
-  border: 1px solid rgba(0, 245, 212, 0.4);
-  background: rgba(0, 245, 212, 0.14);
+  width: 100%;
+  border: 1px solid rgba(0, 245, 212, 0.45);
+  background: rgba(0, 245, 212, 0.16);
   color: var(--neon-1);
-  border-radius: 9px;
-  padding: 6px 11px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  white-space: nowrap;
   touch-action: manipulation;
 }
 
-.shop-add-btn:hover {
-  background: rgba(0, 245, 212, 0.24);
+.shop-add-btn:hover,
+.shop-add-btn:active {
+  background: rgba(0, 245, 212, 0.26);
 }
 
 .shop-list {
-  margin-top: 7px;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .shop-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 9px;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   transition: border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
 }
 
@@ -711,9 +703,9 @@ body {
 
 .shop-checkbox {
   appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
   border: 1.5px solid rgba(0, 245, 212, 0.55);
   background: transparent;
   display: grid;
@@ -730,7 +722,7 @@ body {
 .shop-checkbox:checked::after {
   content: "✓";
   color: #070911;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 900;
   line-height: 1;
 }
@@ -748,36 +740,38 @@ body {
 .shop-qty-box {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .shop-qty-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  background: rgba(0, 245, 212, 0.09);
   color: var(--text);
-  border-radius: 6px;
-  width: 20px;
-  height: 20px;
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 800;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.shop-qty-btn:hover {
+.shop-qty-btn:hover,
+.shop-qty-btn:active {
   border-color: var(--neon-1);
   color: var(--neon-1);
+  background: rgba(0, 245, 212, 0.2);
 }
 
 .shop-qty-val {
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  font-weight: 800;
   color: var(--neon-1);
-  min-width: 34px;
+  min-width: 36px;
   text-align: center;
 }
 
@@ -786,46 +780,47 @@ body {
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   line-height: 1;
-  padding: 2px 5px;
-  border-radius: 6px;
+  padding: 4px 6px;
+  border-radius: 7px;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.shop-del-btn:hover {
+.shop-del-btn:hover,
+.shop-del-btn:active {
   color: var(--high);
   background: rgba(255, 92, 119, 0.14);
 }
 
 .shop-footer {
-  margin-top: 7px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   color: var(--muted);
 }
 
 .shop-clear-btn {
   appearance: none;
-  border: 1px solid rgba(255, 92, 119, 0.32);
-  background: rgba(255, 92, 119, 0.09);
+  border: 1px solid rgba(255, 92, 119, 0.35);
+  background: rgba(255, 92, 119, 0.12);
   color: #ff99aa;
-  border-radius: 7px;
-  padding: 3px 8px;
-  font-size: 0.66rem;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.7rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .shop-clear-btn:hover:not(:disabled) {
-  background: rgba(255, 92, 119, 0.18);
+  background: rgba(255, 92, 119, 0.22);
 }
 
 .shop-clear-btn:disabled {
@@ -834,11 +829,11 @@ body {
 }
 
 .shop-empty {
-  padding: 10px;
-  border-radius: 9px;
+  padding: 12px;
+  border-radius: 10px;
   background: var(--surface-2);
-  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
   text-align: center;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--muted);
 }
