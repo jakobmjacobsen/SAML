@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <div class="app">
@@ -176,11 +176,24 @@
 
           <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
+          <div id="shopImportBox" class="shop-import-box is-hidden" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+            <input
+              id="shopImportInput"
+              class="shop-input"
+              type="text"
+              placeholder="Indsæt modtaget liste og tryk Hent liste..."
+              autocomplete="off"
+            />
+          </div>
+
           <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <span id="shopStatus"></span>
             <div class="shop-footer-actions">
-              <button type="button" id="shopSyncBtn" class="shop-sync-btn" onclick="samlSyncShopList(event)">
-                Synkroniser
+              <button type="button" id="shopSendBtn" class="shop-sync-btn" onclick="samlSendShopList(event)">
+                Send liste
+              </button>
+              <button type="button" id="shopFetchBtn" class="shop-sync-btn" onclick="samlFetchShopList(event)">
+                Hent liste
               </button>
               <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
                 Ryd krydsede
@@ -256,7 +269,7 @@
 
     applySavedBoxOrder();
   </script>
-  <script src="elpriser.js?v=22"></script>
-  <script src="indkoebsliste.js?v=22"></script>
+  <script src="elpriser.js?v=23"></script>
+  <script src="indkoebsliste.js?v=23"></script>
 </body>
 </html>
