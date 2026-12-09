@@ -23,25 +23,49 @@
       .replace(/"/g, "&quot;");
   }
 
+  function parseQtyAndText(rawInput) {
+    const trimmed = String(rawInput || "").trim();
+    const match = trimmed.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
+    if (match) {
+      const qty = Math.max(1, parseInt(match[1], 10) || 1);
+      const text = match[2].trim();
+      return { qty, text: text || trimmed };
+    }
+    return { qty: 1, text: trimmed };
+  }
+
+  function normalizeItem(item) {
+    const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
+    return {
+      id: item && item.id ? String(item.id) : String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      text: item && item.text ? String(item.text) : "",
+      qty,
+      done: Boolean(item && item.done)
+    };
+  }
+
   function loadItems() {
-    if (!storageAvailable) {
-      return Array.isArray(memoryFallback) ? memoryFallback : [];
-    }
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (err) {
-      storageAvailable = false;
-      return Array.isArray(memoryFallback) ? memoryFallback : [];
-    }
+    const source = !storageAvailable
+      ? memoryFallback
+      : (() => {
+          try {
+            const raw = window.localStorage.getItem(STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (err) {
+            storageAvailable = false;
+            return memoryFallback;
+          }
+        })();
+    return (Array.isArray(source) ? source : []).map(normalizeItem).filter((x) => x.text);
   }
 
   function saveItems(items) {
-    memoryFallback = items.slice();
+    const normalized = (Array.isArray(items) ? items : []).map(normalizeItem);
+    memoryFallback = normalized.slice();
     if (!storageAvailable) return false;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
       return true;
     } catch (err) {
       storageAvailable = false;
@@ -57,11 +81,16 @@
     if (!listEl) return;
 
     const items = loadItems();
-    const remaining = items.filter((x) => !x.done).length;
+    const remainingItems = items.filter((x) => !x.done);
+    const remainingCount = remainingItems.length;
+    const remainingUnits = remainingItems.reduce((sum, x) => sum + x.qty, 0);
     const doneCount = items.filter((x) => x.done).length;
 
     if (subEl) {
-      subEl.textContent = remaining === 1 ? "1 mangler" : `${remaining} mangler`;
+      subEl.textContent =
+        remainingCount === 0
+          ? "0 mangler"
+          : `${remainingCount} ${remainingCount === 1 ? "vare" : "varer"} (${remainingUnits} stk)`;
     }
     if (clearBtn) {
       clearBtn.disabled = doneCount === 0;
@@ -79,7 +108,7 @@
     }
 
     if (!items.length) {
-      listEl.innerHTML = `<div class="shop-empty">Ingen varer endnu — skriv en vare herover.</div>`;
+      listEl.innerHTML = `<div class="shop-empty">Ingen varer endnu — skriv f.eks. "2 mælk" herover.</div>`;
       return;
     }
 
@@ -101,6 +130,23 @@
               />
               <span class="shop-text">${escapeHtml(item.text)}</span>
             </label>
+            <div class="shop-qty-box">
+              <button
+                type="button"
+                class="shop-qty-btn"
+                title="Mindsk antal"
+                aria-label="Mindsk antal"
+                onclick="samlChangeShopQty('${item.id}', -1)"
+              >−</button>
+              <span class="shop-qty-val">${item.qty} stk</span>
+              <button
+                type="button"
+                class="shop-qty-btn"
+                title="Øg antal"
+                aria-label="Øg antal"
+                onclick="samlChangeShopQty('${item.id}', 1)"
+              >+</button>
+            </div>
             <button
               type="button"
               class="shop-del-btn"
@@ -119,21 +165,39 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
 
     const input = document.getElementById("shopInput");
+    const qtyInput = document.getElementById("shopQtyInput");
     if (!input) return;
-    const text = (input.value || "").trim();
-    if (!text) return;
+
+    const raw = (input.value || "").trim();
+    if (!raw) return;
+
+    const parsed = parseQtyAndText(raw);
+    const explicitQty = qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : 1;
+    const finalQty = parsed.text !== raw ? parsed.qty : explicitQty;
 
     const items = loadItems();
     items.unshift({
       id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
-      text,
+      text: parsed.text,
+      qty: finalQty,
       done: false
     });
 
     const ok = saveItems(items);
     input.value = "";
+    if (qtyInput) qtyInput.value = "1";
     input.focus();
-    render(ok ? `Gemt: "${text}"` : `Tilføjet uden lagring: "${text}"`);
+    render(ok ? `Gemt: ${finalQty} × "${parsed.text}"` : `Tilføjet uden lagring: ${finalQty} × "${parsed.text}"`);
+  };
+
+  window.samlChangeShopQty = function (id, delta) {
+    const items = loadItems().map((x) => {
+      if (x.id !== id) return x;
+      const nextQty = Math.max(1, x.qty + delta);
+      return { ...x, qty: nextQty };
+    });
+    saveItems(items);
+    render();
   };
 
   window.samlToggleShopItem = function (id) {
