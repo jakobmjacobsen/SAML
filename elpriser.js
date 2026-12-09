@@ -112,49 +112,75 @@
     const panel = document.createElement("div");
     panel.id = "samlRatePanel";
     panel.style.cssText =
-      "margin-top:14px;padding:12px;border-radius:12px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
+      "margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
 
-    const labelStyle =
-      "display:flex;flex-direction:column;gap:4px;padding:7px 8px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:rgba(235,242,255,0.78);font-size:11px;";
+    const seasonBoxStyle =
+      "padding:10px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px;";
+    const seasonTitleStyle =
+      "font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#00f5d4;";
+    const threeColsStyle =
+      "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;";
+    const fieldStyle =
+      "display:flex;flex-direction:column;gap:4px;min-width:0;";
+    const labelTextStyle =
+      "font-size:10.5px;line-height:1.2;color:rgba(235,242,255,0.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
     const inputStyle =
-      "width:100%;box-sizing:border-box;padding:5px 7px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
+      "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
 
     panel.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <span style="font-weight:700;color:#eef4ff;">N1 &amp; afgift (kr./kWh ekskl. moms · +25 % moms)</span>
+        <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
         <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;">
-        <label style="${labelStyle}">
-          <span>Elafgift</span>
+
+      <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
+          <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
+        </div>
+        <div style="width:135px;max-width:100%;">
           <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Vinter lav (00–06)</span>
-          <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Vinter høj</span>
-          <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Vinter spids (17–21)</span>
-          <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Sommer lav (00–06)</span>
-          <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Sommer høj</span>
-          <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
-        <label style="${labelStyle}">
-          <span>Sommer spids (17–21)</span>
-          <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
-        </label>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+        <div style="${seasonBoxStyle}">
+          <div style="${seasonTitleStyle}">N1 Sommer</div>
+          <div style="${threeColsStyle}">
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Lav (00–06)</span>
+              <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Høj</span>
+              <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Spids (17–21)</span>
+              <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+          </div>
+        </div>
+
+        <div style="${seasonBoxStyle}">
+          <div style="${seasonTitleStyle}">N1 Vinter</div>
+          <div style="${threeColsStyle}">
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Lav (00–06)</span>
+              <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Høj</span>
+              <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+            <label style="${fieldStyle}">
+              <span style="${labelTextStyle}">Spids (17–21)</span>
+              <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
+            </label>
+          </div>
+        </div>
       </div>
     `;
 
