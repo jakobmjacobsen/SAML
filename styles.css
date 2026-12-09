@@ -131,6 +131,18 @@ body {
 
 .module {
   padding: 10px 11px;
+  transition: transform 0.16s ease, opacity 0.16s ease, box-shadow 0.25s ease;
+}
+
+.module.is-dragging {
+  opacity: 0.88;
+  transform: scale(1.02);
+  z-index: 25;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 245, 212, 0.32);
+}
+
+.module.is-drop-target {
+  border-color: var(--neon-1);
 }
 
 .module-header {
@@ -156,6 +168,28 @@ body {
   gap: 6px;
   flex-wrap: wrap;
   min-width: 0;
+}
+
+.drag-handle {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.drag-handle:hover,
+.drag-handle:active {
+  color: var(--neon-1);
+  border-color: rgba(0, 245, 212, 0.45);
+  cursor: grabbing;
 }
 
 .module-title {
@@ -699,4 +733,50 @@ body {
 }
 
 .shop-del-btn:hover {
-  color: var(--
+  color: var(--high);
+  background: rgba(255, 92, 119, 0.14);
+}
+
+.shop-footer {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
+.shop-clear-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 92, 119, 0.32);
+  background: rgba(255, 92, 119, 0.09);
+  color: #ff99aa;
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shop-clear-btn:hover:not(:disabled) {
+  background: rgba(255, 92, 119, 0.18);
+}
+
+.shop-clear-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.shop-empty {
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
