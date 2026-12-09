@@ -170,6 +170,9 @@
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
+    const initialToday = annotate(fallbackRows(now));
+    updateHeaderPriceBadge(initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0]);
+
     const liveToday = await fetchDay(now);
     const liveTomorrow = await fetchDay(tomorrow);
 
