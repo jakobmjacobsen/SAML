@@ -657,6 +657,71 @@ body {
   background: rgba(0, 245, 212, 0.26);
 }
 
+.shop-suggestions {
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.shop-suggestions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
+.shop-suggest-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--neon-1);
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  touch-action: manipulation;
+}
+
+.shop-suggest-chips {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.shop-suggestions.is-collapsed .shop-suggest-chips {
+  display: none;
+}
+
+.shop-suggest-chip {
+  appearance: none;
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  background: rgba(0, 245, 212, 0.08);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.shop-suggest-chip:hover,
+.shop-suggest-chip:active {
+  border-color: var(--neon-1);
+  background: rgba(0, 245, 212, 0.18);
+  color: var(--neon-1);
+}
+
+.shop-suggest-empty {
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
 .shop-list {
   margin-top: 8px;
   display: flex;
