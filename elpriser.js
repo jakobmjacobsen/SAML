@@ -4,7 +4,7 @@
 
   const AREA = "DK1";
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
-  const STORAGE_KEY_RATES = "saml_elpriser_rates_v1";
+  const STORAGE_KEY_RATES = "saml_elpriser_rates_v2";
 
   // N1-tariffer angives i praksis inkl. moms (kr./kWh), mens elafgift ligger ekskl. moms
   const DEFAULT_RATES = {
@@ -221,20 +221,20 @@
   function n1LevelTheme(levelKey) {
     if (levelKey === "low") {
       return {
-        color: "#00f5d4",
+        color: "green",
         bg: "rgba(0, 245, 212, 0.12)",
         border: "rgba(0, 245, 212, 0.36)"
       };
     }
     if (levelKey === "peak") {
       return {
-        color: "#ff6b8b",
+        color: "red",
         bg: "rgba(255, 107, 139, 0.14)",
         border: "rgba(255, 107, 139, 0.38)"
       };
     }
     return {
-      color: "#fbbf24",
+      color: "yellow",
       bg: "rgba(251, 191, 36, 0.13)",
       border: "rgba(251, 191, 36, 0.36)"
     };
