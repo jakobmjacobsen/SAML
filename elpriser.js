@@ -277,17 +277,11 @@
 
     const tierBadge = document.getElementById("nowTierBadge");
     if (tierBadge && tierBadge.parentElement) {
-      let badgeRow = document.getElementById("samlTierCalcRow");
-      if (!badgeRow) {
-        badgeRow = document.createElement("div");
-        badgeRow.id = "samlTierCalcRow";
-        badgeRow.style.cssText =
-          "display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;";
-        tierBadge.parentElement.insertBefore(badgeRow, tierBadge);
-        badgeRow.appendChild(tierBadge);
-      }
-      if (btn.parentElement !== badgeRow) {
-        badgeRow.appendChild(btn);
+      const parent = tierBadge.parentElement;
+      parent.style.flexWrap = "nowrap";
+      parent.style.gap = "4px";
+      if (btn.parentElement !== parent) {
+        tierBadge.insertAdjacentElement("afterend", btn);
       }
     } else if (btn.parentElement !== nowCard) {
       nowCard.appendChild(btn);
@@ -295,7 +289,7 @@
 
     const palette = getTierPalette(tier);
     btn.style.cssText =
-      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;`;
+      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;flex-shrink:0;`;
   }
 
   function applyRatesCollapseState() {
