@@ -25,7 +25,6 @@
   let storageAvailable = true;
   let unsubscribeRemote = null;
   let isApplyingRemote = false;
-  let boundAuthUserKey = "";
 
   function checkStorage() {
     try {
@@ -54,25 +53,21 @@
     return null;
   }
 
-  function getUserIdentityKey(user) {
-    if (!user) return "";
-    if (window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function") {
-      return String(window.samlUserTheme.getUserKey(user) || "").trim().toLowerCase();
-    }
-    const email = String(user.email || "").trim().toLowerCase();
-    const uid = String(user.uid || "").trim().toLowerCase();
-    return email || uid;
-  }
-
   function getActiveUserMeta() {
     const user = getActiveUser();
     if (!user) {
-      return { ownerKey: "", ownerName: "" };
+      return {
+        ownerKey: "",
+        ownerName: ""
+      };
     }
 
     const email = String(user.email || "").trim().toLowerCase();
-    const uid = String(user.uid || "").trim().toLowerCase();
-    const ownerKey = getUserIdentityKey(user) || email || uid;
+    const uid = String(user.uid || "").trim();
+    const ownerKey =
+      window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function"
+        ? window.samlUserTheme.getUserKey(user)
+        : (email || uid);
     const ownerName =
       window.samlUserTheme && typeof window.samlUserTheme.formatUserName === "function"
         ? window.samlUserTheme.formatUserName(user)
@@ -112,10 +107,9 @@
 
   function normalizeItem(item) {
     const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
-    const ownerKey =
-      item && item.ownerKey
-        ? String(item.ownerKey).trim().toLowerCase()
-        : (item && item.addedByEmail ? String(item.addedByEmail).trim().toLowerCase() : "");
+    const ownerKey = item && item.ownerKey
+      ? String(item.ownerKey).trim().toLowerCase()
+      : (item && item.addedByEmail ? String(item.addedByEmail).trim().toLowerCase() : "");
     const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
 
     return {
@@ -175,25 +169,6 @@
     }
 
     return savedLocal || !storageAvailable;
-  }
-
-  function syncItemsWithLiveProfile(options = {}) {
-    const items = loadItems();
-    if (!items.length) return;
-
-    let changed = false;
-    const updated = items.map((item) => {
-      const nextName = resolveItemOwnerName(item);
-      if (nextName && nextName !== item.ownerName) {
-        changed = true;
-        return { ...item, ownerName: nextName };
-      }
-      return item;
-    });
-
-    if (changed) {
-      saveItems(updated, { skipRemote: Boolean(options.skipRemote) });
-    }
   }
 
   function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
@@ -266,10 +241,9 @@
       const raw = window.localStorage.getItem(PREFS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
-        suggestionsOpen:
-          parsed && typeof parsed.suggestionsOpen === "boolean"
-            ? parsed.suggestionsOpen
-            : true
+        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean"
+          ? parsed.suggestionsOpen
+          : true
       };
     } catch (err) {
       return { ...memoryPrefs };
@@ -278,9 +252,7 @@
 
   function savePrefs(prefs, options = {}) {
     memoryPrefs = {
-      suggestionsOpen: Boolean(
-        prefs && typeof prefs.suggestionsOpen === "boolean" ? prefs.suggestionsOpen : true
-      )
+      suggestionsOpen: Boolean(prefs && typeof prefs.suggestionsOpen === "boolean" ? prefs.suggestionsOpen : true)
     };
     if (storageAvailable) {
       try {
@@ -398,10 +370,9 @@
     const target = (item && item.ownerKey) || activeKey || activeUser;
     if (!target) return null;
 
-    const colorId =
-      typeof window.samlUserTheme.getUserColorId === "function"
-        ? window.samlUserTheme.getUserColorId(target)
-        : "blue";
+    const colorId = typeof window.samlUserTheme.getUserColorId === "function"
+      ? window.samlUserTheme.getUserColorId(target)
+      : "blue";
     return typeof window.samlUserTheme.getPaletteEntry === "function"
       ? window.samlUserTheme.getPaletteEntry(colorId)
       : null;
@@ -527,7 +498,6 @@
       if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
         savePrefs(data.shoppingPrefs, { skipRemote: true });
       }
-      syncItemsWithLiveProfile({ skipRemote: true });
       render();
     } finally {
       isApplyingRemote = false;
@@ -535,27 +505,12 @@
   }
 
   async function bindFirestoreSync(user) {
-    const activeUser = user || getActiveUser();
-    const nextKey = getUserIdentityKey(activeUser);
-
-    if (!activeUser || !window.samlFirestore) {
-      boundAuthUserKey = "";
-      if (unsubscribeRemote) {
-        unsubscribeRemote();
-        unsubscribeRemote = null;
-      }
-      return;
-    }
-
-    if (unsubscribeRemote && boundAuthUserKey === nextKey) {
-      return;
-    }
-
     if (unsubscribeRemote) {
       unsubscribeRemote();
       unsubscribeRemote = null;
     }
-    boundAuthUserKey = nextKey;
+
+    if (!user || !window.samlFirestore) return;
 
     try {
       const initial = await window.samlFirestore.getSharedState();
@@ -569,25 +524,6 @@
         applyRemoteSharedState(data);
       });
     }
-  }
-
-  function hookAuthAndTheme() {
-    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
-      window.samlUserTheme.onUserColorsChange(() => {
-        syncItemsWithLiveProfile();
-        render();
-      });
-    }
-
-    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
-      window.samlAuth.onAuthChange((user) => {
-        bindFirestoreSync(user);
-        syncItemsWithLiveProfile({ skipRemote: true });
-        render();
-      });
-      return true;
-    }
-    return false;
   }
 
   window.samlToggleSuggestions = function (ev) {
@@ -677,13 +613,17 @@
     renderSuggestions(loadItems());
   });
 
-  if (!hookAuthAndTheme()) {
-    const retryTimer = window.setInterval(() => {
-      if (hookAuthAndTheme()) {
-        window.clearInterval(retryTimer);
-      }
-    }, 150);
-    window.setTimeout(() => window.clearInterval(retryTimer), 6000);
+  if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+    window.samlUserTheme.onUserColorsChange(() => {
+      render();
+    });
+  }
+
+  if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+    window.samlAuth.onAuthChange((user) => {
+      bindFirestoreSync(user);
+      render();
+    });
   }
 
   checkStorage();
