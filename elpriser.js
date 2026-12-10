@@ -2,7 +2,7 @@
   const STORAGE_KEY = "saml_n1_rates_v2";
 
   const DEFAULT_RATES_EXCL_VAT = {
-    elafgift: 0.008, // 0,8 øre/kWh ekskl. moms
+    elafgift: 0.008,
     energinet: 0.132,
     supplierMarkup: 0.0,
     summer: {
@@ -61,7 +61,7 @@
 
   function isSummerMonth(dateObj) {
     const m = dateObj.getMonth() + 1;
-    return m >= 4 && m <= 9; // apr-sep
+    return m >= 4 && m <= 9;
   }
 
   function getN1TariffExclVat(dateObj, rates) {
@@ -70,7 +70,7 @@
 
     if (hour >= 0 && hour < 6) return season.low;
     if (hour >= 17 && hour < 21) return season.peak;
-    return season.high; // 06-17, 21-24
+    return season.high;
   }
 
   function calculateTotalInclVat(spotExclVat, dateObj, rates) {
