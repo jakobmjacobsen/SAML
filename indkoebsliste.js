@@ -2,6 +2,7 @@
   const STORAGE_KEY = "saml_shopping_list_v1";
   const HISTORY_KEY = "saml_shopping_history_v1";
   const PREFS_KEY = "saml_shopping_prefs_v1";
+  const MAX_HISTORY_ITEMS = 200;
 
   const STARTER_SUGGESTIONS = [
     "Mælk",
@@ -187,26 +188,53 @@
     }
   }
 
+  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
+    if (!historyObj || typeof historyObj !== "object") return {};
+    const entries = Object.entries(historyObj)
+      .filter(([, entry]) => entry && entry.label && String(entry.label).trim())
+      .map(([key, entry]) => {
+        const cleanKey = String(key || "").trim().toLowerCase();
+        const label = String(entry.label).trim();
+        const count = Math.max(1, parseInt(entry.count, 10) || 1);
+        const lastUsed = Number(entry.lastUsed) || 0;
+        const score = count * 1000000 + lastUsed;
+        return { key: cleanKey || label.toLowerCase(), label, count, lastUsed, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, maxItems);
+
+    const trimmed = {};
+    entries.forEach((item) => {
+      trimmed[item.key] = {
+        label: item.label,
+        count: item.count,
+        lastUsed: item.lastUsed
+      };
+    });
+    return trimmed;
+  }
+
   function loadHistory() {
-    if (!storageAvailable) return { ...memoryHistory };
+    if (!storageAvailable) return trimHistory(memoryHistory, MAX_HISTORY_ITEMS);
     try {
       const raw = window.localStorage.getItem(HISTORY_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return trimHistory(parsed, MAX_HISTORY_ITEMS);
     } catch (err) {
-      return { ...memoryHistory };
+      return trimHistory(memoryHistory, MAX_HISTORY_ITEMS);
     }
   }
 
   function saveHistory(historyObj, options = {}) {
-    memoryHistory = { ...historyObj };
+    const trimmed = trimHistory(historyObj, MAX_HISTORY_ITEMS);
+    memoryHistory = { ...trimmed };
     if (storageAvailable) {
       try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memoryHistory));
+        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
       } catch (err) {}
     }
     if (!options.skipRemote) {
-      syncRemoteState({ shoppingHistory: memoryHistory });
+      syncRemoteState({ shoppingHistory: trimmed });
     }
   }
 
