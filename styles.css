@@ -329,9 +329,13 @@ body {
   background: rgba(46, 229, 157, 0.14);
   box-shadow: 0 0 14px rgba(46, 229, 157, 0.42), inset 0 0 8px rgba(46, 229, 157, 0.16);
 }
+.now-card.tier-cheap .stat-label,
+.now-card.tier-cheap .stat-slots,
+.now-card.tier-cheap .tier-pill {
+  color: var(--good);
+}
 .now-card.tier-cheap .tier-pill {
   background: rgba(46, 229, 157, 0.25);
-  color: var(--good);
 }
 
 .now-card.tier-mid,
@@ -340,9 +344,13 @@ body {
   background: rgba(255, 209, 102, 0.14);
   box-shadow: 0 0 14px rgba(255, 209, 102, 0.42), inset 0 0 8px rgba(255, 209, 102, 0.16);
 }
+.now-card.tier-mid .stat-label,
+.now-card.tier-mid .stat-slots,
+.now-card.tier-mid .tier-pill {
+  color: var(--mid);
+}
 .now-card.tier-mid .tier-pill {
   background: rgba(255, 209, 102, 0.25);
-  color: var(--mid);
 }
 
 .now-card.tier-high,
@@ -351,9 +359,13 @@ body {
   background: rgba(255, 92, 119, 0.15);
   box-shadow: 0 0 16px rgba(255, 92, 119, 0.46), inset 0 0 8px rgba(255, 92, 119, 0.18);
 }
+.now-card.tier-high .stat-label,
+.now-card.tier-high .stat-slots,
+.now-card.tier-high .tier-pill {
+  color: var(--high);
+}
 .now-card.tier-high .tier-pill {
   background: rgba(255, 92, 119, 0.25);
-  color: var(--high);
 }
 
 .stat-card.cheap-card {
