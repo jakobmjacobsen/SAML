@@ -1,4 +1,4 @@
-// elpriser.js — SAML (stabil prisvisning + Gem i midten + ingen tal-pile)
+// elpriser.js — SAML (Gem til venstre, ingen tal-pile, tallene pænt under hinanden)
 (() => {
   "use strict";
 
@@ -143,20 +143,20 @@
       return fallbackRowsForDate(fallbackDate);
     }
     const rows = rawList
-      .map((x) => {
-        const start = new Date(x?.time_start);
-        const end = x?.time_end ? new Date(x.time_end) : new Date(start.getTime() + 60 * 60 * 1000);
-        const spot = Number(x?.DKK_per_kWh);
-        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || !Number.isFinite(spot)) {
-          return null;
-        }
-        const dkk = toConsumer(spot, start);
-        if (!Number.isFinite(dkk)) return null;
+      .map((item) => {
+        const startRaw = item?.time_start || item?.HourDK || item?.hour_dk;
+        const endRaw = item?.time_end;
+        const start = startRaw ? new Date(startRaw) : null;
+        const end = endRaw ? new Date(endRaw) : null;
+        const spotRaw = item?.DKK_per_kWh ?? item?.SpotPriceDKK;
+        const spot = typeof spotRaw === "number" ? spotRaw : Number(spotRaw);
+        if (!start || Number.isNaN(start.getTime()) || !Number.isFinite(spot)) return null;
+        const safeEnd = end && !Number.isNaN(end.getTime()) ? end : new Date(start.getTime() + 60 * 60 * 1000);
         return {
           start,
-          end,
+          end: safeEnd,
           spot,
-          dkk,
+          dkk: toConsumer(spot, start),
           isFallback: false
         };
       })
@@ -172,16 +172,13 @@
     const d = pad2(dateObj.getDate());
     const url = `https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_${AREA}.json`;
     try {
-      const r = await fetch(url, { cache: "no-store" });
-      if (!r.ok) {
-        if (r.status === 404) return { rows: [], missing: true };
-        throw new Error(`HTTP ${r.status}`);
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) {
+        if (res.status === 404) return { rows: [], missing: true };
+        throw new Error(`HTTP ${res.status}`);
       }
-      const arr = await r.json();
-      if (!Array.isArray(arr) || !arr.length) {
-        return { rows: fallbackRowsForDate(dateObj), missing: false };
-      }
-      return { rows: normalizeApiRows(arr, dateObj), missing: false };
+      const json = await res.json();
+      return { rows: normalizeApiRows(json, dateObj), missing: false };
     } catch (err) {
       return {
         rows: fallbackRowsForDate(dateObj),
@@ -375,10 +372,12 @@
   function buildElafgiftRowHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-        <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;justify-self:center;">Gem</button>
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
+          <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
           <input
             id="samlElafgiftInput"
             type="text"
@@ -387,7 +386,7 @@
             aria-label="Elafgift i kr. pr. kWh"
             style="width:74px;padding:2px 4px;border-radius:6px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
           />
-          <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">kr.</strong>
+          <span style="margin-left:4px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
         </div>
       </div>
     `;
@@ -629,3 +628,70 @@
       fetchDay(now),
       fetchDay(tomorrowDate)
     ]);
+
+    state.todayKey = todayKey;
+    state.tomorrowKey = tomorrowKey;
+    state.todayRows = todayRes.rows;
+    state.tomorrowRows = tomorrowRes.missing ? [] : tomorrowRes.rows;
+    state.loading = false;
+    state.lastUpdatedAt = new Date();
+    state.lastError = todayRes.error || tomorrowRes.error || "";
+
+    renderCard();
+  }
+
+  function tickMinute() {
+    const now = new Date();
+    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    if (minuteKey !== state.lastMinuteKey) {
+      state.lastMinuteKey = minuteKey;
+      renderCard();
+    }
+    if (toDayKey(now) !== state.todayKey) {
+      loadPrices(true);
+    }
+  }
+
+  window.samlTogglePower = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const box = document.getElementById("powerBox");
+    const btn = document.getElementById("openBtn");
+    if (!box || !btn) return;
+    const isOpen = box.classList.toggle("is-open");
+    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+    if (window.samlSelectBox) window.samlSelectBox(box);
+  };
+
+  window.samlTogglePastHours = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const wrap = document.getElementById("pastHoursWrap");
+    const arrow = document.getElementById("pastArrow");
+    if (!wrap || !arrow) return;
+    const isOpen = wrap.classList.toggle("is-open");
+    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
+  };
+
+  window.samlLoadPrices = loadPrices;
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+
+    loadPrices(true);
+    setInterval(tickMinute, 15 * 1000);
+    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        tickMinute();
+        loadPrices(false);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
