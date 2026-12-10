@@ -261,25 +261,33 @@
     };
   }
 
-  function findAndHideDk1Badge() {
-    const header =
-      document.getElementById("elHeaderPrice")?.parentElement ||
-      document.getElementById("panel") ||
-      document.getElementById("powerBox");
-    if (!header) return null;
+  function removeDk1Badges() {
+    const headerPrice = document.getElementById("elHeaderPrice");
+    const roots = [
+      headerPrice?.parentElement?.parentElement,
+      headerPrice?.parentElement,
+      document.getElementById("panel"),
+      document.getElementById("powerBox")
+    ].filter(Boolean);
 
-    const candidates = header.querySelectorAll("span, div, small, strong, badge, button");
-    for (const el of candidates) {
-      if (el.id === "samlOpenCalcBtn") continue;
-      if (el.children.length === 0 && el.textContent && el.textContent.trim() === "DK1") {
-        el.style.display = "none";
-        return el;
+    const seen = new Set();
+    for (const root of roots) {
+      if (seen.has(root)) continue;
+      seen.add(root);
+
+      const candidates = root.querySelectorAll("span, div, small, strong, badge, button");
+      for (const el of candidates) {
+        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
+        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
+          el.remove();
+        }
       }
     }
-    return null;
   }
 
   function ensureHeaderCalcButton(tier = "mid") {
+    removeDk1Badges();
+
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
       btn = document.createElement("button");
@@ -290,17 +298,10 @@
       btn.addEventListener("click", openCalcModal);
     }
 
-    const dk1El = findAndHideDk1Badge();
-    if (dk1El && dk1El.parentElement) {
-      if (btn.parentElement !== dk1El.parentElement || btn.previousElementSibling !== dk1El) {
-        dk1El.insertAdjacentElement("afterend", btn);
-      }
-    } else {
-      const headerPrice = document.getElementById("elHeaderPrice");
-      if (headerPrice && headerPrice.parentElement) {
-        if (btn.parentElement !== headerPrice.parentElement) {
-          headerPrice.insertAdjacentElement("afterend", btn);
-        }
+    const headerPrice = document.getElementById("elHeaderPrice");
+    if (headerPrice && headerPrice.parentElement) {
+      if (btn.parentElement !== headerPrice.parentElement || btn.previousElementSibling !== headerPrice) {
+        headerPrice.insertAdjacentElement("afterend", btn);
       }
     }
 
