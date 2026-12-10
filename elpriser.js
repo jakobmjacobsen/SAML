@@ -261,10 +261,25 @@
     };
   }
 
-  function ensureNowCalcButton(tier = "mid") {
-    const nowCard = document.getElementById("nowCard");
-    if (!nowCard) return;
+  function findAndHideDk1Badge() {
+    const header =
+      document.getElementById("elHeaderPrice")?.parentElement ||
+      document.getElementById("panel") ||
+      document.getElementById("powerBox");
+    if (!header) return null;
 
+    const candidates = header.querySelectorAll("span, div, small, strong, badge, button");
+    for (const el of candidates) {
+      if (el.id === "samlOpenCalcBtn") continue;
+      if (el.children.length === 0 && el.textContent && el.textContent.trim() === "DK1") {
+        el.style.display = "none";
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function ensureHeaderCalcButton(tier = "mid") {
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
       btn = document.createElement("button");
@@ -275,21 +290,23 @@
       btn.addEventListener("click", openCalcModal);
     }
 
-    const tierBadge = document.getElementById("nowTierBadge");
-    if (tierBadge && tierBadge.parentElement) {
-      const parent = tierBadge.parentElement;
-      parent.style.flexWrap = "nowrap";
-      parent.style.gap = "4px";
-      if (btn.parentElement !== parent) {
-        tierBadge.insertAdjacentElement("afterend", btn);
+    const dk1El = findAndHideDk1Badge();
+    if (dk1El && dk1El.parentElement) {
+      if (btn.parentElement !== dk1El.parentElement || btn.previousElementSibling !== dk1El) {
+        dk1El.insertAdjacentElement("afterend", btn);
       }
-    } else if (btn.parentElement !== nowCard) {
-      nowCard.appendChild(btn);
+    } else {
+      const headerPrice = document.getElementById("elHeaderPrice");
+      if (headerPrice && headerPrice.parentElement) {
+        if (btn.parentElement !== headerPrice.parentElement) {
+          headerPrice.insertAdjacentElement("afterend", btn);
+        }
+      }
     }
 
     const palette = getTierPalette(tier);
     btn.style.cssText =
-      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;flex-shrink:0;`;
+      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;flex-shrink:0;`;
   }
 
   function applyRatesCollapseState() {
@@ -650,7 +667,7 @@
     const initialToday = annotate(fallbackRows(now));
     const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
     updateHeaderPriceBadge(initialCur);
-    ensureNowCalcButton(initialCur?.tier || "mid");
+    ensureHeaderCalcButton(initialCur?.tier || "mid");
     if (initialCur && typeof initialCur.spot === "number") {
       lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
     }
@@ -677,7 +694,7 @@
     if (tierBadge) {
       tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
     }
-    ensureNowCalcButton(cur.tier);
+    ensureHeaderCalcButton(cur.tier);
 
     const cheapCard = document.getElementById("cheapCard");
     const midCard = document.getElementById("midCard");
