@@ -71,7 +71,7 @@
   }
 
   function fmtKr(v) {
-    return v.toFixed(2).replace(".", ",") + " kr.";
+    return Number(v).toFixed(2).replace(".", ",") + " kr.";
   }
 
   function fmtRateKr(v) {
@@ -96,11 +96,9 @@
       return { rate: season.low, label: `N1 ${seasonName} Lav (00–06)` };
     }
     if (h >= 17 && h < 21) {
-      return { rate: season.peak, label: `N1 ${seasonName} Spids (17–21)` }; } return { rate: season.high, label: `N1 ${seasonName} Høj` };
-  }
-
-  function getN1TariffExclVat(dateObj) {
-    return getN1PeriodInfo(dateObj).rate;
+      return { rate: season.peak, label: `N1 ${seasonName} Spids (17–21)` };
+    }
+    return { rate: season.high, label: `N1 ${seasonName} Høj` };
   }
 
   function calculateConsumerBreakdown(spot, dateObj = new Date()) {
@@ -235,47 +233,137 @@
   }
 
   function removeTopDk1Badge() {
-    const headerPrice = document.getElementById("elHeaderPrice");
-    const root = headerPrice?.parentElement?.parentElement || headerPrice?.parentElement || document.body;
-    const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
-    for (const el of nodes) {
-      if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
-      if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
-        el.remove();
+    try {
+      const headerPrice = document.getElementById("elHeaderPrice");
+      const moduleCard = headerPrice?.closest(".module") || headerPrice?.parentElement?.parentElement || document.body;
+      const nodes = moduleCard.querySelectorAll("span, div, small, strong, badge, button, a");
+      for (const el of nodes) {
+        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
+        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
+          el.remove();
+        }
       }
+    } catch {
+      // Ignorer fejl i oprydning
     }
   }
 
   function findTopHeaderOpenButton() {
-    const headerPrice = document.getElementById("elHeaderPrice");
-    let container = headerPrice?.parentElement || null;
+    try {
+      const headerPrice = document.getElementById("elHeaderPrice");
+      const moduleCard = headerPrice?.closest(".module");
+      const topHeader = moduleCard?.querySelector(".module-header");
+      if (topHeader) {
+        const btns = Array.from(topHeader.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+        const found = btns.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim()));
+        if (found) return found;
+      }
 
-    for (let i = 0; i < 4 && container; i++) {
-      const btns = Array.from(container.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
-      const topBtn = btns.find((b) => {
-        if (b.id === "openBtn") return false;
-        const t = (b.textContent || "").trim();
-        return /^(åbn|luk)/i.test(t);
-      });
-      if (topBtn) return topBtn;
-      container = container.parentElement;
+      const allBtns = Array.from(document.querySelectorAll("button")).filter(
+        (b) => b.id !== "samlOpenCalcBtn" && b.id !== "openBtn"
+      );
+      return allBtns.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) || null;
+    } catch {
+      return null;
     }
-
-    const allBtns = Array.from(document.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn" && b.id !== "openBtn");
-    return allBtns.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) || null;
   }
 
   function syncButtonStyleToOpen(btn, openBtn) {
     btn.className = openBtn.className || "";
     const cs = window.getComputedStyle(openBtn);
     btn.style.cssText = [
-      `appearance:${cs.appearance \vert{}\vert{} "none"}`, `-webkit-appearance:${cs.webkitAppearance || "none"}`,
-      `font-family:${cs.fontFamily}`, `font-size:${cs.fontSize}`,
-      `font-weight:${cs.fontWeight}`, `letter-spacing:${cs.letterSpacing}`,
-      `line-height:${cs.lineHeight}`, `color:${cs.color}`,
-      `background:${cs.background}`, `border:${cs.border}`,
-      `border-radius:${cs.borderRadius}`, `padding:${cs.padding}`,
-      `box-shadow:${cs.boxShadow}`, `cursor:pointer`, `margin-right:6px`, `white-space:nowrap`, `flex-shrink:0` ].join(";"); }  function ensureCalcButtonInHeader() { removeTopDk1Badge();  const openBtn = findTopHeaderOpenButton(); if (!openBtn \vert{}\vert{} !openBtn.parentElement) return;  let btn = document.getElementById("samlOpenCalcBtn"); if (!btn) { btn = document.createElement("button"); btn.type = "button"; btn.id = "samlOpenCalcBtn"; btn.textContent = "Beregning"; btn.title = "Se hvordan elprisen beregnes"; btn.addEventListener("click", openCalcModal); }  if (btn.parentElement !== openBtn.parentElement \vert{}\vert{} btn.nextElementSibling !== openBtn) { openBtn.parentElement.insertBefore(btn, openBtn); }  syncButtonStyleToOpen(btn, openBtn); }  function applyRatesCollapseState() { const body = document.getElementById("samlRateBody"); const btn = document.getElementById("samlToggleRatesBtn"); if (body) { body.style.display = ratesOpen ? "block" : "none"; } if (btn) { btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾"; } }  function setRateFeedback(msg, isError = false) { const el = document.getElementById("samlRateFeedback"); if (!el) return; el.textContent = msg; el.style.color = isError ? "#ff8fa3" : "#00f5d4"; }  function normalizeTariffKr(rawVal) { const num = Number(rawVal); if (isNaN(num)) return null; const kr = Math.abs(num) > 5 ? num / 100 : num; return Number(kr.toFixed(4)); }  function pickWindowRate(hourPrices, hourIndices, fallbackVal) { const vals = hourIndices .map((h) => hourPrices[h]) .filter((v) => typeof v === "number" && !isNaN(v)); if (!vals.length) return fallbackVal; return vals[0]; }  function formatValidFromDate(rawValidFrom) { if (!rawValidFrom) return "aktuel periode"; const dt = new Date(rawValidFrom); if (isNaN(dt.getTime())) return String(rawValidFrom).slice(0, 10); return dt.toLocaleDateString("da-DK", { day: "2-digit", month: "2-digit", year: "numeric" }); }  async function fetchCurrentN1RatesFromEds() { const now = new Date(); const y = now.getFullYear(); const m = String(now.getMonth() + 1).padStart(2, "0"); const d = String(now.getDate()).padStart(2, "0"); const isoToday = `${y}-${m}-${d}T00:00`;
+      `appearance:${cs.appearance || "none"}`,
+      `-webkit-appearance:${cs.webkitAppearance || "none"}`,
+      `font-family:${cs.fontFamily}`,
+      `font-size:${cs.fontSize}`,
+      `font-weight:${cs.fontWeight}`,
+      `letter-spacing:${cs.letterSpacing}`,
+      `line-height:${cs.lineHeight}`,
+      `color:${cs.color}`,
+      `background:${cs.background}`,
+      `border:${cs.border}`,
+      `border-radius:${cs.borderRadius}`,
+      `padding:${cs.padding}`,
+      `box-shadow:${cs.boxShadow}`,
+      `cursor:pointer`,
+      `margin-right:6px`,
+      `white-space:nowrap`,
+      `flex-shrink:0`
+    ].join(";");
+  }
+
+  function ensureCalcButtonInHeader() {
+    try {
+      removeTopDk1Badge();
+      const openBtn = findTopHeaderOpenButton();
+      if (!openBtn || !openBtn.parentElement) return;
+
+      let btn = document.getElementById("samlOpenCalcBtn");
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "samlOpenCalcBtn";
+        btn.textContent = "Beregning";
+        btn.title = "Se hvordan elprisen beregnes";
+        btn.addEventListener("click", openCalcModal);
+      }
+
+      if (btn.parentElement !== openBtn.parentElement || btn.nextElementSibling !== openBtn) {
+        openBtn.parentElement.insertBefore(btn, openBtn);
+      }
+
+      syncButtonStyleToOpen(btn, openBtn);
+    } catch {
+      // Ignorer fejl ved knap-placering
+    }
+  }
+
+  function applyRatesCollapseState() {
+    const body = document.getElementById("samlRateBody");
+    const btn = document.getElementById("samlToggleRatesBtn");
+    if (body) {
+      body.style.display = ratesOpen ? "block" : "none";
+    }
+    if (btn) {
+      btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾";
+    }
+  }
+
+  function setRateFeedback(msg, isError = false) {
+    const el = document.getElementById("samlRateFeedback");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? "#ff8fa3" : "#00f5d4";
+  }
+
+  function normalizeTariffKr(rawVal) {
+    const num = Number(rawVal);
+    if (isNaN(num)) return null;
+    const kr = Math.abs(num) > 5 ? num / 100 : num;
+    return Number(kr.toFixed(4));
+  }
+
+  function pickWindowRate(hourPrices, hourIndices, fallbackVal) {
+    const vals = hourIndices
+      .map((h) => hourPrices[h])
+      .filter((v) => typeof v === "number" && !isNaN(v));
+    if (!vals.length) return fallbackVal;
+    return vals[0];
+  }
+
+  function formatValidFromDate(rawValidFrom) {
+    if (!rawValidFrom) return "aktuel periode";
+    const dt = new Date(rawValidFrom);
+    if (isNaN(dt.getTime())) return String(rawValidFrom).slice(0, 10);
+    return dt.toLocaleDateString("da-DK", { day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+
+  async function fetchCurrentN1RatesFromEds() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const isoToday = `${y}-${m}-${d}T00:00`;
 
     const filterObj = {
       ChargeOwner: ["N1 A/S"],
@@ -284,8 +372,24 @@
 
     const url =
       `https://api.energidataservice.dk/dataset/DatahubPricelist` +
-      `?start=${encodeURIComponent(isoToday)}` + `&filter=${encodeURIComponent(JSON.stringify(filterObj))}` +
-      `&sort=${encodeURIComponent("ValidFrom DESC")}` + `&limit=20`;  const res = await fetch(url, { cache: "no-store" }); if (!res.ok) { throw new Error("Kunne ikke kontakte Energi Data Service lige nu."); }  const data = await res.json(); const records = Array.isArray(data?.records) ? data.records : []; if (!records.length) { throw new Error("Ingen aktuelle N1-tariffer fundet for i dag."); }  const rec = records[0]; const hourPrices = Array.from({ length: 24 }, (_, idx) => normalizeTariffKr(rec[`Price${idx + 1}`]));
+      `?start=${encodeURIComponent(isoToday)}` +
+      `&filter=${encodeURIComponent(JSON.stringify(filterObj))}` +
+      `&sort=${encodeURIComponent("ValidFrom DESC")}` +
+      `&limit=20`;
+
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error("Kunne ikke kontakte Energi Data Service lige nu.");
+    }
+
+    const data = await res.json();
+    const records = Array.isArray(data?.records) ? data.records : [];
+    if (!records.length) {
+      throw new Error("Ingen aktuelle N1-tariffer fundet for i dag.");
+    }
+
+    const rec = records[0];
+    const hourPrices = Array.from({ length: 24 }, (_, idx) => normalizeTariffKr(rec[`Price${idx + 1}`]));
 
     if (hourPrices.some((v) => v === null)) {
       throw new Error("Timepriserne fra N1 var ufuldstændige.");
@@ -308,87 +412,160 @@
   }
 
   function ensureRateControls() {
-    if (document.getElementById("samlRatePanel")) {
-      applyRatesCollapseState();
-      return;
-    }
+    try {
+      if (document.getElementById("samlRatePanel")) {
+        applyRatesCollapseState();
+        return;
+      }
 
-    const host =
-      document.getElementById("panel") ||
-      document.getElementById("powerBox") ||
-      document.getElementById("hoursList")?.parentElement ||
-      document.body;
+      const host =
+        document.getElementById("panel") ||
+        document.getElementById("powerBox") ||
+        document.getElementById("hoursList")?.parentElement ||
+        document.body;
 
-    const panel = document.createElement("div");
-    panel.id = "samlRatePanel";
-    panel.style.cssText =
-      "margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
+      const panel = document.createElement("div");
+      panel.id = "samlRatePanel";
+      panel.style.cssText =
+        "margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
 
-    const seasonBoxStyle =
-      "padding:10px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px;";
-    const seasonTitleStyle =
-      "font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#00f5d4;";
-    const threeColsStyle =
-      "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;";
-    const fieldStyle =
-      "display:flex;flex-direction:column;gap:4px;min-width:0;";
-    const labelTextStyle =
-      "font-size:10.5px;line-height:1.2;color:rgba(235,242,255,0.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-    const inputStyle =
-      "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
-    const btnStyle =
-      "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
-    const secondaryBtnStyle =
-      "appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#eef4ff;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
-    const toggleBtnStyle =
-      "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
+      const seasonBoxStyle =
+        "padding:10px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px;";
+      const seasonTitleStyle =
+        "font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#00f5d4;";
+      const threeColsStyle =
+        "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;";
+      const fieldStyle =
+        "display:flex;flex-direction:column;gap:4px;min-width:0;";
+      const labelTextStyle =
+        "font-size:10.5px;line-height:1.2;color:rgba(235,242,255,0.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+      const inputStyle =
+        "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
+      const btnStyle =
+        "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+      const secondaryBtnStyle =
+        "appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#eef4ff;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+      const toggleBtnStyle =
+        "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
-    panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-        <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
-        <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Ret satser ▾</button>
-      </div>
-
-      <div id="samlRateBody" style="display:none;margin-top:10px;">
-        <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;flex-direction:column;gap:2px;">
-            <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
-            <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
-          </div>
-          <div style="width:135px;max-width:100%;">
-            <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
-          </div>
+      panel.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
+          <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Ret satser ▾</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
-          <div style="${seasonBoxStyle}">
-            <div style="${seasonTitleStyle}">N1 Sommer</div>
-            <div style="${threeColsStyle}">
-              <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Lav (00–06)</span>
-                <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
-              </label>
-              <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Høj</span>
-                <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
-              </label>
-              <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Spids (17–21)</span>
-                <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
-              </label>
+        <div id="samlRateBody" style="display:none;margin-top:10px;">
+          <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;flex-direction:column;gap:2px;">
+              <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
+              <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
+            </div>
+            <div style="width:135px;max-width:100%;">
+              <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
             </div>
           </div>
 
-          <div style="${seasonBoxStyle}">
-            <div style="${seasonTitleStyle}">N1 Vinter</div>
-            <div style="${threeColsStyle}">
-              <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Lav (00–06)</span>
-                <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
-              </label>
-              <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Høj</span>
-                <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
-              </label>
-              <label style="${fieldStyle}">
-                <span style
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+            <div style="${seasonBoxStyle}">
+              <div style="${seasonTitleStyle}">N1 Sommer</div>
+              <div style="${threeColsStyle}">
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Lav (00–06)</span>
+                  <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Høj</span>
+                  <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Spids (17–21)</span>
+                  <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+              </div>
+            </div>
+
+            <div style="${seasonBoxStyle}">
+              <div style="${seasonTitleStyle}">N1 Vinter</div>
+              <div style="${threeColsStyle}">
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Lav (00–06)</span>
+                  <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Høj</span>
+                  <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+                <label style="${fieldStyle}">
+                  <span style="${labelTextStyle}">Spids (17–21)</span>
+                  <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div id="samlRateFeedback" style="margin-top:8px;font-size:11px;line-height:1.35;color:#00f5d4;"></div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:10px;">
+            <button type="button" id="samlFetchRatesBtn" style="${secondaryBtnStyle}">Hent satser</button>
+            <button type="button" id="samlResetRatesBtn" style="${secondaryBtnStyle}">Nulstil</button>
+            <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
+          </div>
+        </div>
+      `;
+
+      host.appendChild(panel);
+      syncInputsFromRates(activeRates);
+      applyRatesCollapseState();
+
+      document.getElementById("samlToggleRatesBtn")?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ratesOpen = !ratesOpen;
+        applyRatesCollapseState();
+      });
+
+      document.getElementById("samlFetchRatesBtn")?.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const fetchBtn = document.getElementById("samlFetchRatesBtn");
+        if (fetchBtn) {
+          fetchBtn.disabled = true;
+          fetchBtn.textContent = "Henter...";
+        }
+        setRateFeedback("Henter aktuelle N1-tariffer fra Energi Data Service...", false);
+        try {
+          const result = await fetchCurrentN1RatesFromEds();
+          saveRates(result.rates);
+          syncInputsFromRates(result.rates);
+          setRateFeedback(
+            `Opdateret N1 (${result.seasonName}, gyldig fra ${result.validFromText}). Tjek evt. elafgift og tryk Opdater nettarif og afgift.`,
+            false
+          );
+          window.samlLoadPrices();
+        } catch (err) {
+          setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
+        } finally {
+          if (fetchBtn) {
+            fetchBtn.disabled = false;
+            fetchBtn.textContent = "Hent satser";
+          }
+        }
+      });
+
+      document.getElementById("samlResetRatesBtn")?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const reset = cloneDefaultRates();
+        saveRates(reset);
+        syncInputsFromRates(reset);
+        setRateFeedback("Satser nulstillet til standardværdier.", false);
+        window.samlLoadPrices();
+      });
+
+      document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const next = cloneDefaultRates();
+        next.elafgift = readNum("rateElafgift", activeRates.elafgift);
+        next.n1.winter.low = readNum("rateWinLow", activeRates.n1.winter.low);
+        next.n1.winter.high = readNum("rateWinHigh", activeRates.n1.winter.high);
+        next.n1.winter.peak = readNum("rateWinPeak", activeRates.n1.winter.peak);
+        next.n1.summer.low = readNum("rateSumLow", activeRates.n1.summer.low);
+        next.n1.summer.high = readNum("rateSumHigh", activeRates.n1.summer.high);
+        next.n1.summer.peak = readNum("rate
