@@ -248,18 +248,23 @@
     }
   }
 
-  function findOpenButton() {
-    const byId = document.getElementById("openBtn");
-    if (byId) return byId;
-
+  function findTopHeaderOpenButton() {
     const headerPrice = document.getElementById("elHeaderPrice");
-    const scope = headerPrice?.closest("header, .card-header, .box-header, div, section") || document.body;
-    const buttons = Array.from(scope.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
-    return (
-      buttons.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) ||
-      buttons.find((b) => !["↑", "↓", "←", "→"].includes((b.textContent || "").trim())) ||
-      null
-    );
+    let container = headerPrice?.parentElement || null;
+
+    for (let i = 0; i < 4 && container; i++) {
+      const btns = Array.from(container.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+      const topBtn = btns.find((b) => {
+        if (b.id === "openBtn") return false;
+        const t = (b.textContent || "").trim();
+        return /^(åbn|luk)/i.test(t);
+      });
+      if (topBtn) return topBtn;
+      container = container.parentElement;
+    }
+
+    const allBtns = Array.from(document.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn" && b.id !== "openBtn");
+    return allBtns.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) || null;
   }
 
   function syncButtonStyleToOpen(btn, openBtn) {
@@ -289,7 +294,7 @@
   function ensureCalcButtonInHeader() {
     removeTopDk1Badge();
 
-    const openBtn = findOpenButton();
+    const openBtn = findTopHeaderOpenButton();
     if (!openBtn || !openBtn.parentElement) return;
 
     let btn = document.getElementById("samlOpenCalcBtn");
