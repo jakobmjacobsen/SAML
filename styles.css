@@ -957,3 +957,50 @@ body {
   font-size: 0.72rem;
   color: var(--muted);
 }
+/* Farvemarkering efter hvem der har tilføjet varen */
+.shop-item.is-user-mine:not(.is-done) {
+  border-color: rgba(86, 178, 255, 0.42);
+  background: linear-gradient(90deg, rgba(86, 178, 255, 0.13), var(--surface-2) 55%);
+}
+
+.shop-item.is-user-mine:not(.is-done) .shop-checkbox {
+  border-color: rgba(110, 194, 255, 0.72);
+}
+
+.shop-item.is-user-mine:not(.is-done) .shop-qty-val {
+  color: #7cc4ff;
+}
+
+.shop-item.is-user-heidi:not(.is-done) {
+  border-color: rgba(255, 107, 138, 0.42);
+  background: linear-gradient(90deg, rgba(255, 107, 138, 0.13), var(--surface-2) 55%);
+}
+
+.shop-item.is-user-heidi:not(.is-done) .shop-checkbox {
+  border-color: rgba(255, 128, 154, 0.72);
+}
+
+.shop-item.is-user-heidi:not(.is-done) .shop-qty-val {
+  color: #ff94ab;
+}
+
+.shop-owner-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  line-height: 1.25;
+}
+
+.shop-item.is-user-mine .shop-owner-tag {
+  background: rgba(86, 178, 255, 0.16);
+  color: #8ccbff;
+  border: 1px solid rgba(86, 178, 255, 0.34);
+}
+
+.shop-item.is-user-heidi .shop-owner-tag {
+  background: rgba(255, 107, 138, 0.16);
+  color: #ffa3b7;
+  border: 1px solid rgba(255, 107, 138, 0.34);
+}
