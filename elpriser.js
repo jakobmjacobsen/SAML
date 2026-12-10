@@ -4,6 +4,9 @@
   let visibilityBound = false;
   let ratesOpen = false;
   let lastCalcSummary = null;
+  let unsubscribeFirestore = null;
+  let unsubscribeAuth = null;
+  let firestoreHydratedOnce = false;
 
   const STORAGE_KEY = "saml_elpriser_rates_v1";
 
@@ -30,30 +33,55 @@
     return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
   }
 
+  function normalizeRates(parsed) {
+    const base = cloneDefaultRates();
+    if (!parsed || typeof parsed !== "object") return base;
+    return {
+      elafgift: typeof parsed.elafgift === "number" && !isNaN(parsed.elafgift) ? parsed.elafgift : base.elafgift,
+      energinet: typeof parsed.energinet === "number" && !isNaN(parsed.energinet) ? parsed.energinet : base.energinet,
+      vindstoedSpotFee:
+        typeof parsed.vindstoedSpotFee === "number" && !isNaN(parsed.vindstoedSpotFee)
+          ? parsed.vindstoedSpotFee
+          : base.vindstoedSpotFee,
+      n1: {
+        summer: {
+          low:
+            typeof parsed.n1?.summer?.low === "number" && !isNaN(parsed.n1.summer.low)
+              ? parsed.n1.summer.low
+              : base.n1.summer.low,
+          high:
+            typeof parsed.n1?.summer?.high === "number" && !isNaN(parsed.n1.summer.high)
+              ? parsed.n1.summer.high
+              : base.n1.summer.high,
+          peak:
+            typeof parsed.n1?.summer?.peak === "number" && !isNaN(parsed.n1.summer.peak)
+              ? parsed.n1.summer.peak
+              : base.n1.summer.peak
+        },
+        winter: {
+          low:
+            typeof parsed.n1?.winter?.low === "number" && !isNaN(parsed.n1.winter.low)
+              ? parsed.n1.winter.low
+              : base.n1.winter.low,
+          high:
+            typeof parsed.n1?.winter?.high === "number" && !isNaN(parsed.n1.winter.high)
+              ? parsed.n1.winter.high
+              : base.n1.winter.high,
+          peak:
+            typeof parsed.n1?.winter?.peak === "number" && !isNaN(parsed.n1.winter.peak)
+              ? parsed.n1.winter.peak
+              : base.n1.winter.peak
+        }
+      },
+      vatMultiplier: 1.25
+    };
+  }
+
   function loadRates() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return cloneDefaultRates();
-      const parsed = JSON.parse(raw);
-      const base = cloneDefaultRates();
-      return {
-        elafgift: typeof parsed.elafgift === "number" && !isNaN(parsed.elafgift) ? parsed.elafgift : base.elafgift,
-        energinet: typeof parsed.energinet === "number" && !isNaN(parsed.energinet) ? parsed.energinet : base.energinet,
-        vindstoedSpotFee: typeof parsed.vindstoedSpotFee === "number" && !isNaN(parsed.vindstoedSpotFee) ? parsed.vindstoedSpotFee : base.vindstoedSpotFee,
-        n1: {
-          summer: {
-            low: typeof parsed.n1?.summer?.low === "number" && !isNaN(parsed.n1.summer.low) ? parsed.n1.summer.low : base.n1.summer.low,
-            high: typeof parsed.n1?.summer?.high === "number" && !isNaN(parsed.n1.summer.high) ? parsed.n1.summer.high : base.n1.summer.high,
-            peak: typeof parsed.n1?.summer?.peak === "number" && !isNaN(parsed.n1.summer.peak) ? parsed.n1.summer.peak : base.n1.summer.peak
-          },
-          winter: {
-            low: typeof parsed.n1?.winter?.low === "number" && !isNaN(parsed.n1.winter.low) ? parsed.n1.winter.low : base.n1.winter.low,
-            high: typeof parsed.n1?.winter?.high === "number" && !isNaN(parsed.n1.winter.high) ? parsed.n1.winter.high : base.n1.winter.high,
-            peak: typeof parsed.n1?.winter?.peak === "number" && !isNaN(parsed.n1.winter.peak) ? parsed.n1.winter.peak : base.n1.winter.peak
-          }
-        },
-        vatMultiplier: 1.25
-      };
+      return normalizeRates(JSON.parse(raw));
     } catch {
       return cloneDefaultRates();
     }
@@ -61,12 +89,23 @@
 
   let activeRates = loadRates();
 
-  function saveRates(nextRates) {
-    activeRates = nextRates;
+  function syncRatesToFirestore(ratesObj) {
+    if (!window.samlFirestore || typeof window.samlFirestore.saveSharedPatch !== "function") return;
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function" && !window.samlAuth.getCurrentUser()) {
+      return;
+    }
+    window.samlFirestore.saveSharedPatch({ elpriserRates: ratesObj }).catch(() => {});
+  }
+
+  function saveRates(nextRates, options = {}) {
+    activeRates = normalizeRates(nextRates);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(activeRates));
     } catch {
       // Ignorer hvis localStorage ikke er tilgængelig
+    }
+    if (!options.skipFirestore) {
+      syncRatesToFirestore(activeRates);
     }
   }
 
@@ -404,6 +443,7 @@
 
   function ensureRateControls() {
     if (document.getElementById("samlRatePanel")) {
+      syncInputsFromRates(activeRates);
       applyRatesCollapseState();
       return;
     }
@@ -558,6 +598,71 @@
       setRateFeedback("Satser gemt på SAML.", false);
       window.samlLoadPrices();
     });
+  }
+
+  function applyFirestoreRatesSnapshot(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.elpriserRates && typeof data.elpriserRates === "object") {
+      const remoteRates = normalizeRates(data.elpriserRates);
+      if (JSON.stringify(remoteRates) !== JSON.stringify(activeRates)) {
+        saveRates(remoteRates, { skipFirestore: true });
+        syncInputsFromRates(activeRates);
+        window.samlLoadPrices();
+      }
+    } else if (!firestoreHydratedOnce) {
+      syncRatesToFirestore(activeRates);
+    }
+    firestoreHydratedOnce = true;
+  }
+
+  function bindFirestoreRatesSync() {
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+
+    const user =
+      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+        ? window.samlAuth.getCurrentUser()
+        : null;
+
+    if (!user || !window.samlFirestore) {
+      firestoreHydratedOnce = false;
+      return;
+    }
+
+    if (typeof window.samlFirestore.getSharedState === "function") {
+      window.samlFirestore
+        .getSharedState()
+        .then((data) => {
+          if (data) applyFirestoreRatesSnapshot(data);
+          else firestoreHydratedOnce = true;
+        })
+        .catch(() => {});
+    }
+
+    if (typeof window.samlFirestore.subscribeSharedState === "function") {
+      unsubscribeFirestore = window.samlFirestore.subscribeSharedState((data) => {
+        applyFirestoreRatesSnapshot(data);
+      });
+    }
+  }
+
+  function initFirestoreRatesIntegration() {
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+      if (unsubscribeAuth) unsubscribeAuth();
+      unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+        bindFirestoreRatesSync();
+      });
+    } else {
+      window.addEventListener("load", () => {
+        if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+          unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+            bindFirestoreRatesSync();
+          });
+        }
+      });
+    }
   }
 
   function fallbackRows(dateObj) {
@@ -850,7 +955,16 @@
     if (statusMsg) {
       statusMsg.textContent = `Kilde: ${source} · Opdateret ${fmtTime(now)}`;
     }
+
+    const modalBackdrop = document.getElementById("samlCalcModalBackdrop");
+    if (modalBackdrop && modalBackdrop.style.display === "flex") {
+      const modalBody = document.getElementById("samlCalcModalBody");
+      if (modalBody) modalBody.innerHTML = buildBreakdownHtml();
+    }
   };
 
+  ensureRateControls();
+  ensureCalcButtonInHeader();
+  initFirestoreRatesIntegration();
   window.samlLoadPrices();
 })();
