@@ -283,15 +283,16 @@
     const header = getHeaderContainer();
     if (!header) return null;
 
-    const buttons = header.querySelectorAll("button");
-    for (const b of buttons) {
-      if (b.id === "samlOpenCalcBtn") continue;
+    const buttons = Array.from(header.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+    const openOrCloseBtn = buttons.find((b) => {
       const t = (b.textContent || "").trim();
-      if (/^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴")) {
-        return b;
-      }
-    }
-    return buttons[0] || null;
+      return /^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴");
+    });
+    if (openOrCloseBtn) return openOrCloseBtn;
+
+    const arrowOnly = new Set(["↑", "↓", "←", "→", "▲", "▼", "▴", "▾"]);
+    const textButtons = buttons.filter((b) => !arrowOnly.has((b.textContent || "").trim()));
+    return textButtons[textButtons.length - 1] || buttons[buttons.length - 1] || null;
   }
 
   function matchOpenButtonDesign(btn, openBtn) {
@@ -299,6 +300,12 @@
     if (openBtn.className) {
       btn.className = openBtn.className;
     }
+    if (openBtn.getAttribute("style")) {
+      btn.setAttribute("style", openBtn.getAttribute("style"));
+    } else {
+      btn.removeAttribute("style");
+    }
+
     const cs = window.getComputedStyle(openBtn);
     const props = [
       "appearance",
@@ -310,35 +317,22 @@
       "letter-spacing",
       "line-height",
       "color",
+      "background",
       "background-color",
       "background-image",
-      "border-top-style",
-      "border-right-style",
-      "border-bottom-style",
-      "border-left-style",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-color",
-      "border-right-color",
-      "border-bottom-color",
-      "border-left-color",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "padding-top",
-      "padding-right",
-      "padding-bottom",
-      "padding-left",
+      "border",
+      "border-top",
+      "border-right",
+      "border-bottom",
+      "border-left",
+      "border-radius",
+      "padding",
       "box-shadow",
       "text-transform",
       "text-decoration",
       "cursor"
     ];
 
-    btn.removeAttribute("style");
     for (const prop of props) {
       const val = cs.getPropertyValue(prop);
       if (val) {
