@@ -776,4 +776,81 @@
     const rows = todayRows || fallbackRows(now);
     const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
     const today = annotate(rows);
-    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.
+    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
+
+    updateHeaderPriceBadge(cur);
+    if (cur && typeof cur.spot === "number") {
+      lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
+    }
+
+    const nowCard = document.getElementById("nowCard");
+    if (nowCard) {
+      nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
+      nowCard.classList.add("tier-" + cur.tier);
+    }
+
+    const tierBadge = document.getElementById("nowTierBadge");
+    if (tierBadge) {
+      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
+    }
+    ensureCalcButtonInHeader();
+
+    const cheapCard = document.getElementById("cheapCard");
+    const midCard = document.getElementById("midCard");
+    const highCard = document.getElementById("highCard");
+    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
+    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
+    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
+
+    const nowVal = document.getElementById("nowVal");
+    const nowSlot = document.getElementById("nowSlot");
+    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
+    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
+
+    const cheapVal = document.getElementById("cheapVal");
+    const cheapSlot = document.getElementById("cheapSlot");
+    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
+    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
+
+    const midVal = document.getElementById("midVal");
+    const midSlot = document.getElementById("midSlot");
+    if (midVal) midVal.textContent = rangeText(today.mid);
+    if (midSlot) midSlot.textContent = intervalsText(today.mid);
+
+    const highVal = document.getElementById("highVal");
+    const highSlot = document.getElementById("highSlot");
+    if (highVal) highVal.textContent = rangeText(today.high);
+    if (highSlot) highSlot.textContent = intervalsText(today.high);
+
+    const tmOverview = document.getElementById("tomorrowOverview");
+    const tmList = document.getElementById("tomorrowHoursList");
+    if (tomorrowRows && tomorrowRows.length) {
+      const tm = annotate(tomorrowRows);
+      if (tmOverview) {
+        tmOverview.innerHTML = `
+          <div class="tomorrow-title">I morgen</div>
+          <div class="tomorrow-tiers">
+            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>
+            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>
+            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>
+          </div>
+        `;
+      }
+      renderTomorrowList(tmList, tm);
+    } else {
+      if (tmOverview) {
+        tmOverview.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
+      }
+      if (tmList) tmList.innerHTML = "";
+    }
+
+    renderTodayLists(today);
+
+    const statusMsg = document.getElementById("statusMsg");
+    if (statusMsg) {
+      statusMsg.textContent = `Kilde: ${source} · Opdateret ${fmtTime(now)}`;
+    }
+  };
+
+  window.samlLoadPrices();
+})();
