@@ -1,4 +1,4 @@
-// elpriser.js — SAML (redigerbar elafgift direkte på Elafgift-linjen + 25 % moms)
+// elpriser.js — SAML (uden niveau-tekstfelt i "Lige nu" + redigerbar elafgift på linjen)
 (() => {
   "use strict";
 
@@ -484,8 +484,8 @@
     if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
     if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
     if (nowTierBadgeEl) {
-      nowTierBadgeEl.textContent =
-        currentRow?.tier === "cheap" ? "Billigst" : currentRow?.tier === "high" ? "Høj" : "Mellem";
+      nowTierBadgeEl.textContent = "";
+      nowTierBadgeEl.style.display = "none";
     }
 
     const cheapCardEl = document.getElementById("cheapCard");
