@@ -219,7 +219,7 @@ body {
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 999px;
-  background: rgba(0, 245, 212, 0.12);
+  background: rgba(0, 245, 12, 0.12);
   color: var(--neon-1);
   border: 1px solid rgba(0, 245, 212, 0.28);
   white-space: nowrap;
@@ -608,6 +608,7 @@ body {
   margin-top: 7px;
 }
 
+/* Indkøbsliste-modul */
 .shop-form {
   display: flex;
   flex-direction: column;
@@ -936,83 +937,3 @@ body {
   font-size: 0.72rem;
   color: var(--muted);
 }
-
-.rates-box {
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.rates-toggle-btn {
-  width: 100%;
-  appearance: none;
-  border: 1px solid rgba(0, 245, 212, 0.28);
-  background: var(--surface-2);
-  color: var(--text);
-  border-radius: 9px;
-  padding: 6px 9px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.rates-toggle-btn:hover {
-  border-color: var(--neon-1);
-}
-
-.rates-panel {
-  display: none;
-  margin-top: 7px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.rates-panel.is-open {
-  display: block;
-}
-
-.rates-title {
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: var(--text);
-  margin-bottom: 6px;
-}
-
-.rates-group {
-  margin-top: 7px;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.08);
-}
-
-.rates-group-title {
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: var(--neon-1);
-  margin-bottom: 5px;
-}
-
-.rates-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-
-.rate-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.rate-field label {
-  font-size: 0.63rem;
-  color: var(--muted);
-}
-
-.rate-input {
-  width:
