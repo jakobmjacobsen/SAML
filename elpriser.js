@@ -71,11 +71,15 @@
   }
 
   function fmtKr(v) {
-    return v.toFixed(2).replace(".", ",") + " kr.";
+    const num = Number(v);
+    if (isNaN(num)) return "--";
+    return num.toFixed(2).replace(".", ",") + " kr.";
   }
 
   function fmtRateKr(v) {
-    return Number(v).toFixed(4).replace(".", ",") + " kr.";
+    const num = Number(v);
+    if (isNaN(num)) return "--";
+    return num.toFixed(4).replace(".", ",") + " kr.";
   }
 
   function fmtTime(d) {
@@ -99,10 +103,6 @@
       return { rate: season.peak, label: `N1 ${seasonName} Spids (17–21)` };
     }
     return { rate: season.high, label: `N1 ${seasonName} Høj` };
-  }
-
-  function getN1TariffExclVat(dateObj) {
-    return getN1PeriodInfo(dateObj).rate;
   }
 
   function calculateConsumerBreakdown(spot, dateObj = new Date()) {
@@ -380,6 +380,28 @@
     return next;
   }
 
+  function setVal(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.value = String(v);
+  }
+
+  function readNum(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const n = parseFloat(String(el.value).replace(",", "."));
+    return isNaN(n) ? fallback : n;
+  }
+
+  function syncInputsFromRates(r) {
+    setVal("rateElafgift", r.elafgift);
+    setVal("rateWinLow", r.n1.winter.low);
+    setVal("rateWinHigh", r.n1.winter.high);
+    setVal("rateWinPeak", r.n1.winter.peak);
+    setVal("rateSumLow", r.n1.summer.low);
+    setVal("rateSumHigh", r.n1.summer.high);
+    setVal("rateSumPeak", r.n1.summer.peak);
+  }
+
   function ensureRateControls() {
     if (document.getElementById("samlRatePanel")) {
       applyRatesCollapseState();
@@ -539,28 +561,6 @@
       setRateFeedback("Satser gemt på SAML.", false);
       window.samlLoadPrices();
     });
-  }
-
-  function setVal(id, v) {
-    const el = document.getElementById(id);
-    if (el) el.value = String(v);
-  }
-
-  function readNum(id, fallback) {
-    const el = document.getElementById(id);
-    if (!el) return fallback;
-    const n = parseFloat(String(el.value).replace(",", "."));
-    return isNaN(n) ? fallback : n;
-  }
-
-  function syncInputsFromRates(r) {
-    setVal("rateElafgift", r.elafgift);
-    setVal("rateWinLow", r.n1.winter.low);
-    setVal("rateWinHigh", r.n1.winter.high);
-    setVal("rateWinPeak", r.n1.winter.peak);
-    setVal("rateSumLow", r.n1.summer.low);
-    setVal("rateSumHigh", r.n1.summer.high);
-    setVal("rateSumPeak", r.n1.summer.peak);
   }
 
   function fallbackRows(dateObj) {
@@ -811,3 +811,49 @@
     if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
 
     const cheapVal = document.getElementById("cheapVal");
+    const cheapSlot = document.getElementById("cheapSlot");
+    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
+    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
+
+    const midVal = document.getElementById("midVal");
+    const midSlot = document.getElementById("midSlot");
+    if (midVal) midVal.textContent = rangeText(today.mid);
+    if (midSlot) midSlot.textContent = intervalsText(today.mid);
+
+    const highVal = document.getElementById("highVal");
+    const highSlot = document.getElementById("highSlot");
+    if (highVal) highVal.textContent = rangeText(today.high);
+    if (highSlot) highSlot.textContent = intervalsText(today.high);
+
+    const tmOverview = document.getElementById("tomorrowOverview");
+    const tmList = document.getElementById("tomorrowHoursList");
+    if (tomorrowRows && tomorrowRows.length) {
+      const tm = annotate(tomorrowRows);
+      if (tmOverview) {
+        tmOverview.innerHTML = `
+          <div class="tomorrow-title">I morgen</div>
+          <div class="tomorrow-tiers">
+            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>
+            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>
+            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>
+          </div>
+        `;
+      }
+      renderTomorrowList(tmList, tm);
+    } else {
+      if (tmOverview) {
+        tmOverview.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
+      }
+      if (tmList) tmList.innerHTML = "";
+    }
+
+    renderTodayLists(today);
+
+    const statusMsg = document.getElementById("statusMsg");
+    if (statusMsg) {
+      statusMsg.textContent = `Kilde: ${source} · Opdateret ${fmtTime(now)}`;
+    }
+  };
+
+  window.samlLoadPrices();
+})();
