@@ -20,6 +20,7 @@
   let currentRates = loadRates();
   let cachedRawPrices = { today: [], tomorrow: [] };
   let ratesPanelOpen = false;
+  let detailsOpen = false;
 
   function loadRates() {
     try {
@@ -135,9 +136,9 @@
 
   function getPriceTier(price, minPrice, maxPrice) {
     const span = maxPrice - minPrice;
-    if (span < 0.05) return "low";
+    if (span < 0.05) return "cheap";
     const ratio = (price - minPrice) / span;
-    if (ratio <= 0.33) return "low";
+    if (ratio <= 0.33) return "cheap";
     if (ratio <= 0.66) return "mid";
     return "high";
   }
@@ -240,6 +241,7 @@
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
         ratesPanelOpen = true;
+        detailsOpen = true;
         const updatedRates = {
           ...currentRates,
           elafgift: parseDanishNumber(document.getElementById("rateElafgift")?.value, DEFAULT_RATES_EXCL_VAT.elafgift),
@@ -271,6 +273,11 @@
   }
 
   function renderAll() {
+    const moduleEl = document.getElementById("powerModule");
+    if (moduleEl) {
+      moduleEl.classList.toggle("is-open", detailsOpen);
+    }
+
     const todayHours = buildProcessedHours(cachedRawPrices.today);
     const nowHour = new Date().getHours();
     const currentHourObj = todayHours.find((h) => h.hour === nowHour);
@@ -278,6 +285,13 @@
     const nowPriceEl = document.getElementById("powerNowPrice");
     if (nowPriceEl && currentHourObj) {
       nowPriceEl.textContent = `${formatDanishNumber(currentHourObj.totalDkk, 2)} kr.`;
+      const tier = getPriceTier(
+        currentHourObj.totalDkk,
+        Math.min(...todayHours.map((h) => h.totalDkk)),
+        Math.max(...todayHours.map((h) => h.totalDkk))
+      );
+      nowPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
+      nowPriceEl.classList.add(tier === "cheap" ? "price-cheap" : tier === "mid" ? "price-mid" : "price-high");
     }
 
     const summaryEl = document.getElementById("powerSummary");
@@ -294,7 +308,7 @@
 
       todayHours.forEach((h) => {
         const tier = getPriceTier(h.totalDkk, minP, maxP);
-        if (tier === "low") lowH.push(h.hour);
+        if (tier === "cheap") lowH.push(h.hour);
         else if (tier === "mid") midH.push(h.hour);
         else highH.push(h.hour);
       });
@@ -315,6 +329,10 @@
               <div class="stat-slots">${groupHourRanges(highH)}</div>
             </div>
           </div>
+          <div class="expand-bar">
+            <span>Døgnets timepriser &amp; satser</span>
+            <button type="button" id="powerInnerToggleBtn" class="toggle-btn">${detailsOpen ? "Skjul" : "Vis"}</button>
+          </div>
         `;
       }
 
@@ -324,7 +342,7 @@
             const tier = getPriceTier(h.totalDkk, minP, maxP);
             const isPast = h.hour < nowHour;
             const isNow = h.hour === nowHour;
-            const tierClass = tier === "low" ? "tier-cheap" : tier === "mid" ? "tier-mid" : "tier-high";
+            const tierClass = tier === "cheap" ? "tier-cheap" : tier === "mid" ? "tier-mid" : "tier-high";
 
             return `
               <div class="hour-item ${tierClass}${isPast ? " is-past" : ""}${isNow ? " is-now" : ""}">
@@ -348,6 +366,17 @@
       detailsEl.innerHTML = `<div id="samlRatesContainer"></div>`;
       renderRatesPanel(document.getElementById("samlRatesContainer"));
     }
+
+    const headerBtn = document.getElementById("powerDetailsBtn");
+    const innerBtn = document.getElementById("powerInnerToggleBtn");
+
+    function toggleDetails() {
+      detailsOpen = !detailsOpen;
+      renderAll();
+    }
+
+    if (headerBtn) headerBtn.onclick = toggleDetails;
+    if (innerBtn) innerBtn.onclick = toggleDetails;
   }
 
   document.addEventListener("DOMContentLoaded", () => {
