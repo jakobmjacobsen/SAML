@@ -1,4 +1,4 @@
-// elpriser.js — SAML (kun spotpris + elafgift + 25 % moms, redigerbar i beregning)
+// elpriser.js — SAML (redigerbar elafgift direkte på Elafgift-linjen + 25 % moms)
 (() => {
   "use strict";
 
@@ -362,16 +362,16 @@
     const elafgiftVal = Number(activeRates.elafgift) || 0;
     if (!row) {
       return `
-        <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
           <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
-          <form id="samlElafgiftForm" style="display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
-            <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#eef4ff;">Ret elafgift (kr./kWh ekskl. moms)</label>
-            <div style="display:flex;gap:8px;">
-              <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${elafgiftVal}" style="flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid rgba(0,245,212,0.32);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:13px;" />
-              <button type="submit" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Gem</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+            <label for="samlElafgiftInput" style="color:rgba(238,244,255,0.78);cursor:pointer;">Elafgift</label>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${elafgiftVal}" style="width:92px;padding:4px 7px;border-radius:7px;border:1px solid rgba(0,245,212,0.35);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:12px;font-weight:700;text-align:right;" />
+              <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;">Gem</button>
             </div>
-            <span id="samlElafgiftStatus" style="font-size:11px;color:rgba(238,244,255,0.65);min-height:14px;"></span>
-          </form>
+          </div>
+          <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
         </div>
       `;
     }
@@ -388,23 +388,18 @@
           <span style="color:rgba(238,244,255,0.78);">Spotpris (${AREA})</span>
           <strong>${fmtRateKr(c.spot)}</strong>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-          <span style="color:rgba(238,244,255,0.78);">Elafgift</span>
-          <strong>${fmtRateKr(c.elafgift)}</strong>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+          <label for="samlElafgiftInput" style="color:rgba(238,244,255,0.78);cursor:pointer;">Elafgift</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${elafgiftVal}" style="width:92px;padding:4px 7px;border-radius:7px;border:1px solid rgba(0,245,212,0.35);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:12px;font-weight:700;text-align:right;" />
+            <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:4px 8px;font-size:11.5px;font-weight:700;cursor:pointer;">Gem</button>
+          </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(0,245,212,0.10);border:1px solid rgba(0,245,212,0.30);color:#00f5d4;">
           <span style="font-weight:700;">Inkl. 25 % moms</span>
           <strong style="font-size:14px;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
-
-        <form id="samlElafgiftForm" style="display:flex;flex-direction:column;gap:7px;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
-          <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#eef4ff;">Ret elafgift (kr./kWh ekskl. moms)</label>
-          <div style="display:flex;gap:8px;">
-            <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${elafgiftVal}" style="flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid rgba(0,245,212,0.32);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:13px;" />
-            <button type="submit" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Gem</button>
-          </div>
-          <span id="samlElafgiftStatus" style="font-size:11px;color:rgba(238,244,255,0.65);min-height:14px;"></span>
-        </form>
+        <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
       </div>
     `;
   }
@@ -421,13 +416,12 @@
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
       bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
-      const formEl = bodyEl.querySelector("#samlElafgiftForm");
       const inputEl = bodyEl.querySelector("#samlElafgiftInput");
+      const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
       const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
 
-      formEl?.addEventListener("submit", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
+      const applyElafgift = (ev) => {
+        if (ev) ev.stopPropagation();
         const raw = inputEl ? inputEl.value : "";
         const parsed = Number(String(raw).replace(",", "."));
         if (!Number.isFinite(parsed) || parsed < 0) {
@@ -446,6 +440,14 @@
         if (updatedStatusEl) {
           updatedStatusEl.style.color = "#00f5d4";
           updatedStatusEl.textContent = `Gemt: ${fmtRateKr(saved)}`;
+        }
+      };
+
+      saveBtn?.addEventListener("click", applyElafgift);
+      inputEl?.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          applyElafgift(ev);
         }
       });
     }
