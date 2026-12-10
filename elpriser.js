@@ -236,133 +236,66 @@
     }
   }
 
-  function getHeaderContainer() {
-    const headerPrice = document.getElementById("elHeaderPrice");
-    if (headerPrice) {
-      let cur = headerPrice.parentElement;
-      for (let i = 0; i < 4 && cur; i++) {
-        const txt = cur.textContent || "";
-        if (txt.includes("Elpriser") || cur.querySelector("button")) {
-          if (i >= 1 && cur.parentElement && (cur.parentElement.textContent || "").includes("Elpriser")) {
-            return cur.parentElement;
-          }
-          return cur;
-        }
-        cur = cur.parentElement;
-      }
-      return headerPrice.parentElement;
-    }
-
-    const all = document.querySelectorAll("header, div, section");
-    for (const el of all) {
-      if (el.id === "samlCalcModalBackdrop" || el.id === "samlRatePanel") continue;
-      if ((el.textContent || "").includes("Elpriser") && el.querySelector("button")) {
-        return el;
-      }
-    }
-    return null;
-  }
-
   function removeTopDk1Badge() {
-    const header = getHeaderContainer();
-    const roots = [header, header?.parentElement, document.body].filter(Boolean);
-
-    for (const root of roots) {
-      const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
-      for (const el of nodes) {
-        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
-        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
-          el.remove();
-        }
-      }
-      if (root === header) break;
-    }
-  }
-
-  function findHeaderOpenButton() {
     const headerPrice = document.getElementById("elHeaderPrice");
-    if (headerPrice) {
-      let cur = headerPrice.parentElement;
-      for (let i = 0; i < 4 && cur; i++) {
-        const buttons = Array.from(cur.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
-        const openOrCloseBtn = buttons.find((b) => {
-          const t = (b.textContent || "").trim();
-          return /^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴");
-        });
-        if (openOrCloseBtn) return openOrCloseBtn;
-        cur = cur.parentElement;
+    const root = headerPrice?.parentElement?.parentElement || headerPrice?.parentElement || document.body;
+    const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
+    for (const el of nodes) {
+      if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
+      if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
+        el.remove();
       }
     }
-
-    const header = getHeaderContainer();
-    if (!header) return null;
-
-    const buttons = Array.from(header.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
-    const openOrCloseBtn = buttons.find((b) => {
-      const t = (b.textContent || "").trim();
-      return /^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴");
-    });
-    if (openOrCloseBtn) return openOrCloseBtn;
-
-    const arrowOnly = new Set(["↑", "↓", "←", "→", "▲", "▼", "▴", "▾"]);
-    const textButtons = buttons.filter((b) => !arrowOnly.has((b.textContent || "").trim()));
-    return textButtons[textButtons.length - 1] || buttons[buttons.length - 1] || null;
   }
 
-  function matchOpenButtonDesign(btn, openBtn) {
-    if (!btn || !openBtn) return;
+  function findTopHeaderOpenButton() {
+    const headerPrice = document.getElementById("elHeaderPrice");
+    let container = headerPrice?.parentElement || null;
 
+    for (let i = 0; i < 4 && container; i++) {
+      const btns = Array.from(container.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+      const topBtn = btns.find((b) => {
+        if (b.id === "openBtn") return false;
+        const t = (b.textContent || "").trim();
+        return /^(åbn|luk)/i.test(t);
+      });
+      if (topBtn) return topBtn;
+      container = container.parentElement;
+    }
+
+    const allBtns = Array.from(document.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn" && b.id !== "openBtn");
+    return allBtns.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) || null;
+  }
+
+  function syncButtonStyleToOpen(btn, openBtn) {
     btn.className = openBtn.className || "";
-    btn.removeAttribute("style");
-
     const cs = window.getComputedStyle(openBtn);
-    const props = [
-      "appearance",
-      "-webkit-appearance",
-      "font-family",
-      "font-size",
-      "font-weight",
-      "font-style",
-      "letter-spacing",
-      "line-height",
-      "color",
-      "background",
-      "background-color",
-      "background-image",
-      "border",
-      "border-top",
-      "border-right",
-      "border-bottom",
-      "border-left",
-      "border-radius",
-      "padding",
-      "box-shadow",
-      "text-transform",
-      "text-decoration",
-      "cursor"
-    ];
-
-    for (const prop of props) {
-      const val = cs.getPropertyValue(prop);
-      if (val) {
-        btn.style.setProperty(prop, val);
-      }
-    }
-
-    const parentCs = openBtn.parentElement ? window.getComputedStyle(openBtn.parentElement) : null;
-    const hasGap = parentCs && parentCs.gap && parentCs.gap !== "normal" && parentCs.gap !== "0px";
-    if (!hasGap) {
-      btn.style.setProperty("margin-right", "6px");
-    }
-    btn.style.setProperty("white-space", "nowrap");
-    btn.style.setProperty("flex-shrink", "0");
+    btn.style.cssText = [
+      `appearance:${cs.appearance || "none"}`,
+      `-webkit-appearance:${cs.webkitAppearance || "none"}`,
+      `font-family:${cs.fontFamily}`,
+      `font-size:${cs.fontSize}`,
+      `font-weight:${cs.fontWeight}`,
+      `letter-spacing:${cs.letterSpacing}`,
+      `line-height:${cs.lineHeight}`,
+      `color:${cs.color}`,
+      `background:${cs.background}`,
+      `border:${cs.border}`,
+      `border-radius:${cs.borderRadius}`,
+      `padding:${cs.padding}`,
+      `box-shadow:${cs.boxShadow}`,
+      `cursor:pointer`,
+      `margin-right:6px`,
+      `white-space:nowrap`,
+      `flex-shrink:0`
+    ].join(";");
   }
 
   function ensureCalcButtonInHeader() {
     removeTopDk1Badge();
 
-    const headerOpenBtn = findHeaderOpenButton();
-    if (!headerOpenBtn || !headerOpenBtn.parentElement) return;
+    const openBtn = findTopHeaderOpenButton();
+    if (!openBtn || !openBtn.parentElement) return;
 
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
@@ -374,11 +307,11 @@
       btn.addEventListener("click", openCalcModal);
     }
 
-    if (btn.parentElement !== headerOpenBtn.parentElement || btn.nextElementSibling !== headerOpenBtn) {
-      headerOpenBtn.parentElement.insertBefore(btn, headerOpenBtn);
+    if (btn.parentElement !== openBtn.parentElement || btn.nextElementSibling !== openBtn) {
+      openBtn.parentElement.insertBefore(btn, openBtn);
     }
 
-    matchOpenButtonDesign(btn, headerOpenBtn);
+    syncButtonStyleToOpen(btn, openBtn);
   }
 
   function applyRatesCollapseState() {
@@ -390,6 +323,61 @@
     if (btn) {
       btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾";
     }
+  }
+
+  function setRateFeedback(msg, isError = false) {
+    const el = document.getElementById("samlRateFeedback");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? "#ff8fa3" : "#00f5d4";
+  }
+
+  async function fetchLiveRatesFromWeb() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const isoToday = `${y}-${m}-${d}T00:00`;
+
+    const next = cloneDefaultRates();
+    let anyUpdated = false;
+
+    try {
+      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify({ ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] }))}&limit=200`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const records = Array.isArray(data?.records) ? data.records : [];
+        if (records.length > 0) {
+          const rec = records[0];
+          const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
+          const hourVals = hourCols
+            .map((col) => Number(rec[col]))
+            .filter((val) => typeof val === "number" && !isNaN(val));
+
+          if (hourVals.length === 24) {
+            const low = Math.min(...hourVals);
+            const peak = Math.max(...hourVals);
+            const midCandidates = hourVals.filter((v) => v !== low && v !== peak);
+            const high = midCandidates.length ? midCandidates[0] : low;
+            const isWinter = isWinterSeason(now);
+            const targetSeason = isWinter ? next.n1.winter : next.n1.summer;
+            targetSeason.low = Number(low.toFixed(4));
+            targetSeason.high = Number(high.toFixed(4));
+            targetSeason.peak = Number(peak.toFixed(4));
+            anyUpdated = true;
+          }
+        }
+      }
+    } catch {
+      // Falder tilbage til håndtering nedenfor hvis API ikke er tilgængelig
+    }
+
+    if (!anyUpdated) {
+      throw new Error("Kunne ikke hente nye satser automatisk lige nu — du kan rette tallene direkte i felterne og klikke Opdater nettarif og afgift.");
+    }
+
+    return next;
   }
 
   function ensureRateControls() {
@@ -423,6 +411,8 @@
       "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+    const secondaryBtnStyle =
+      "appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#eef4ff;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
     const toggleBtnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
@@ -481,7 +471,11 @@
           </div>
         </div>
 
-        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <div id="samlRateFeedback" style="margin-top:8px;font-size:11px;line-height:1.35;color:#00f5d4;"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:10px;">
+          <button type="button" id="samlFetchRatesBtn" style="${secondaryBtnStyle}">Hent satser</button>
+          <button type="button" id="samlResetRatesBtn" style="${secondaryBtnStyle}">Nulstil</button>
           <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
         </div>
       </div>
@@ -497,6 +491,39 @@
       applyRatesCollapseState();
     });
 
+    document.getElementById("samlFetchRatesBtn")?.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const fetchBtn = document.getElementById("samlFetchRatesBtn");
+      if (fetchBtn) {
+        fetchBtn.disabled = true;
+        fetchBtn.textContent = "Henter...";
+      }
+      setRateFeedback("Henter gældende satser...", false);
+      try {
+        const fetched = await fetchLiveRatesFromWeb();
+        saveRates(fetched);
+        syncInputsFromRates(fetched);
+        setRateFeedback("Satser hentet og gemt på SAML.", false);
+        window.samlLoadPrices();
+      } catch (err) {
+        setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
+      } finally {
+        if (fetchBtn) {
+          fetchBtn.disabled = false;
+          fetchBtn.textContent = "Hent satser";
+        }
+      }
+    });
+
+    document.getElementById("samlResetRatesBtn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const reset = cloneDefaultRates();
+      saveRates(reset);
+      syncInputsFromRates(reset);
+      setRateFeedback("Satser nulstillet til standardværdier.", false);
+      window.samlLoadPrices();
+    });
+
     document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const next = cloneDefaultRates();
@@ -508,6 +535,8 @@
       next.n1.summer.high = readNum("rateSumHigh", activeRates.n1.summer.high);
       next.n1.summer.peak = readNum("rateSumPeak", activeRates.n1.summer.peak);
       saveRates(next);
+      syncInputsFromRates(next);
+      setRateFeedback("Satser gemt på SAML.", false);
       window.samlLoadPrices();
     });
   }
@@ -596,4 +625,233 @@
     return {
       items,
       cheap: items.filter((r) => r.tier === "cheap"),
-      mid: items.filter((r
+      mid: items.filter((r) => r.tier === "mid"),
+      high: items.filter((r) => r.tier === "high")
+    };
+  }
+
+  function hourCardHtml(r, isNow, isPast) {
+    return `<div class="hour-item tier-${r.tier}${isNow ? " is-now" : ""}${isPast ? " is-past" : ""}">
+      <span>${fmtTime(r.start)}${isNow ? " · Nu" : ""}</span>
+      <span>${fmtKr(r.dkk)}</span>
+    </div>`;
+  }
+
+  function renderTodayLists(info) {
+    const now = new Date();
+    const pastItems = [];
+    const activeItems = [];
+
+    info.items.forEach((r) => {
+      const isNow = now >= r.start && now < r.end;
+      const isPast = !isNow && now >= r.end;
+      if (isPast) pastItems.push(r);
+      else activeItems.push({ row: r, isNow });
+    });
+
+    const pastSection = document.getElementById("pastSection");
+    const pastList = document.getElementById("pastHoursList");
+    const pastLabel = document.getElementById("pastLabel");
+
+    if (pastSection && pastList && pastLabel) {
+      if (pastItems.length > 0) {
+        pastSection.style.display = "block";
+        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
+        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
+      } else {
+        pastSection.style.display = "none";
+        pastList.innerHTML = "";
+      }
+    }
+
+    const hoursEl = document.getElementById("hoursList");
+    if (hoursEl) {
+      hoursEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
+    }
+  }
+
+  function renderTomorrowList(gridEl, info) {
+    if (!gridEl) return;
+    gridEl.innerHTML = info.items.map((r) => hourCardHtml(r, false, false)).join("");
+  }
+
+  function updateHeaderPriceBadge(cur) {
+    const badge = document.getElementById("elHeaderPrice");
+    if (!badge || !cur) return;
+    badge.textContent = fmtKr(cur.dkk);
+    badge.classList.remove("price-cheap", "price-mid", "price-high");
+    if (cur.tier === "cheap") badge.classList.add("price-cheap");
+    else if (cur.tier === "high") badge.classList.add("price-high");
+    else badge.classList.add("price-mid");
+  }
+
+  function currentHourKey(d) {
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
+  }
+
+  function checkHourlyUpdate() {
+    const now = new Date();
+    const key = currentHourKey(now);
+    if (lastHourKey && key !== lastHourKey) {
+      window.samlLoadPrices();
+    }
+  }
+
+  function startAutoRefreshWatcher() {
+    if (!timerStarted) {
+      timerStarted = true;
+      setInterval(checkHourlyUpdate, 30000);
+    }
+    if (!visibilityBound) {
+      visibilityBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkHourlyUpdate();
+      });
+    }
+  }
+
+  async function fetchDay(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+
+    try {
+      const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
+      if (!r.ok) return null;
+      const arr = await r.json();
+      if (!Array.isArray(arr) || !arr.length) return null;
+
+      const rows = arr
+        .map((x) => {
+          const start = new Date(x.time_start);
+          const end = new Date(x.time_end);
+          const spot = Number(x.DKK_per_kWh);
+          return { start, end, spot, dkk: toConsumer(spot, start) };
+        })
+        .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.spot) && !isNaN(x.dkk));
+
+      return rows.length ? rows : null;
+    } catch {
+      return null;
+    }
+  }
+
+  window.samlTogglePower = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const box = document.getElementById("powerBox");
+    const btn = document.getElementById("openBtn");
+    if (!box || !btn) return;
+    const isOpen = box.classList.toggle("is-open");
+    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+    ensureCalcButtonInHeader();
+    if (window.samlSelectBox) window.samlSelectBox(box);
+  };
+
+  window.samlTogglePastHours = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const wrap = document.getElementById("pastHoursWrap");
+    const arrow = document.getElementById("pastArrow");
+    if (!wrap || !arrow) return;
+    const isOpen = wrap.classList.toggle("is-open");
+    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
+  };
+
+  window.samlLoadPrices = async function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    ensureRateControls();
+    ensureCalcButtonInHeader();
+
+    const now = new Date();
+    lastHourKey = currentHourKey(now);
+    startAutoRefreshWatcher();
+
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+    const initialToday = annotate(fallbackRows(now));
+    const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
+    updateHeaderPriceBadge(initialCur);
+    if (initialCur && typeof initialCur.spot === "number") {
+      lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
+    }
+
+    const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
+
+    const rows = todayRows || fallbackRows(now);
+    const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
+    const today = annotate(rows);
+    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
+
+    updateHeaderPriceBadge(cur);
+    if (cur && typeof cur.spot === "number") {
+      lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
+    }
+
+    const nowCard = document.getElementById("nowCard");
+    if (nowCard) {
+      nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
+      nowCard.classList.add("tier-" + cur.tier);
+    }
+
+    const tierBadge = document.getElementById("nowTierBadge");
+    if (tierBadge) {
+      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
+    }
+    ensureCalcButtonInHeader();
+
+    const cheapCard = document.getElementById("cheapCard");
+    const midCard = document.getElementById("midCard");
+    const highCard = document.getElementById("highCard");
+    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
+    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
+    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
+
+    const nowVal = document.getElementById("nowVal");
+    const nowSlot = document.getElementById("nowSlot");
+    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
+    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
+
+    const cheapVal = document.getElementById("cheapVal");
+    const cheapSlot = document.getElementById("cheapSlot");
+    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
+    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
+
+    const midVal = document.getElementById("midVal");
+    const midSlot = document.getElementById("midSlot");
+    if (midVal) midVal.textContent = rangeText(today.mid);
+    if (midSlot) midSlot.textContent = intervalsText(today.mid);
+
+    const highVal = document.getElementById("highVal");
+    const highSlot = document.getElementById("highSlot");
+    if (highVal) highVal.textContent = rangeText(today.high);
+    if (highSlot) highSlot.textContent = intervalsText(today.high);
+
+    renderTodayLists(today);
+
+    const tmBanner = document.getElementById("tomorrowOverview");
+    const tmGrid = document.getElementById("tomorrowHoursList");
+
+    if (tmBanner && tmGrid) {
+      if (tomorrowRows && tomorrowRows.length) {
+        const tm = annotate(tomorrowRows);
+        tmBanner.innerHTML =
+          `<div class="tomorrow-title">I morgen</div>` +
+          `<div class="tomorrow-tiers">` +
+          `<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>` +
+          `<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>` +
+          `<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>` +
+          `</div>`;
+        renderTomorrowList(tmGrid, tm);
+      } else {
+        tmBanner.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>`;
+        tmGrid.innerHTML = "";
+      }
+    }
+
+    const statusMsg = document.getElementById("statusMsg");
+    if (statusMsg) {
+      statusMsg.textContent = "Opdateret " + fmtTime(new Date()) + " · " + source;
+    }
+  };
+
+  window.samlLoadPrices();
+})();
