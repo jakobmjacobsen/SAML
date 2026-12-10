@@ -132,13 +132,9 @@
     return calculateConsumerBreakdown(spot, dateObj).inclVat;
   }
 
-  function renderCalculationBreakdown() {
-    const box = document.getElementById("samlRateCalcBox");
-    if (!box) return;
-
+  function buildBreakdownHtml() {
     if (!lastCalcSummary) {
-      box.innerHTML = `<div style="color:rgba(235,242,255,0.68);">Beregningen vises, så snart priserne er indlæst.</div>`;
-      return;
+      return `<div style="color:rgba(235,242,255,0.68);">Beregningen vises, så snart priserne er indlæst.</div>`;
     }
 
     const c = lastCalcSummary;
@@ -156,30 +152,105 @@
     const linesHtml = rows
       .map(
         ([lbl, val]) => `
-        <div style="display:flex;justify-content:space-between;gap:8px;">
-          <span style="color:rgba(235,242,255,0.74);">${lbl}</span>
+        <div style="display:flex;justify-content:space-between;gap:10px;">
+          <span style="color:rgba(235,242,255,0.76);">${lbl}</span>
           <span style="font-weight:600;color:#eef4ff;">${val}</span>
         </div>`
       )
       .join("");
 
-    box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <span style="font-weight:700;color:#00f5d4;">Aktuel beregning (${fmtTime(c.dateObj)})</span>
-        <span style="font-size:10.5px;color:rgba(235,242,255,0.65);">kr./kWh</span>
+        <span style="font-size:11px;color:rgba(235,242,255,0.65);">kr./kWh</span>
       </div>
-      <div style="display:flex;flex-direction:column;gap:4px;">
+      <div style="display:flex;flex-direction:column;gap:5px;">
         ${linesHtml}
-        <div style="border-top:1px dashed rgba(255,255,255,0.14);margin-top:4px;padding-top:5px;display:flex;justify-content:space-between;gap:8px;">
-          <span style="color:rgba(235,242,255,0.78);">Samlet ekskl. moms</span>
+        <div style="border-top:1px dashed rgba(255,255,255,0.16);margin-top:4px;padding-top:6px;display:flex;justify-content:space-between;gap:10px;">
+          <span style="color:rgba(235,242,255,0.8);">Samlet ekskl. moms</span>
           <span style="font-weight:700;color:#eef4ff;">${fmtRateKr(c.exclVat)}</span>
         </div>
-        <div style="display:flex;justify-content:space-between;gap:8px;">
-          <span style="color:rgba(235,242,255,0.78);">+ 25 % moms (× 1,25)</span>
-          <span style="font-weight:800;color:#00f5d4;">${fmtKr(c.inclVat)}</span>
+        <div style="display:flex;justify-content:space-between;gap:10px;">
+          <span style="color:rgba(235,242,255,0.8);">+ 25 % moms (× 1,25)</span>
+          <span style="font-weight:800;color:#00f5d4;font-size:13px;">${fmtKr(c.inclVat)}</span>
         </div>
       </div>
     `;
+  }
+
+  function ensureCalcModal() {
+    let backdrop = document.getElementById("samlCalcModalBackdrop");
+    if (backdrop) return backdrop;
+
+    backdrop = document.createElement("div");
+    backdrop.id = "samlCalcModalBackdrop";
+    backdrop.style.cssText =
+      "display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,6,14,0.78);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;";
+
+    backdrop.innerHTML = `
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:360px;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:rgba(12,17,32,0.97);box-shadow:0 16px 40px rgba(0,0,0,0.65),0 0 20px rgba(0,245,212,0.12);padding:16px;color:#f3f7ff;font-size:12.5px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+          <h3 id="samlCalcModalTitle" style="margin:0;font-size:14px;font-weight:700;color:#eef4ff;">Elpris-beregning lige nu</h3>
+          <button type="button" id="samlCloseCalcModalBtn" aria-label="Luk vindue" style="appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
+        </div>
+        <div id="samlCalcModalBody" style="padding:10px;border-radius:12px;background:rgba(5,8,18,0.65);border:1px solid rgba(0,245,212,0.18);"></div>
+      </div>
+    `;
+
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) {
+        closeCalcModal();
+      }
+    });
+
+    document.body.appendChild(backdrop);
+
+    document.getElementById("samlCloseCalcModalBtn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      closeCalcModal();
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        closeCalcModal();
+      }
+    });
+
+    return backdrop;
+  }
+
+  function openCalcModal(ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const backdrop = ensureCalcModal();
+    const body = document.getElementById("samlCalcModalBody");
+    if (body) {
+      body.innerHTML = buildBreakdownHtml();
+    }
+    backdrop.style.display = "flex";
+  }
+
+  function closeCalcModal() {
+    const backdrop = document.getElementById("samlCalcModalBackdrop");
+    if (backdrop) {
+      backdrop.style.display = "none";
+    }
+  }
+
+  function ensureNowCalcButton() {
+    const nowCard = document.getElementById("nowCard");
+    if (!nowCard) return;
+
+    let btn = document.getElementById("samlOpenCalcBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "samlOpenCalcBtn";
+      btn.textContent = "Se beregning";
+      btn.style.cssText =
+        "margin-top:8px;appearance:none;border:1px solid rgba(0,245,212,0.36);background:rgba(0,245,212,0.12);color:#00f5d4;padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;align-self:flex-start;";
+      btn.addEventListener("click", openCalcModal);
+      nowCard.appendChild(btn);
+    }
   }
 
   function applyRatesCollapseState() {
@@ -190,9 +261,6 @@
     }
     if (btn) {
       btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾";
-    }
-    if (ratesOpen) {
-      renderCalculationBreakdown();
     }
   }
 
@@ -229,8 +297,6 @@
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
     const toggleBtnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
-    const calcBoxStyle =
-      "margin-top:10px;padding:10px;border-radius:12px;background:rgba(5,8,18,0.65);border:1px solid rgba(0,245,212,0.18);font-size:11.5px;";
 
     panel.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
@@ -290,15 +356,12 @@
         <div style="display:flex;justify-content:flex-end;margin-top:10px;">
           <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
         </div>
-
-        <div id="samlRateCalcBox" style="${calcBoxStyle}"></div>
       </div>
     `;
 
     host.appendChild(panel);
     syncInputsFromRates(activeRates);
     applyRatesCollapseState();
-    renderCalculationBreakdown();
 
     document.getElementById("samlToggleRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -538,6 +601,7 @@
   window.samlLoadPrices = async function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     ensureRateControls();
+    ensureNowCalcButton();
 
     const now = new Date();
     lastHourKey = currentHourKey(now);
@@ -550,7 +614,6 @@
     updateHeaderPriceBadge(initialCur);
     if (initialCur && typeof initialCur.spot === "number") {
       lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
-      renderCalculationBreakdown();
     }
 
     const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
@@ -563,13 +626,13 @@
     updateHeaderPriceBadge(cur);
     if (cur && typeof cur.spot === "number") {
       lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
-      renderCalculationBreakdown();
     }
 
     const nowCard = document.getElementById("nowCard");
     if (nowCard) {
       nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
       nowCard.classList.add("tier-" + cur.tier);
+      ensureNowCalcButton();
     }
 
     const tierBadge = document.getElementById("nowTierBadge");
