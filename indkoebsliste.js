@@ -2,6 +2,7 @@
   const STORAGE_KEY = "saml_shopping_list_v1";
   const HISTORY_KEY = "saml_shopping_history_v1";
   const PREFS_KEY = "saml_shopping_prefs_v1";
+
   const STARTER_SUGGESTIONS = [
     "Mælk",
     "Rugbrød",
@@ -54,14 +55,11 @@
   function getActiveUserMeta() {
     const user = getActiveUser();
     if (!user) {
-      return {
-        ownerKey: "",
-        ownerName: ""
-      };
+      return { ownerKey: "", ownerName: "" };
     }
 
     const email = String(user.email || "").trim().toLowerCase();
-    const uid = String(user.uid || "").trim();
+    const uid = String(user.uid || "").trim().toLowerCase();
     const ownerKey =
       window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function"
         ? window.samlUserTheme.getUserKey(user)
@@ -90,9 +88,10 @@
 
   function normalizeItem(item) {
     const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
-    const ownerKey = item && item.ownerKey
-      ? String(item.ownerKey).trim().toLowerCase()
-      : (item && item.addedByEmail ? String(item.addedByEmail).trim().toLowerCase() : "");
+    const ownerKey =
+      item && item.ownerKey
+        ? String(item.ownerKey).trim().toLowerCase()
+        : (item && item.addedByEmail ? String(item.addedByEmail).trim().toLowerCase() : "");
     const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
 
     return {
@@ -197,9 +196,10 @@
       const raw = window.localStorage.getItem(PREFS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
-        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean"
-          ? parsed.suggestionsOpen
-          : true
+        suggestionsOpen:
+          parsed && typeof parsed.suggestionsOpen === "boolean"
+            ? parsed.suggestionsOpen
+            : true
       };
     } catch (err) {
       return { ...memoryPrefs };
@@ -208,7 +208,9 @@
 
   function savePrefs(prefs, options = {}) {
     memoryPrefs = {
-      suggestionsOpen: Boolean(prefs && typeof prefs.suggestionsOpen === "boolean" ? prefs.suggestionsOpen : true)
+      suggestionsOpen: Boolean(
+        prefs && typeof prefs.suggestionsOpen === "boolean" ? prefs.suggestionsOpen : true
+      )
     };
     if (storageAvailable) {
       try {
@@ -326,9 +328,10 @@
     const target = (item && item.ownerKey) || activeKey || activeUser;
     if (!target) return null;
 
-    const colorId = typeof window.samlUserTheme.getUserColorId === "function"
-      ? window.samlUserTheme.getUserColorId(target)
-      : "blue";
+    const colorId =
+      typeof window.samlUserTheme.getUserColorId === "function"
+        ? window.samlUserTheme.getUserColorId(target)
+        : "blue";
     return typeof window.samlUserTheme.getPaletteEntry === "function"
       ? window.samlUserTheme.getPaletteEntry(colorId)
       : null;
