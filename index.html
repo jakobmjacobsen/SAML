@@ -6,12 +6,125 @@
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
   <link rel="stylesheet" href="styles.css?v=25" />
+  <style>
+    .auth-gate {
+      min-height: 75vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 380px;
+      background: rgba(16, 20, 36, 0.94);
+      border: 1px solid rgba(0, 245, 212, 0.28);
+      border-radius: 16px;
+      padding: 24px;
+      color: #f4f7ff;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .auth-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+    }
+    .auth-sub {
+      margin: 0 0 18px;
+      font-size: 0.9rem;
+      opacity: 0.78;
+    }
+    .auth-field {
+      margin-bottom: 12px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+      opacity: 0.9;
+    }
+    .auth-field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(7, 9, 17, 0.85);
+      color: #ffffff;
+      font-size: 0.95rem;
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      background: #00f5d4;
+      color: #070911;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .auth-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .auth-error {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #ff6b9d;
+      min-height: 1.2em;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+    .logout-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(16, 20, 36, 0.85);
+      color: #f4f7ff;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .logout-btn:hover {
+      border-color: #00f5d4;
+    }
+  </style>
 </head>
 <body>
-  <div class="app">
+  <div id="authGate" class="auth-gate">
+    <form id="authForm" class="auth-card" onsubmit="samlLoginSubmit(event)">
+      <h2>Log ind på SAML</h2>
+      <p class="auth-sub">Indtast den bruger, du har oprettet i Firebase Authentication.</p>
+      <div class="auth-field">
+        <label for="authEmail">E-mail</label>
+        <input id="authEmail" type="email" autocomplete="username" required />
+      </div>
+      <div class="auth-field">
+        <label for="authPassword">Adgangskode</label>
+        <input id="authPassword" type="password" autocomplete="current-password" required />
+      </div>
+      <button id="authSubmitBtn" type="submit" class="auth-btn">Log ind</button>
+      <div id="authError" class="auth-error" role="alert"></div>
+    </form>
+  </div>
+
+  <div id="samlApp" class="app" style="display: none;">
     <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-      <div class="brand">
-        <h1>SAML</h1>
+      <div class="header-row">
+        <div class="brand">
+          <h1>SAML</h1>
+        </div>
+        <button
+          type="button"
+          id="logoutBtn"
+          class="logout-btn"
+          onclick="samlLogout(event)"
+        >Log ud</button>
       </div>
     </header>
 
@@ -203,6 +316,17 @@
       window.samlSelectBox(box);
     };
 
+    function applyBoxOrderIds(ids) {
+      const grid = document.getElementById("boxesGrid");
+      if (!grid || !Array.isArray(ids)) return;
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el && el.parentElement === grid) {
+          grid.appendChild(el);
+        }
+      });
+    }
+
     function saveBoxOrder() {
       const grid = document.getElementById("boxesGrid");
       if (!grid) return;
@@ -210,6 +334,9 @@
       try {
         localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
       } catch {}
+      if (window.samlFirestore && typeof window.samlFirestore.saveBoxOrder === "function") {
+        window.samlFirestore.saveBoxOrder(ids).catch(() => {});
+      }
     }
 
     window.samlMoveBox = function (boxId, delta, ev) {
@@ -232,23 +359,166 @@
     };
 
     function applySavedBoxOrder() {
-      const grid = document.getElementById("boxesGrid");
-      if (!grid) return;
       try {
         const raw = localStorage.getItem(ORDER_KEY);
         const ids = raw ? JSON.parse(raw) : [];
-        if (!Array.isArray(ids)) return;
-        ids.forEach((id) => {
-          const el = document.getElementById(id);
-          if (el && el.parentElement === grid) {
-            grid.appendChild(el);
-          }
-        });
+        if (Array.isArray(ids)) {
+          applyBoxOrderIds(ids);
+        }
       } catch {}
     }
 
+    window.samlApplyBoxOrder = applyBoxOrderIds;
     applySavedBoxOrder();
   </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAyenLwSw-Gc89C7MuiA9meu8lyqWcTCcA",
+      authDomain: "saml-c71a2.firebaseapp.com",
+      projectId: "saml-c71a2",
+      storageBucket: "saml-c71a2.firebasestorage.app",
+      messagingSenderId: "1025005206539",
+      appId: "1:1025005206539:web:0979059d2ac6fbefaedb0e",
+      measurementId: "G-SYPS20L3XM"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const sharedDocRef = doc(db, "samlShared", "state");
+
+    const authListeners = new Set();
+    let unsubscribeShared = null;
+    let authInitialized = false;
+
+    function notifyAuthListeners(user) {
+      authListeners.forEach((fn) => {
+        try {
+          fn(user);
+        } catch {}
+      });
+    }
+
+    window.samlAuth = {
+      getCurrentUser: () => auth.currentUser,
+      onAuthChange: (fn) => {
+        authListeners.add(fn);
+        if (authInitialized) {
+          try {
+            fn(auth.currentUser);
+          } catch {}
+        }
+        return () => authListeners.delete(fn);
+      }
+    };
+
+    window.samlFirestore = {
+      async getSharedState() {
+        if (!auth.currentUser) return null;
+        const snap = await getDoc(sharedDocRef);
+        return snap.exists() ? snap.data() : null;
+      },
+      async saveSharedPatch(patch) {
+        if (!auth.currentUser || !patch || typeof patch !== "object") return false;
+        await setDoc(sharedDocRef, patch, { merge: true });
+        return true;
+      },
+      async saveBoxOrder(orderIds) {
+        if (!auth.currentUser || !Array.isArray(orderIds)) return false;
+        await setDoc(sharedDocRef, { boxOrder: orderIds }, { merge: true });
+        return true;
+      },
+      subscribeSharedState(callback) {
+        if (!auth.currentUser) return () => {};
+        return onSnapshot(sharedDocRef, (snap) => {
+          if (snap.exists() && typeof callback === "function") {
+            callback(snap.data());
+          }
+        });
+      }
+    };
+
+    window.samlLoginSubmit = async function (ev) {
+      ev.preventDefault();
+      const emailEl = document.getElementById("authEmail");
+      const passEl = document.getElementById("authPassword");
+      const btnEl = document.getElementById("authSubmitBtn");
+      const errEl = document.getElementById("authError");
+      if (!emailEl || !passEl) return;
+
+      if (errEl) errEl.textContent = "";
+      if (btnEl) btnEl.disabled = true;
+
+      try {
+        await signInWithEmailAndPassword(auth, emailEl.value.trim(), passEl.value);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = "Kunne ikke logge ind. Tjek e-mail og adgangskode.";
+        }
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    };
+
+    window.samlLogout = async function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      try {
+        await signOut(auth);
+      } catch {}
+    };
+
+    function setAuthenticatedUi(user) {
+      const gateEl = document.getElementById("authGate");
+      const appEl = document.getElementById("samlApp");
+      const errEl = document.getElementById("authError");
+
+      if (unsubscribeShared) {
+        unsubscribeShared();
+        unsubscribeShared = null;
+      }
+
+      if (user) {
+        if (errEl) errEl.textContent = "";
+        if (gateEl) gateEl.style.display = "none";
+        if (appEl) appEl.style.display = "";
+
+        unsubscribeShared = window.samlFirestore.subscribeSharedState((data) => {
+          if (Array.isArray(data.boxOrder) && typeof window.samlApplyBoxOrder === "function") {
+            window.samlApplyBoxOrder(data.boxOrder);
+            try {
+              localStorage.setItem(ORDER_KEY, JSON.stringify(data.boxOrder));
+            } catch {}
+          }
+        });
+      } else {
+        if (appEl) appEl.style.display = "none";
+        if (gateEl) gateEl.style.display = "flex";
+      }
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      authInitialized = true;
+      setAuthenticatedUi(user);
+      notifyAuthListeners(user);
+    });
+  </script>
+
   <script src="elpriser.js?v=25"></script>
   <script src="indkoebsliste.js?v=25"></script>
 </body>
