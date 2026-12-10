@@ -426,11 +426,11 @@
     const threeColsStyle =
       "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;";
     const fieldStyle =
-      "display:flex;flex-direction:column;gap:4px;min-width:0;";
+      "display:flex;flex-direction:column;gap:4px;min-width:0;align-items:center;";
     const labelTextStyle =
-      "font-size:10.5px;line-height:1.2;color:rgba(235,242,255,0.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+      "font-size:10px;line-height:1.15;color:rgba(235,242,255,0.78);text-align:center;white-space:nowrap;width:100%;";
     const inputStyle =
-      "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
+      "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;text-align:center;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
     const secondaryBtnStyle =
@@ -445,12 +445,9 @@
       </div>
 
       <div id="samlRateBody" style="display:none;margin-top:10px;">
-        <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;flex-direction:column;gap:2px;">
-            <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
-            <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
-          </div>
-          <div style="width:135px;max-width:100%;">
+        <div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap;">
+          <span style="font-size:12px;font-weight:700;color:#eef4ff;white-space:nowrap;">Elafgift</span>
+          <div style="width:135px;max-width:55%;flex-shrink:0;">
             <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
           </div>
         </div>
@@ -464,7 +461,7 @@
                 <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
               </label>
               <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Høj</span>
+                <span style="${labelTextStyle}">Høj (06–17, 21–24)</span>
                 <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
               </label>
               <label style="${fieldStyle}">
@@ -482,7 +479,7 @@
                 <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
               </label>
               <label style="${fieldStyle}">
-                <span style="${labelTextStyle}">Høj</span>
+                <span style="${labelTextStyle}">Høj (06–17, 21–24)</span>
                 <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
               </label>
               <label style="${fieldStyle}">
