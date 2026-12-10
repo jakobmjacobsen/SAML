@@ -332,52 +332,80 @@
     el.style.color = isError ? "#ff8fa3" : "#00f5d4";
   }
 
-  async function fetchLiveRatesFromWeb() {
+  function extractHourlyValuesFromRecord(rec) {
+    if (!rec || typeof rec !== "object") return null;
+    const priceVals = Array.from({ length: 24 }, (_, h) => Number(rec[`Price${h + 1}`]));
+    if (priceVals.every((v) => typeof v === "number" && !isNaN(v))) {
+      return priceVals;
+    }
+    const hourVals = Array.from({ length: 24 }, (_, h) => Number(rec[`Hour${h + 1}`]));
+    if (hourVals.every((v) => typeof v === "number" && !isNaN(v))) {
+      return hourVals;
+    }
+    return null;
+  }
+
+  function parseTierRatesFrom24Hours(vals) {
+    // 00–06 = Lav, 17–21 = Spids, øvrige timer = Høj
+    const lowSlotVals = vals.slice(0, 6);
+    const peakSlotVals = vals.slice(17, 21);
+    const highSlotVals = vals.filter((_, idx) => !(idx >= 0 && idx < 6) && !(idx >= 17 && idx < 21));
+
+    const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+    if (!lowSlotVals.length || !peakSlotVals.length || !highSlotVals.length) return null;
+
+    return {
+      low: Number(avg(lowSlotVals).toFixed(4)),
+      high: Number(avg(highSlotVals).toFixed(4)),
+      peak: Number(avg(peakSlotVals).toFixed(4))
+    };
+  }
+
+  async function fetchCurrentSeasonRatesFromWeb() {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
-    const isoToday = `${y}-${m}-${d}T00:00`;
+    const isWinter = isWinterSeason(now);
+    const seasonName = isWinter ? "Vinter (okt.–feb.)" : "Sommer (mar.–sep.)";
+    const isoToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}T00:00`;
 
-    const next = cloneDefaultRates();
-    let anyUpdated = false;
+    const filters = [
+      { ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] },
+      { GLN_Number: ["5790001089030"], Note: ["Nettarif C"] },
+      { ChargeOwner: ["N1 A/S"] }
+    ];
 
-    try {
-      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify({ ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] }))}&limit=200`;
+    let parsedSeason = null;
+
+    for (const filterObj of filters) {
+      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify(filterObj))}&sort=${encodeURIComponent("ValidFrom DESC")}&limit=25`;
       const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const records = Array.isArray(data?.records) ? data.records : [];
-        if (records.length > 0) {
-          const rec = records[0];
-          const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
-          const hourVals = hourCols
-            .map((col) => Number(rec[col]))
-            .filter((val) => typeof val === "number" && !isNaN(val));
+      if (!res.ok) continue;
 
-          if (hourVals.length === 24) {
-            const low = Math.min(...hourVals);
-            const peak = Math.max(...hourVals);
-            const midCandidates = hourVals.filter((v) => v !== low && v !== peak);
-            const high = midCandidates.length ? midCandidates[0] : low;
-            const isWinter = isWinterSeason(now);
-            const targetSeason = isWinter ? next.n1.winter : next.n1.summer;
-            targetSeason.low = Number(low.toFixed(4));
-            targetSeason.high = Number(high.toFixed(4));
-            targetSeason.peak = Number(peak.toFixed(4));
-            anyUpdated = true;
-          }
-        }
+      const data = await res.json();
+      const records = Array.isArray(data?.records) ? data.records : [];
+      for (const rec of records) {
+        const vals = extractHourlyValuesFromRecord(rec);
+        if (!vals) continue;
+        parsedSeason = parseTierRatesFrom24Hours(vals);
+        if (parsedSeason) break;
       }
-    } catch {
-      // Falder tilbage til håndtering nedenfor hvis API ikke er tilgængelig
+      if (parsedSeason) break;
     }
 
-    if (!anyUpdated) {
-      throw new Error("Kunne ikke hente nye satser automatisk lige nu — du kan rette tallene direkte i felterne og klikke Opdater nettarif og afgift.");
+    if (!parsedSeason) {
+      throw new Error(`Kunne ikke hente satser for ${seasonName} automatisk lige nu — du kan rette tallene direkte i felterne.`);
     }
 
-    return next;
+    const next = JSON.parse(JSON.stringify(activeRates));
+    if (isWinter) {
+      next.n1.winter = parsedSeason;
+    } else {
+      next.n1.summer = parsedSeason;
+    }
+
+    return {
+      next,
+      statusText: `Opdaterede aktuel sæson: N1 ${seasonName} (Lav, Høj og Spids).`
+    };
   }
 
   function setVal(id, v) {
@@ -454,7 +482,7 @@
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
           <div style="${seasonBoxStyle}">
-            <div style="${seasonTitleStyle}">N1 Sommer</div>
+            <div style="${seasonTitleStyle}">N1 Sommer (mar.–sep.)</div>
             <div style="${threeColsStyle}">
               <label style="${fieldStyle}">
                 <span style="${labelTextStyle}">Lav (00–06)</span>
@@ -472,7 +500,7 @@
           </div>
 
           <div style="${seasonBoxStyle}">
-            <div style="${seasonTitleStyle}">N1 Vinter</div>
+            <div style="${seasonTitleStyle}">N1 Vinter (okt.–feb.)</div>
             <div style="${threeColsStyle}">
               <label style="${fieldStyle}">
                 <span style="${labelTextStyle}">Lav (00–06)</span>
@@ -517,12 +545,12 @@
         fetchBtn.disabled = true;
         fetchBtn.textContent = "Henter...";
       }
-      setRateFeedback("Henter gældende satser...", false);
+      setRateFeedback("Henter gældende sæsons satser...", false);
       try {
-        const fetched = await fetchLiveRatesFromWeb();
-        saveRates(fetched);
-        syncInputsFromRates(fetched);
-        setRateFeedback("Satser hentet og gemt på SAML.", false);
+        const { next, statusText } = await fetchCurrentSeasonRatesFromWeb();
+        saveRates(next);
+        syncInputsFromRates(next);
+        setRateFeedback(statusText, false);
         window.samlLoadPrices();
       } catch (err) {
         setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
@@ -762,95 +790,4 @@
     lastHourKey = currentHourKey(now);
     startAutoRefreshWatcher();
 
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-    const initialToday = annotate(fallbackRows(now));
-    const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
-    updateHeaderPriceBadge(initialCur);
-    if (initialCur && typeof initialCur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
-    }
-
-    const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
-
-    const rows = todayRows || fallbackRows(now);
-    const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
-    const today = annotate(rows);
-    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
-
-    updateHeaderPriceBadge(cur);
-    if (cur && typeof cur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
-    }
-
-    const nowCard = document.getElementById("nowCard");
-    if (nowCard) {
-      nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      nowCard.classList.add("tier-" + cur.tier);
-    }
-
-    const tierBadge = document.getElementById("nowTierBadge");
-    if (tierBadge) {
-      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
-    }
-    ensureCalcButtonInHeader();
-
-    const cheapCard = document.getElementById("cheapCard");
-    const midCard = document.getElementById("midCard");
-    const highCard = document.getElementById("highCard");
-    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
-    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
-    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
-
-    const nowVal = document.getElementById("nowVal");
-    const nowSlot = document.getElementById("nowSlot");
-    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
-    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
-
-    const cheapVal = document.getElementById("cheapVal");
-    const cheapSlot = document.getElementById("cheapSlot");
-    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
-    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
-
-    const midVal = document.getElementById("midVal");
-    const midSlot = document.getElementById("midSlot");
-    if (midVal) midVal.textContent = rangeText(today.mid);
-    if (midSlot) midSlot.textContent = intervalsText(today.mid);
-
-    const highVal = document.getElementById("highVal");
-    const highSlot = document.getElementById("highSlot");
-    if (highVal) highVal.textContent = rangeText(today.high);
-    if (highSlot) highSlot.textContent = intervalsText(today.high);
-
-    const tmOverview = document.getElementById("tomorrowOverview");
-    const tmList = document.getElementById("tomorrowHoursList");
-    if (tomorrowRows && tomorrowRows.length) {
-      const tm = annotate(tomorrowRows);
-      if (tmOverview) {
-        tmOverview.innerHTML = `
-          <div class="tomorrow-title">I morgen</div>
-          <div class="tomorrow-tiers">
-            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>
-            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>
-            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>
-          </div>
-        `;
-      }
-      renderTomorrowList(tmList, tm);
-    } else {
-      if (tmOverview) {
-        tmOverview.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
-      }
-      if (tmList) tmList.innerHTML = "";
-    }
-
-    renderTodayLists(today);
-
-    const statusMsg = document.getElementById("statusMsg");
-    if (statusMsg) {
-      statusMsg.textContent = `Kilde: ${source} · Opdateret ${fmtTime(now)}`;
-    }
-  };
-
-  window.samlLoadPrices();
-})();
+    const tomorrow = new Date(
