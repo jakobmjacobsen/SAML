@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem til venstre, ingen tal-pile, tallene pænt under hinanden + knap til alle priser)
+// elpriser.js — SAML (Gem til venstre, ingen tal-pile, N1 aktuel linje + 6 satser, neutral moms-boks)
 (() => {
   "use strict";
 
@@ -6,25 +6,60 @@
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
   const STORAGE_KEY_RATES = "saml_elpriser_rates_v1";
 
+  // N1-tariffer angives i praksis inkl. moms (kr./kWh), mens elafgift ligger ekskl. moms
   const DEFAULT_RATES = {
     elafgift: 0.008,
+    n1: {
+      summer: {
+        low: 0.1098,
+        high: 0.1647,
+        peak: 0.4283
+      },
+      winter: {
+        low: 0.1098,
+        high: 0.3295,
+        peak: 0.9884
+      }
+    },
     vatMultiplier: 1.25
   };
 
   function cloneDefaultRates() {
-    return { ...DEFAULT_RATES };
+    return {
+      elafgift: DEFAULT_RATES.elafgift,
+      n1: {
+        summer: { ...DEFAULT_RATES.n1.summer },
+        winter: { ...DEFAULT_RATES.n1.winter }
+      },
+      vatMultiplier: DEFAULT_RATES.vatMultiplier
+    };
+  }
+
+  function parseRateNumber(raw, fallback) {
+    if (typeof raw === "number") {
+      return Number.isFinite(raw) && raw >= 0 ? raw : fallback;
+    }
+    const n = Number(String(raw ?? "").trim().replace(",", "."));
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
   }
 
   function normalizeRates(parsed) {
     const base = cloneDefaultRates();
     if (!parsed || typeof parsed !== "object") return base;
-    const rawElafgift =
-      typeof parsed.elafgift === "number"
-        ? parsed.elafgift
-        : Number(String(parsed.elafgift ?? "").replace(",", "."));
-    const elafgift = Number.isFinite(rawElafgift) && rawElafgift >= 0 ? rawElafgift : base.elafgift;
     return {
-      elafgift,
+      elafgift: parseRateNumber(parsed.elafgift, base.elafgift),
+      n1: {
+        summer: {
+          low: parseRateNumber(parsed.n1?.summer?.low, base.n1.summer.low),
+          high: parseRateNumber(parsed.n1?.summer?.high, base.n1.summer.high),
+          peak: parseRateNumber(parsed.n1?.summer?.peak, base.n1.summer.peak)
+        },
+        winter: {
+          low: parseRateNumber(parsed.n1?.winter?.low, base.n1.winter.low),
+          high: parseRateNumber(parsed.n1?.winter?.high, base.n1.winter.high),
+          peak: parseRateNumber(parsed.n1?.winter?.peak, base.n1.winter.peak)
+        }
+      },
       vatMultiplier: base.vatMultiplier
     };
   }
@@ -40,7 +75,7 @@
   }
 
   function saveElafgift(newElafgift) {
-    const clean = normalizeRates({ elafgift: newElafgift }).elafgift;
+    const clean = parseRateNumber(newElafgift, activeRates.elafgift);
     activeRates = { ...activeRates, elafgift: clean };
     try {
       window.localStorage?.setItem(STORAGE_KEY_RATES, JSON.stringify(activeRates));
@@ -58,7 +93,7 @@
     todayKey: "",
     tomorrowKey: "",
     modalOpen: false,
-    showAllPricesInModal: false,
+    showN1ListInModal: false,
     editingElafgift: false,
     elafgiftDraft: "",
     lastMinuteKey: "",
@@ -103,14 +138,114 @@
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
+  function isWinterSeason(dateObj) {
+    const m = dateObj.getMonth();
+    return m >= 9 || m <= 2;
+  }
+
+  function getN1PeriodInfo(dateObj = new Date()) {
+    const h = dateObj.getHours();
+    const winter = isWinterSeason(dateObj);
+    const seasonKey = winter ? "winter" : "summer";
+    const seasonName = winter ? "Vinter" : "Sommer";
+    const rates = activeRates.n1[seasonKey];
+
+    if (h >= 0 && h < 6) {
+      return {
+        seasonKey,
+        seasonName,
+        levelKey: "low",
+        levelName: "Lav",
+        hoursText: "00–06",
+        label: `N1 ${seasonName} Lav (00–06)`,
+        rateInclVat: rates.low,
+        rateExclVat: rates.low / activeRates.vatMultiplier
+      };
+    }
+    if (h >= 17 && h < 21) {
+      return {
+        seasonKey,
+        seasonName,
+        levelKey: "peak",
+        levelName: "Spids",
+        hoursText: "17–21",
+        label: `N1 ${seasonName} Spids (17–21)`,
+        rateInclVat: rates.peak,
+        rateExclVat: rates.peak / activeRates.vatMultiplier
+      };
+    }
+    return {
+      seasonKey,
+      seasonName,
+      levelKey: "high",
+      levelName: "Høj",
+      hoursText: "06–17, 21–24",
+      label: `N1 ${seasonName} Høj (06–17, 21–24)`,
+      rateInclVat: rates.high,
+      rateExclVat: rates.high / activeRates.vatMultiplier
+    };
+  }
+
+  function getAllSixN1Entries() {
+    const seasons = [
+      { key: "summer", name: "Sommer" },
+      { key: "winter", name: "Vinter" }
+    ];
+    const bands = [
+      { levelKey: "low", levelName: "Lav", hoursText: "00–06" },
+      { levelKey: "high", levelName: "Høj", hoursText: "06–17, 21–24" },
+      { levelKey: "peak", levelName: "Spids", hoursText: "17–21" }
+    ];
+    const list = [];
+    seasons.forEach((s) => {
+      bands.forEach((b) => {
+        list.push({
+          seasonKey: s.key,
+          seasonName: s.name,
+          levelKey: b.levelKey,
+          levelName: b.levelName,
+          hoursText: b.hoursText,
+          rateInclVat: activeRates.n1[s.key][b.levelKey]
+        });
+      });
+    });
+    return list;
+  }
+
+  function n1LevelTheme(levelKey) {
+    if (levelKey === "low") {
+      return {
+        color: "#00f5d4",
+        bg: "rgba(0, 245, 212, 0.12)",
+        border: "rgba(0, 245, 212, 0.36)"
+      };
+    }
+    if (levelKey === "peak") {
+      return {
+        color: "#ff6b8b",
+        bg: "rgba(255, 107, 139, 0.14)",
+        border: "rgba(255, 107, 139, 0.38)"
+      };
+    }
+    return {
+      color: "#fbbf24",
+      bg: "rgba(251, 191, 36, 0.13)",
+      border: "rgba(251, 191, 36, 0.36)"
+    };
+  }
+
   function calculateBreakdown(spotExclVat, dateObj = new Date()) {
     const spot = Number(spotExclVat);
     const elafgift = Number(activeRates.elafgift) || 0;
-    const inclVat = (spot + elafgift) * activeRates.vatMultiplier;
+    const n1 = getN1PeriodInfo(dateObj);
+    const exclVat = spot + elafgift + n1.rateExclVat;
+    const inclVat = exclVat * activeRates.vatMultiplier;
     return {
       dateObj,
       spot,
       elafgift,
+      n1,
+      exclVat,
       inclVat
     };
   }
@@ -225,28 +360,6 @@
       cheap: items.filter((r) => r.tier === "cheap"),
       mid: items.filter((r) => r.tier === "mid"),
       high: items.filter((r) => r.tier === "high")
-    };
-  }
-
-  function tierTheme(tier) {
-    if (tier === "cheap") {
-      return {
-        color: "#00f5d4",
-        bg: "rgba(0, 245, 212, 0.12)",
-        border: "rgba(0, 245, 212, 0.34)"
-      };
-    }
-    if (tier === "high") {
-      return {
-        color: "#ff6b8b",
-        bg: "rgba(255, 107, 139, 0.14)",
-        border: "rgba(255, 107, 139, 0.36)"
-      };
-    }
-    return {
-      color: "#fbbf24",
-      bg: "rgba(251, 191, 36, 0.13)",
-      border: "rgba(251, 191, 36, 0.34)"
     };
   }
 
@@ -415,21 +528,37 @@
     `;
   }
 
-  function buildAllPricesListHtml(items, now = new Date()) {
-    if (!Array.isArray(items) || !items.length) {
-      return `<div style="font-size:12px;color:rgba(238,244,255,0.7);">Ingen timepriser tilgængelige.</div>`;
-    }
-
+  function buildCurrentN1RowHtml(n1Info) {
+    const theme = n1LevelTheme(n1Info.levelKey);
     return `
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;">
-        ${items
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
+        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+          <span style="font-weight:700;white-space:nowrap;">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
+          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText}</span>
+        </div>
+        <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateInclVat)}</strong>
+      </div>
+    `;
+  }
+
+  function buildSixN1RatesListHtml(activeN1) {
+    const entries = getAllSixN1Entries();
+    return `
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">
+        ${entries
           .map((item) => {
-            const isNow = now >= item.start && now < item.end;
-            const theme = tierTheme(item.tier);
+            const isCurrent =
+              activeN1 &&
+              item.seasonKey === activeN1.seasonKey &&
+              item.levelKey === activeN1.levelKey;
+            const theme = n1LevelTheme(item.levelKey);
             return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:9px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};${isNow ? "box-shadow:0 0 0 1px rgba(238,244,255,0.45);" : ""}">
-                <span style="font-size:11.5px;font-weight:${isNow ? "700" : "600"};white-space:nowrap;">${fmtTimeOnly(item.start)}${isNow ? " · Nu" : ""}</span>
-                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtKr(item.dkk, 2)}</strong>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};${isCurrent ? "box-shadow:0 0 0 1px rgba(238,244,255,0.45);" : ""}">
+                <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+                  <span style="font-size:11.5px;font-weight:700;white-space:nowrap;">${item.seasonName} · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
+                  <span style="font-size:10.5px;opacity:0.85;">Kl. ${item.hoursText}</span>
+                </div>
+                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateInclVat)}</strong>
               </div>
             `;
           })
@@ -438,39 +567,40 @@
     `;
   }
 
-  function buildBreakdownHtml(row, allItems = [], now = new Date()) {
+  function buildBreakdownHtml(row, now = new Date()) {
     const elafgiftVal = Number(activeRates.elafgift) || 0;
-    const toggleBtnHtml = `
+    const n1Info = getN1PeriodInfo(now);
+    const n1BtnHtml = `
       <button
         type="button"
-        id="samlToggleAllPricesBtn"
-        style="appearance:none;width:100%;margin-top:4px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
+        id="samlToggleN1ListBtn"
+        style="appearance:none;width:100%;margin-top:2px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
       >
-        <span>Alle priser i dag</span>
-        <span>${state.showAllPricesInModal ? "Skjul ▴" : "Vis ▾"}</span>
+        <span>N1 priser (6 satser)</span>
+        <span>${state.showN1ListInModal ? "Skjul ▴" : "Vis ▾"}</span>
       </button>
     `;
-    const allPricesHtml = state.showAllPricesInModal ? buildAllPricesListHtml(allItems, now) : "";
+    const n1ListHtml = state.showN1ListInModal ? buildSixN1RatesListHtml(n1Info) : "";
 
     if (!row) {
       return `
         <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
           <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
           ${buildElafgiftRowHtml(elafgiftVal)}
+          ${buildCurrentN1RowHtml(n1Info)}
           <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
-          ${toggleBtnHtml}
-          ${allPricesHtml}
+          ${n1BtnHtml}
+          ${n1ListHtml}
         </div>
       `;
     }
 
     const c = calculateBreakdown(row.spot, now);
-    const theme = tierTheme(row.tier);
 
     return `
       <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:rgba(238,244,255,0.72);">
-          <span>Aktuel time (${fmtTimeOnly(row.start)}–${fmtTimeOnly(row.end)})</span>
+          <span>Lige nu (${fmtTimeOnly(now)})</span>
           <span>kr./kWh</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
@@ -478,13 +608,14 @@
           <strong style="font-variant-numeric:tabular-nums;">${fmtRateKr(c.spot)}</strong>
         </div>
         ${buildElafgiftRowHtml(c.elafgift)}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
+        ${buildCurrentN1RowHtml(c.n1)}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(56, 189, 248, 0.12);border:1px solid rgba(56, 189, 248, 0.34);color:#7dd3fc;">
           <span style="font-weight:700;">Inkl. 25 % moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
         <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
-        ${toggleBtnHtml}
-        ${allPricesHtml}
+        ${n1BtnHtml}
+        ${n1ListHtml}
       </div>
     `;
   }
@@ -500,11 +631,11 @@
     const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
-      bodyEl.innerHTML = buildBreakdownHtml(currentRow, todayAnnotated.items, now);
+      bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
       const inputEl = bodyEl.querySelector("#samlElafgiftInput");
       const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
       const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
-      const toggleAllBtn = bodyEl.querySelector("#samlToggleAllPricesBtn");
+      const toggleN1Btn = bodyEl.querySelector("#samlToggleN1ListBtn");
 
       inputEl?.addEventListener("focus", () => {
         state.editingElafgift = true;
@@ -549,9 +680,9 @@
         }
       });
 
-      toggleAllBtn?.addEventListener("click", (ev) => {
+      toggleN1Btn?.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        state.showAllPricesInModal = !state.showAllPricesInModal;
+        state.showN1ListInModal = !state.showN1ListInModal;
         renderModal();
       });
     }
