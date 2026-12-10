@@ -61,7 +61,9 @@
   }
 
   function getTotalExclVat(spotExclVat) {
-    return spotExclVat + getElafgiftExclVat();
+    const spot = Number(spotExclVat);
+    if (!Number.isFinite(spot)) return NaN;
+    return spot + getElafgiftExclVat();
   }
 
   function fallbackRowsForDate(baseDate) {
@@ -138,21 +140,23 @@
 
   function classifyRows(rows) {
     if (!rows.length) return [];
-    const sortedPrices = [...rows].map((r) => r.priceExclVat).sort((a, b) => a - b);
+    const totals = rows.map((r) => getTotalExclVat(r.priceExclVat));
+    const sortedPrices = [...totals].sort((a, b) => a - b);
     const lowCut = sortedPrices[Math.floor(sortedPrices.length * 0.33)] ?? sortedPrices[0];
     const highCut = sortedPrices[Math.floor(sortedPrices.length * 0.67)] ?? sortedPrices[sortedPrices.length - 1];
 
-    return rows.map((r) => {
+    return rows.map((r, idx) => {
+      const totalExclVat = totals[idx];
       let tier = "mid";
       let tierLabel = "Mellem";
-      if (r.priceExclVat <= lowCut) {
+      if (totalExclVat <= lowCut) {
         tier = "low";
         tierLabel = "Billigst";
-      } else if (r.priceExclVat >= highCut) {
+      } else if (totalExclVat >= highCut) {
         tier = "high";
         tierLabel = "Høj";
       }
-      return { ...r, tier, tierLabel };
+      return { ...r, totalExclVat, tier, tierLabel };
     });
   }
 
@@ -331,7 +335,8 @@
     const classified = classifyRows(activeRows);
     const hasTomorrow = state.tomorrowRows.length > 0;
 
-    const currentPriceText = currentRow ? fmtKr(currentRow.priceExclVat, 2) : "–";
+    const currentTotal = currentRow ? getTotalExclVat(currentRow.priceExclVat) : NaN;
+    const currentPriceText = Number.isFinite(currentTotal) ? fmtKr(currentTotal, 2) : "–";
     const currentRangeText = currentRow ? fmtHourRange(currentRow.start, currentRow.end) : "";
 
     const rowsHtml = classified
@@ -367,7 +372,7 @@
           <div style="display:grid;grid-template-columns:84px auto 1fr;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${rowBg};border:${rowBorder};${opacityStyle}font-size:12.5px;">
             <span style="font-variant-numeric:tabular-nums;color:rgba(238,244,255,0.85);">${fmtHourRange(r.start, r.end)}</span>
             <span style="justify-self:start;padding:2px 8px;border-radius:999px;background:${badgeBg};color:${badgeColor};font-size:11px;font-weight:700;">${r.tierLabel}</span>
-            <strong style="justify-self:end;font-variant-numeric:tabular-nums;color:#f8fafc;">${fmtKr(r.priceExclVat, 2)}</strong>
+            <strong style="justify-self:end;font-variant-numeric:tabular-nums;color:#f8fafc;">${fmtKr(r.totalExclVat, 2)}</strong>
           </div>
         `;
       })
