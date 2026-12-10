@@ -3,93 +3,254 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body>
   <div class="app">
-    <header class="header neon-selectable">
+    <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
       <div class="brand">
         <h1>SAML</h1>
       </div>
     </header>
 
-    <main class="grid" id="samlGrid">
-      <section class="module neon-selectable" id="powerModule" aria-labelledby="powerHeading">
+    <main id="boxesGrid" class="grid">
+      <section
+        id="powerBox"
+        class="module neon-selectable is-collapsed"
+        tabindex="0"
+        onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
+        aria-labelledby="el-title"
+      >
         <div class="module-header">
           <div class="module-heading-inline">
-            <h2 class="module-title" id="powerHeading">Strøm lige nu</h2>
-            <span class="badge">DK1</span>
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Elpriser op"
+                onclick="samlMoveBox('powerBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Elpriser ned"
+                onclick="samlMoveBox('powerBox', 1, event)"
+              >↓</button>
+            </div>
+            <h2 id="el-title" class="module-title">Elpriser</h2>
+            <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
+            <span class="badge collapse-hide">DK1</span>
+            <p class="module-sub collapse-hide">Inkl. afgift, nettariffer og moms</p>
           </div>
           <div class="module-actions">
-            <span id="powerNowPrice" class="price-pill">—</span>
-            <button type="button" class="toggle-btn" id="powerDetailsBtn">Detaljer</button>
+            <button
+              type="button"
+              id="collapse-powerBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('powerBox', event)"
+            >Åbn</button>
           </div>
         </div>
-        <p class="module-sub collapse-hide">Elpriser inkl. afgifter &amp; 25 % moms</p>
 
         <div class="module-body">
-          <div id="powerSummary"></div>
-          <div id="powerDetails" class="details-panel"></div>
+          <div class="summary-grid">
+            <div id="nowCard" class="stat-card now-card">
+              <div class="now-top">
+                <span class="stat-label">Lige nu</span>
+                <span id="nowTierBadge" class="tier-pill">--</span>
+              </div>
+              <div id="nowVal" class="stat-val">Indlæser...</div>
+              <div id="nowSlot" class="stat-sub">--:--</div>
+            </div>
+            <div id="cheapCard" class="stat-card cheap-card">
+              <div class="stat-label">Billigst</div>
+              <div id="cheapVal" class="stat-val">--</div>
+              <div id="cheapSlot" class="stat-slots">--</div>
+            </div>
+            <div id="midCard" class="stat-card mid-card">
+              <div class="stat-label">Mellem</div>
+              <div id="midVal" class="stat-val">--</div>
+              <div id="midSlot" class="stat-slots">--</div>
+            </div>
+            <div id="highCard" class="stat-card exp-card">
+              <div class="stat-label">Høj</div>
+              <div id="highVal" class="stat-val">--</div>
+              <div id="highSlot" class="stat-slots">--</div>
+            </div>
+          </div>
+
+          <div id="tomorrowOverview" class="tomorrow-banner">
+            <div class="tomorrow-title">I morgen</div>
+            <div>Tjekker næste dag...</div>
+          </div>
+
+          <div class="expand-bar">
+            <span>Timer og niveauer</span>
+            <button type="button" id="openBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
+          </div>
+
+          <div id="panel" class="details-panel">
+            <div class="details-top">
+              <span class="module-sub">I dag · Inkl. afgift, nettariffer og moms</span>
+            </div>
+
+            <div id="pastSection" style="display:none;">
+              <button type="button" id="pastToggleBtn" class="past-toggle-btn" onclick="samlTogglePastHours(event)">
+                <span id="pastLabel">Passerede timer</span>
+                <span id="pastArrow">Vis ▾</span>
+              </button>
+              <div id="pastHoursWrap" class="past-hours-wrap">
+                <div id="pastHoursList" class="hours-list"></div>
+              </div>
+            </div>
+
+            <div id="hoursList" class="hours-list"></div>
+
+            <div class="tomorrow-section">
+              <h3 class="tomorrow-heading">I morgen (DK1)</h3>
+              <div id="tomorrowHoursList" class="hours-list"></div>
+            </div>
+
+            <div id="statusMsg" class="status"></div>
+          </div>
         </div>
       </section>
 
-      <section class="module neon-selectable" id="shoppingModule" aria-labelledby="shoppingHeading">
+      <section
+        id="shopBox"
+        class="module neon-selectable is-collapsed"
+        tabindex="0"
+        onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
+        aria-labelledby="shop-title"
+      >
         <div class="module-header">
           <div class="module-heading-inline">
-            <h2 class="module-title" id="shoppingHeading">Indkøbsliste</h2>
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Indkøbsliste op"
+                onclick="samlMoveBox('shopBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Indkøbsliste ned"
+                onclick="samlMoveBox('shopBox', 1, event)"
+              >↓</button>
+            </div>
+            <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
             <span id="shopHeaderCount" class="shop-pill">0 ting</span>
+            <p id="shopCountSub" class="module-sub collapse-hide">0 ting</p>
           </div>
           <div class="module-actions">
-            <span id="shopCountSub" class="module-sub">0 ting</span>
+            <button
+              type="button"
+              id="collapse-shopBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('shopBox', event)"
+            >Åbn</button>
           </div>
         </div>
 
         <div class="module-body">
-          <form class="shop-form" onsubmit="return window.samlAddShopItem(event)">
+          <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <input
               id="shopInput"
               class="shop-input"
               type="text"
-              placeholder='Tilføj vare, f.eks. "2 mælk"'
+              placeholder="Tilføj vare (f.eks. mælk eller 2 brød)..."
               autocomplete="off"
             />
             <button type="submit" class="shop-add-btn">Tilføj</button>
           </form>
 
-          <div id="shopSuggestions" class="shop-suggestions">
-            <div class="shop-suggestions-head">
-              <span id="shopSuggestCount">Forslag</span>
-              <button type="button" id="shopSuggestToggle" class="shop-suggest-toggle" onclick="window.samlToggleSuggestions(event)">Skjul</button>
-            </div>
-            <div id="shopSuggestionChips" class="shop-suggest-chips"></div>
-          </div>
+          <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
-          <div id="shopList" class="shop-list"></div>
-
-          <div id="shopImportBox" class="shop-import-box is-hidden">
-            <input
-              id="shopImportInput"
-              class="shop-input"
-              type="text"
-              placeholder="Indsæt SAML_LISTE:... kode her"
-            />
-          </div>
-
-          <div class="shop-footer">
+          <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <span id="shopStatus"></span>
-            <div class="shop-footer-actions">
-              <button type="button" class="shop-sync-btn" onclick="window.samlSendShopList(event)">Send</button>
-              <button type="button" class="shop-sync-btn" onclick="window.samlFetchShopList(event)">Hent</button>
-              <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="window.samlClearDoneShopItems()">Ryd købte</button>
-            </div>
+            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+              Ryd krydsede
+            </button>
           </div>
         </div>
       </section>
     </main>
   </div>
 
-  <script src="elpriser.js?v=28"></script>
-  <script src="indkoebsliste.js?v=28"></script>
+  <script>
+    const ORDER_KEY = "saml_box_order_v1";
+
+    window.samlSelectBox = function (el) {
+      document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
+      if (el) el.classList.add("is-active");
+    };
+
+    window.samlToggleCollapse = function (boxId, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const box = document.getElementById(boxId);
+      const btn = document.getElementById("collapse-" + boxId);
+      if (!box) return;
+      const collapsed = box.classList.toggle("is-collapsed");
+      if (btn) btn.textContent = collapsed ? "Åbn" : "Luk";
+      window.samlSelectBox(box);
+    };
+
+    function saveBoxOrder() {
+      const grid = document.getElementById("boxesGrid");
+      if (!grid) return;
+      const ids = Array.from(grid.querySelectorAll(".module")).map((el) => el.id);
+      try {
+        localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
+      } catch {}
+    }
+
+    window.samlMoveBox = function (boxId, delta, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const grid = document.getElementById("boxesGrid");
+      const box = document.getElementById(boxId);
+      if (!grid || !box) return;
+      const boxes = Array.from(grid.querySelectorAll(".module"));
+      const idx = boxes.indexOf(box);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= boxes.length) return;
+      const target = boxes[targetIdx];
+      if (delta < 0) {
+        grid.insertBefore(box, target);
+      } else {
+        grid.insertBefore(box, target.nextElementSibling);
+      }
+      saveBoxOrder();
+      window.samlSelectBox(box);
+    };
+
+    function applySavedBoxOrder() {
+      const grid = document.getElementById("boxesGrid");
+      if (!grid) return;
+      try {
+        const raw = localStorage.getItem(ORDER_KEY);
+        const ids = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(ids)) return;
+        ids.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && el.parentElement === grid) {
+            grid.appendChild(el);
+          }
+        });
+      } catch {}
+    }
+
+    applySavedBoxOrder();
+  </script>
+  <script src="elpriser.js?v=25"></script>
+  <script src="indkoebsliste.js?v=25"></script>
 </body>
 </html>
