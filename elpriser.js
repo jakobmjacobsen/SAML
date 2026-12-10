@@ -1,19 +1,20 @@
-// elpriser.js — SAML (bevarer SAML-design + manuel elafgift)
+// elpriser.js — SAML (elafgift direkte i beregningsvinduet + stabil luk-knap)
 (() => {
   "use strict";
 
   const AREA = "DK1";
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+  const STORAGE_KEY_ELAFGIFT = "saml_manual_elafgift_ex_vat_v1";
 
-  // Manuel elafgift i kr./kWh ekskl. moms (ret tallet her efter behov).
-  // For 2026–2027 er standardsatsen 0,8 øre/kWh (= 0.008 kr./kWh ekskl. moms).
-  const MANUAL_ELAFGIFT_EX_VAT = 0.008;
+  // Standard elafgift i kr./kWh ekskl. moms (kan også rettes direkte i beregningen).
+  const DEFAULT_ELAFGIFT_EX_VAT = 0.008;
 
   const state = {
     todayRows: [],
     tomorrowRows: [],
     todayKey: "",
     tomorrowKey: "",
+    elafgiftExclVat: loadSavedElafgift(),
     modalOpen: false,
     lastMinuteKey: "",
     loading: false,
@@ -21,6 +22,29 @@
     lastUpdatedAt: null,
     initialized: false
   };
+
+  function loadSavedElafgift() {
+    try {
+      const raw = window.localStorage?.getItem(STORAGE_KEY_ELAFGIFT);
+      if (raw === null || raw === "") return DEFAULT_ELAFGIFT_EX_VAT;
+      const num = Number(String(raw).replace(",", "."));
+      return Number.isFinite(num) && num >= 0 ? num : DEFAULT_ELAFGIFT_EX_VAT;
+    } catch {
+      return DEFAULT_ELAFGIFT_EX_VAT;
+    }
+  }
+
+  function saveElafgift(val) {
+    const num = Number(String(val).replace(",", "."));
+    const clean = Number.isFinite(num) && num >= 0 ? num : 0;
+    state.elafgiftExclVat = clean;
+    try {
+      window.localStorage?.setItem(STORAGE_KEY_ELAFGIFT, String(clean));
+    } catch {
+      // Ignorer lagringsfejl i private/begrænsede kontekster
+    }
+    return clean;
+  }
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -55,7 +79,7 @@
   }
 
   function getElafgiftExclVat() {
-    const val = Number(MANUAL_ELAFGIFT_EX_VAT);
+    const val = Number(state.elafgiftExclVat);
     return Number.isFinite(val) && val >= 0 ? val : 0;
   }
 
@@ -213,6 +237,11 @@
     );
   }
 
+  function setModalOpen(open) {
+    state.modalOpen = Boolean(open);
+    renderModal();
+  }
+
   function ensureCalcButton(card) {
     if (!card) return;
     let btn = card.querySelector("#samlCalcBtn");
@@ -224,8 +253,7 @@
       btn.textContent = "Beregning";
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        state.modalOpen = true;
-        renderModal();
+        setModalOpen(true);
       });
     }
 
@@ -253,19 +281,19 @@
       "position:fixed",
       "inset:0",
       "z-index:9999",
-      "display:flex",
+      "display:none",
       "align-items:center",
       "justify-content:center",
       "padding:16px",
-      "background:rgba(3,7,18,0.76)",
+      "background:rgba(3,7,18,0.78)",
       "backdrop-filter:blur(4px)"
     ].join(";");
 
     backdrop.innerHTML = `
-      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:380px;border-radius:16px;border:1px solid rgba(0,245,212,0.28);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.55);overflow:hidden;">
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:380px;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);">
           <h3 id="samlCalcModalTitle" style="margin:0;font-size:15px;font-weight:700;color:#eef4ff;">Elpris-beregning</h3>
-          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;">Luk</button>
+          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#eef4ff;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
         </div>
         <div id="samlCalcModalBody" style="padding:16px;"></div>
       </div>
@@ -274,20 +302,18 @@
 
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) {
-        state.modalOpen = false;
-        renderModal();
+        setModalOpen(false);
       }
     });
 
-    backdrop.querySelector("#samlCalcCloseBtn")?.addEventListener("click", () => {
-      state.modalOpen = false;
-      renderModal();
+    backdrop.querySelector("#samlCalcCloseBtn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      setModalOpen(false);
     });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && state.modalOpen) {
-        state.modalOpen = false;
-        renderModal();
+        setModalOpen(false);
       }
     });
 
@@ -295,11 +321,25 @@
   }
 
   function buildBreakdownHtml(row, now = new Date()) {
+    const currentElafgift = getElafgiftExclVat();
+    const inputVal = String(currentElafgift);
+
     if (!row) {
-      return `<p style="margin:0;font-size:13px;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>`;
+      return `
+        <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+          <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
+          <form id="samlElafgiftForm" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.09);">
+            <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift (kr./kWh ekskl. moms)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${inputVal}" style="flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid rgba(0,245,212,0.32);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:13px;" />
+              <button type="submit" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Gem</button>
+            </div>
+          </form>
+        </div>
+      `;
     }
+
     const spotExcl = Number(row.spot);
-    const elafgiftExcl = getElafgiftExclVat();
     const totalExcl = toTotalExclVat(spotExcl);
 
     return `
@@ -314,13 +354,22 @@
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
           <span>Elafgift</span>
-          <strong>${fmtKr(elafgiftExcl, 4)}</strong>
+          <strong>${fmtKr(currentElafgift, 4)}</strong>
         </div>
         <div style="height:1px;background:rgba(255,255,255,0.10);margin:2px 0;"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(0,245,212,0.09);border:1px solid rgba(0,245,212,0.28);color:#00f5d4;">
           <span style="font-weight:700;">Samlet ekskl. moms</span>
           <strong style="font-size:14px;">${fmtKr(totalExcl, 2)}</strong>
         </div>
+
+        <form id="samlElafgiftForm" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
+          <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#eef4ff;">Ret elafgift (kr./kWh ekskl. moms)</label>
+          <div style="display:flex;gap:8px;">
+            <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${inputVal}" style="flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid rgba(0,245,212,0.32);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:13px;" />
+            <button type="submit" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Gem</button>
+          </div>
+          <span id="samlElafgiftStatus" style="font-size:11px;color:rgba(238,244,255,0.65);min-height:14px;"></span>
+        </form>
       </div>
     `;
   }
@@ -328,6 +377,7 @@
   function renderModal() {
     const backdrop = ensureModal();
     backdrop.hidden = !state.modalOpen;
+    backdrop.style.display = state.modalOpen ? "flex" : "none";
     if (!state.modalOpen) return;
 
     const now = new Date();
@@ -336,6 +386,31 @@
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
       bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
+      const formEl = bodyEl.querySelector("#samlElafgiftForm");
+      const inputEl = bodyEl.querySelector("#samlElafgiftInput");
+      const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
+
+      formEl?.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const raw = inputEl ? inputEl.value : "";
+        const parsed = Number(String(raw).replace(",", "."));
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          if (statusEl) {
+            statusEl.style.color = "#fbbf24";
+            statusEl.textContent = "Indtast et gyldigt tal (0 eller højere).";
+          }
+          return;
+        }
+        const saved = saveElafgift(parsed);
+        renderCard();
+        renderModal();
+        const updatedStatusEl = backdrop.querySelector("#samlElafgiftStatus");
+        if (updatedStatusEl) {
+          updatedStatusEl.style.color = "#00f5d4";
+          updatedStatusEl.textContent = `Gemt: ${fmtKr(saved, 4)} pr. kWh`;
+        }
+      });
     }
   }
 
