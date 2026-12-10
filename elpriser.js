@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem midterjusteret, ingen tal-pile, kun aktuel N1 farvet, 6 satser i neutral liste)
+// elpriser.js — SAML (Gem midterjusteret, ingen tal-pile, N1 sommer apr–sep / vinter okt–mar)
 (() => {
   "use strict";
 
@@ -144,6 +144,7 @@
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
+  // N1 vinter: 1. oktober – 31. marts (måned 9–11 og 0–2) · sommer: 1. april – 30. september (måned 3–8)
   function isWinterSeason(dateObj) {
     const m = dateObj.getMonth();
     return m >= 9 || m <= 2;
@@ -194,8 +195,8 @@
 
   function getAllSixN1Entries() {
     const seasons = [
-      { key: "summer", name: "Sommer" },
-      { key: "winter", name: "Vinter" }
+      { key: "summer", name: "Sommer", periodText: "apr–sep" },
+      { key: "winter", name: "Vinter", periodText: "okt–mar" }
     ];
     const bands = [
       { levelKey: "low", levelName: "Lav", hoursText: "00–06" },
@@ -208,6 +209,7 @@
         list.push({
           seasonKey: s.key,
           seasonName: s.name,
+          periodText: s.periodText,
           levelKey: b.levelKey,
           levelName: b.levelName,
           hoursText: b.hoursText,
@@ -561,7 +563,7 @@
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${bg};border:1px solid ${border};color:${color};">
                 <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
+                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} (${item.periodText}) · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
                   <span style="font-size:10.5px;opacity:0.75;">Kl. ${item.hoursText}</span>
                 </div>
                 <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateInclVat)}</strong>
@@ -637,268 +639,4 @@
     const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
-      bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
-      const inputEl = bodyEl.querySelector("#samlElafgiftInput");
-      const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
-      const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
-      const toggleN1Btn = bodyEl.querySelector("#samlToggleN1ListBtn");
-
-      inputEl?.addEventListener("focus", () => {
-        state.editingElafgift = true;
-        state.elafgiftDraft = inputEl.value;
-      });
-
-      inputEl?.addEventListener("input", () => {
-        state.editingElafgift = true;
-        state.elafgiftDraft = inputEl.value;
-      });
-
-      const applyElafgift = (ev) => {
-        if (ev) ev.stopPropagation();
-        const raw = inputEl ? inputEl.value : state.elafgiftDraft;
-        const parsed = Number(String(raw).trim().replace(",", "."));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          if (statusEl) {
-            statusEl.style.color = "#fbbf24";
-            statusEl.textContent = "Indtast et gyldigt tal (0 eller højere).";
-          }
-          return;
-        }
-        const saved = saveElafgift(parsed);
-        state.editingElafgift = false;
-        state.elafgiftDraft = "";
-        state.todayRows = recalculateRows(state.todayRows);
-        state.tomorrowRows = recalculateRows(state.tomorrowRows);
-        renderCard();
-        renderModal();
-        const updatedStatusEl = backdrop.querySelector("#samlElafgiftStatus");
-        if (updatedStatusEl) {
-          updatedStatusEl.style.color = "#00f5d4";
-          updatedStatusEl.textContent = `Gemt: ${fmtRateKr(saved)}`;
-        }
-      };
-
-      saveBtn?.addEventListener("click", applyElafgift);
-      inputEl?.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          applyElafgift(ev);
-        }
-      });
-
-      toggleN1Btn?.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        state.showN1ListInModal = !state.showN1ListInModal;
-        renderModal();
-      });
-    }
-  }
-
-  function renderCard() {
-    const card = findElCard();
-    if (!card) return;
-
-    ensureCalcButton(card);
-
-    const now = new Date();
-    const todayAnnotated = annotate(state.todayRows);
-    const currentRow = findCurrentRow(todayAnnotated.items, now);
-
-    const headerPriceEl = document.getElementById("elHeaderPrice");
-    if (headerPriceEl) {
-      headerPriceEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
-      headerPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
-      if (currentRow?.tier === "cheap") headerPriceEl.classList.add("price-cheap");
-      else if (currentRow?.tier === "high") headerPriceEl.classList.add("price-high");
-      else headerPriceEl.classList.add("price-mid");
-    }
-
-    const nowCardEl = document.getElementById("nowCard");
-    if (nowCardEl) {
-      nowCardEl.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      if (currentRow?.tier) nowCardEl.classList.add(`tier-${currentRow.tier}`);
-    }
-
-    const nowValEl = document.getElementById("nowVal");
-    const nowSlotEl = document.getElementById("nowSlot");
-    const nowTierBadgeEl = document.getElementById("nowTierBadge");
-    if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
-    if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
-    if (nowTierBadgeEl) {
-      nowTierBadgeEl.textContent = "";
-      nowTierBadgeEl.style.display = "none";
-    }
-
-    const cheapCardEl = document.getElementById("cheapCard");
-    const midCardEl = document.getElementById("midCard");
-    const highCardEl = document.getElementById("highCard");
-    if (cheapCardEl) cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
-    if (midCardEl) midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
-    if (highCardEl) highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
-
-    const cheapValEl = document.getElementById("cheapVal");
-    const cheapSlotEl = document.getElementById("cheapSlot");
-    if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
-    if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
-
-    const midValEl = document.getElementById("midVal");
-    const midSlotEl = document.getElementById("midSlot");
-    if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
-    if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
-
-    const highValEl = document.getElementById("highVal");
-    const highSlotEl = document.getElementById("highSlot");
-    if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
-    if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
-
-    const pastItems = [];
-    const activeItems = [];
-    todayAnnotated.items.forEach((r) => {
-      const isNow = now >= r.start && now < r.end;
-      const isPast = !isNow && now >= r.end;
-      if (isPast) pastItems.push(r);
-      else activeItems.push({ row: r, isNow });
-    });
-
-    const pastSection = document.getElementById("pastSection");
-    const pastList = document.getElementById("pastHoursList");
-    const pastLabel = document.getElementById("pastLabel");
-    if (pastSection && pastList && pastLabel) {
-      if (pastItems.length > 0) {
-        pastSection.style.display = "block";
-        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-      } else {
-        pastSection.style.display = "none";
-        pastList.innerHTML = "";
-      }
-    }
-
-    const hoursListEl = document.getElementById("hoursList");
-    if (hoursListEl) {
-      hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
-    }
-
-    const tmOverviewEl = document.getElementById("tomorrowOverview");
-    const tmListEl = document.getElementById("tomorrowHoursList");
-    if (state.tomorrowRows.length > 0) {
-      const tmAnnotated = annotate(state.tomorrowRows);
-      if (tmOverviewEl) {
-        tmOverviewEl.innerHTML = `
-          <div class="tomorrow-title">I morgen</div>
-          <div class="tomorrow-tiers">
-            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
-            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
-            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
-          </div>
-        `;
-      }
-      if (tmListEl) {
-        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
-      }
-    } else {
-      if (tmOverviewEl) {
-        tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
-      }
-      if (tmListEl) tmListEl.innerHTML = "";
-    }
-
-    const statusEl = document.getElementById("statusMsg");
-    if (statusEl) {
-      const baseText = state.loading
-        ? "Henter priser..."
-        : `Elafgift: ${fmtRateKr(activeRates.elafgift)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
-      statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
-    }
-
-    if (state.modalOpen && !state.editingElafgift) {
-      renderModal();
-    }
-  }
-
-  async function loadPrices(force = false) {
-    const now = new Date();
-    const todayKey = toDayKey(now);
-    const tomorrowDate = addDays(now, 1);
-    const tomorrowKey = toDayKey(tomorrowDate);
-
-    if (!force && state.todayKey === todayKey && state.todayRows.length && state.tomorrowKey === tomorrowKey) {
-      renderCard();
-      return;
-    }
-
-    state.loading = true;
-    state.lastError = "";
-    renderCard();
-
-    const [todayRes, tomorrowRes] = await Promise.all([
-      fetchDay(now),
-      fetchDay(tomorrowDate)
-    ]);
-
-    state.todayKey = todayKey;
-    state.tomorrowKey = tomorrowKey;
-    state.todayRows = todayRes.rows;
-    state.tomorrowRows = tomorrowRes.missing ? [] : tomorrowRes.rows;
-    state.loading = false;
-    state.lastUpdatedAt = new Date();
-    state.lastError = todayRes.error || tomorrowRes.error || "";
-
-    renderCard();
-  }
-
-  function tickMinute() {
-    const now = new Date();
-    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    if (minuteKey !== state.lastMinuteKey) {
-      state.lastMinuteKey = minuteKey;
-      renderCard();
-    }
-    if (toDayKey(now) !== state.todayKey) {
-      loadPrices(true);
-    }
-  }
-
-  window.samlTogglePower = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const box = document.getElementById("powerBox");
-    const btn = document.getElementById("openBtn");
-    if (!box || !btn) return;
-    const isOpen = box.classList.toggle("is-open");
-    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    if (window.samlSelectBox) window.samlSelectBox(box);
-  };
-
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = loadPrices;
-
-  function init() {
-    if (state.initialized) return;
-    state.initialized = true;
-
-    loadPrices(true);
-    setInterval(tickMinute, 15 * 1000);
-    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        tickMinute();
-        loadPrices(false);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+      bodyEl.innerHTML = buildBreakdownHtml
