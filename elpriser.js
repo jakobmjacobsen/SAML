@@ -1,4 +1,4 @@
-// elpriser.js — SAML (N1 uden moms, moms lagt på til allersidst)
+// elpriser.js — SAML (N1 uden moms, moms til sidst, én Gem-knap i bunden + sky-synk via samlFirestore)
 (() => {
   "use strict";
 
@@ -67,7 +67,7 @@
     };
   }
 
-  function loadRates() {
+  function loadLocalRates() {
     try {
       const raw = window.localStorage?.getItem(STORAGE_KEY_RATES);
       if (!raw) return cloneDefaultRates();
@@ -77,21 +77,18 @@
     }
   }
 
-  function saveElafgift(newElafgift) {
-    const clean = parseRateNumber(newElafgift, activeRates.elafgift);
-    activeRates = normalizeRates({
-      ...activeRates,
-      elafgift: clean
-    });
+  function writeLocalRates(ratesObj) {
     try {
-      window.localStorage?.setItem(STORAGE_KEY_RATES, JSON.stringify(activeRates));
+      window.localStorage?.setItem(STORAGE_KEY_RATES, JSON.stringify(ratesObj));
     } catch {
       // Ignorer lagringsfejl
     }
-    return activeRates.elafgift;
   }
 
-  let activeRates = loadRates();
+  let activeRates = loadLocalRates();
+  let unsubscribeFirestore = null;
+  let unsubscribeAuth = null;
+  let firestoreHydratedOnce = false;
 
   const state = {
     todayRows: [],
@@ -102,12 +99,117 @@
     showN1ListInModal: false,
     editingElafgift: false,
     elafgiftDraft: "",
+    n1Drafts: {},
+    lastRateFeedback: "",
+    lastRateFeedbackError: false,
     lastMinuteKey: "",
     loading: false,
     lastError: "",
     lastUpdatedAt: null,
     initialized: false
   };
+
+  function getCurrentCloudUser() {
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
+      return window.samlAuth.getCurrentUser();
+    }
+    return null;
+  }
+
+  async function syncRatesToCloud(ratesObj) {
+    const fs = window.samlFirestore;
+    if (!fs) return { savedToCloud: false, reason: "no_firestore" };
+
+    const payload = { elpriserRates: normalizeRates(ratesObj) };
+
+    if (typeof fs.saveSharedState === "function") {
+      await fs.saveSharedState(payload);
+      return { savedToCloud: true };
+    }
+    if (typeof fs.updateSharedState === "function") {
+      await fs.updateSharedState(payload);
+      return { savedToCloud: true };
+    }
+    if (typeof fs.setSharedState === "function") {
+      await fs.setSharedState(payload, { merge: true });
+      return { savedToCloud: true };
+    }
+    return { savedToCloud: false, reason: "missing_write_method" };
+  }
+
+  function applyCloudSnapshot(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.elpriserRates && typeof data.elpriserRates === "object") {
+      const remoteRates = normalizeRates(data.elpriserRates);
+      const changed = JSON.stringify(remoteRates) !== JSON.stringify(activeRates);
+      activeRates = remoteRates;
+      writeLocalRates(activeRates);
+      if (changed) {
+        state.todayRows = recalculateRows(state.todayRows);
+        state.tomorrowRows = recalculateRows(state.tomorrowRows);
+        renderCard();
+        if (state.modalOpen && !state.editingElafgift && Object.keys(state.n1Drafts).length === 0) {
+          renderModal();
+        }
+      }
+    } else if (!firestoreHydratedOnce && getCurrentCloudUser()) {
+      syncRatesToCloud(activeRates).catch(() => {});
+    }
+    firestoreHydratedOnce = true;
+  }
+
+  function bindCloudSync() {
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+
+    const fs = window.samlFirestore;
+    if (!fs) return;
+
+    if (typeof fs.getSharedState === "function") {
+      fs.getSharedState()
+        .then((data) => {
+          if (data) applyCloudSnapshot(data);
+          else firestoreHydratedOnce = true;
+        })
+        .catch(() => {});
+    }
+
+    if (typeof fs.subscribeSharedState === "function") {
+      unsubscribeFirestore = fs.subscribeSharedState((data) => {
+        applyCloudSnapshot(data);
+      });
+    }
+  }
+
+  function initCloudSync() {
+    bindCloudSync();
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+      unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+        bindCloudSync();
+      });
+    }
+  }
+
+  async function saveAllRates(newElafgift, newN1) {
+    activeRates = normalizeRates({
+      ...activeRates,
+      elafgift: newElafgift,
+      n1: newN1
+    });
+    writeLocalRates(activeRates);
+
+    try {
+      const res = await syncRatesToCloud(activeRates);
+      return res;
+    } catch (err) {
+      return {
+        savedToCloud: false,
+        reason: err?.message || "cloud_error"
+      };
+    }
+  }
 
   function pad2(n) {
     return String(n).padStart(2, "0");
@@ -204,6 +306,7 @@
     seasons.forEach((s) => {
       bands.forEach((b) => {
         list.push({
+          id: `${s.key}_${b.levelKey}`,
           seasonKey: s.key,
           seasonName: s.name,
           periodText: s.periodText,
@@ -428,6 +531,9 @@
     state.modalOpen = Boolean(open);
     if (!state.modalOpen) {
       state.editingElafgift = false;
+      state.n1Drafts = {};
+      state.lastRateFeedback = "";
+      state.lastRateFeedbackError = false;
     }
     renderModal();
   }
@@ -480,7 +586,7 @@
     ].join(";");
 
     backdrop.innerHTML = `
-      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:400px;max-height:85vh;display:flex;flex-direction:column;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:410px;max-height:85vh;display:flex;flex-direction:column;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);flex-shrink:0;">
           <h3 id="samlCalcModalTitle" style="margin:0;font-size:15px;font-weight:700;color:#eef4ff;">Elpris-beregning</h3>
           <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#eef4ff;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
@@ -513,9 +619,8 @@
   function buildElafgiftRowHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
         <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
         <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
           <input
             id="samlElafgiftInput"
@@ -523,7 +628,7 @@
             inputmode="decimal"
             value="${draftVal}"
             aria-label="Elafgift i kr. pr. kWh"
-            style="width:74px;padding:2px 4px;border-radius:6px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+            style="width:76px;padding:2px 4px;border-radius:6px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
           />
           <span style="margin-left:4px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
         </div>
@@ -547,7 +652,11 @@
   function buildSixN1RatesListHtml(activeN1) {
     const entries = getAllSixN1Entries();
     return `
-      <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;">
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:rgba(238,244,255,0.65);padding:0 2px;">
+          <span>N1-tariffer ekskl. moms (kr./kWh)</span>
+          <span>Gemmes i bunden</span>
+        </div>
         ${entries
           .map((item) => {
             const isCurrent =
@@ -556,18 +665,49 @@
               item.levelKey === activeN1.levelKey;
             const bg = isCurrent ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.025)";
             const border = isCurrent ? "rgba(238,244,255,0.28)" : "rgba(255,255,255,0.07)";
-            const color = isCurrent ? "#eef4ff" : "rgba(238,244,255,0.82)";
+            const color = isCurrent ? "#eef4ff" : "rgba(238,244,255,0.84)";
+            const inputVal =
+              item.id in state.n1Drafts
+                ? state.n1Drafts[item.id]
+                : fmtInputValue(item.rateExclVat);
             return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${bg};border:1px solid ${border};color:${color};">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:8px;background:${bg};border:1px solid ${border};color:${color};">
                 <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
                   <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} (${item.periodText}) · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
                   <span style="font-size:10.5px;opacity:0.75;">Kl. ${item.hoursText}</span>
                 </div>
-                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateExclVat)}</strong>
+                <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    class="samlN1Input"
+                    data-n1-id="${item.id}"
+                    data-season="${item.seasonKey}"
+                    data-level="${item.levelKey}"
+                    value="${inputVal}"
+                    aria-label="${item.seasonName} ${item.levelName} ekskl. moms i kr."
+                    style="width:76px;padding:2px 4px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+                  />
+                  <span style="margin-left:4px;font-size:11.5px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
+                </div>
               </div>
             `;
           })
           .join("")}
+      </div>
+    `;
+  }
+
+  function buildFooterSaveHtml() {
+    const feedbackColor = state.lastRateFeedbackError ? "#fbbf24" : "#00f5d4";
+    return `
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
+        <button
+          type="button"
+          id="samlSaveAllRatesBtn"
+          style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.45);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;"
+        >Gem ændringer</button>
+        <span id="samlElafgiftStatus" style="font-size:11px;color:${feedbackColor};min-height:14px;text-align:center;">${state.lastRateFeedback}</span>
       </div>
     `;
   }
@@ -593,9 +733,9 @@
           <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
           ${buildElafgiftRowHtml(elafgiftVal)}
           ${buildCurrentN1RowHtml(n1Info)}
-          <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
           ${n1BtnHtml}
           ${n1ListHtml}
+          ${buildFooterSaveHtml()}
         </div>
       `;
     }
@@ -618,9 +758,9 @@
           <span style="font-weight:700;">Inkl. 25 % moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
-        <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
         ${n1BtnHtml}
         ${n1ListHtml}
+        ${buildFooterSaveHtml()}
       </div>
     `;
   }
@@ -638,8 +778,7 @@
     if (bodyEl) {
       bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
       const inputEl = bodyEl.querySelector("#samlElafgiftInput");
-      const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
-      const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
+      const saveAllBtn = bodyEl.querySelector("#samlSaveAllRatesBtn");
       const toggleN1Btn = bodyEl.querySelector("#samlToggleN1ListBtn");
 
       inputEl?.addEventListener("focus", () => {
@@ -652,37 +791,77 @@
         state.elafgiftDraft = inputEl.value;
       });
 
-      const applyElafgift = (ev) => {
+      bodyEl.querySelectorAll(".samlN1Input").forEach((n1Input) => {
+        const n1Id = n1Input.getAttribute("data-n1-id") || "";
+        n1Input.addEventListener("focus", () => {
+          state.n1Drafts[n1Id] = n1Input.value;
+        });
+        n1Input.addEventListener("input", () => {
+          state.n1Drafts[n1Id] = n1Input.value;
+        });
+      });
+
+      const applyAllRates = async (ev) => {
         if (ev) ev.stopPropagation();
-        const raw = inputEl ? inputEl.value : state.elafgiftDraft;
-        const parsed = Number(String(raw).trim().replace(",", "."));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          if (statusEl) {
-            statusEl.style.color = "#fbbf24";
-            statusEl.textContent = "Indtast et gyldigt tal (0 eller højere).";
-          }
+
+        const rawElafgift = inputEl ? inputEl.value : (state.editingElafgift ? state.elafgiftDraft : fmtInputValue(activeRates.elafgift));
+        const parsedElafgift = Number(String(rawElafgift).trim().replace(",", "."));
+        if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
+          state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
+          state.lastRateFeedbackError = true;
+          renderModal();
           return;
         }
-        const saved = saveElafgift(parsed);
+
+        const nextN1 = {
+          summer: { ...activeRates.n1.summer },
+          winter: { ...activeRates.n1.winter }
+        };
+
+        const entries = getAllSixN1Entries();
+        for (const item of entries) {
+          const domInput = bodyEl.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
+          const rawVal = domInput
+            ? domInput.value
+            : (item.id in state.n1Drafts ? state.n1Drafts[item.id] : fmtInputValue(item.rateExclVat));
+          const parsedVal = Number(String(rawVal).trim().replace(",", "."));
+          if (!Number.isFinite(parsedVal) || parsedVal < 0) {
+            state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
+            state.lastRateFeedbackError = true;
+            renderModal();
+            return;
+          }
+          nextN1[item.seasonKey][item.levelKey] = parsedVal;
+        }
+
+        const res = await saveAllRates(parsedElafgift, nextN1);
         state.editingElafgift = false;
         state.elafgiftDraft = "";
+        state.n1Drafts = {};
+        state.lastRateFeedback = res.savedToCloud
+          ? "Gemt i skyen for alle"
+          : "Gemt lokalt i browseren";
+        state.lastRateFeedbackError = false;
         state.todayRows = recalculateRows(state.todayRows);
         state.tomorrowRows = recalculateRows(state.tomorrowRows);
         renderCard();
         renderModal();
-        const updatedStatusEl = backdrop.querySelector("#samlElafgiftStatus");
-        if (updatedStatusEl) {
-          updatedStatusEl.style.color = "#00f5d4";
-          updatedStatusEl.textContent = `Gemt: ${fmtRateKr(saved)}`;
-        }
       };
 
-      saveBtn?.addEventListener("click", applyElafgift);
+      saveAllBtn?.addEventListener("click", applyAllRates);
       inputEl?.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
-          applyElafgift(ev);
+          applyAllRates(ev);
         }
+      });
+      bodyEl.querySelectorAll(".samlN1Input").forEach((n1Input) => {
+        n1Input.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            applyAllRates(ev);
+          }
+        });
       });
 
       toggleN1Btn?.addEventListener("click", (ev) => {
@@ -746,3 +925,161 @@
     if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
 
     const highValEl = document.getElementById("highVal");
+    const highSlotEl = document.getElementById("highSlot");
+    if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
+    if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
+
+    const pastItems = [];
+    const activeItems = [];
+    todayAnnotated.items.forEach((r) => {
+      const isNow = now >= r.start && now < r.end;
+      const isPast = !isNow && now >= r.end;
+      if (isPast) pastItems.push(r);
+      else activeItems.push({ row: r, isNow });
+    });
+
+    const pastSection = document.getElementById("pastSection");
+    const pastList = document.getElementById("pastHoursList");
+    const pastLabel = document.getElementById("pastLabel");
+    if (pastSection && pastList && pastLabel) {
+      if (pastItems.length > 0) {
+        pastSection.style.display = "block";
+        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
+        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
+      } else {
+        pastSection.style.display = "none";
+        pastList.innerHTML = "";
+      }
+    }
+
+    const hoursListEl = document.getElementById("hoursList");
+    if (hoursListEl) {
+      hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
+    }
+
+    const tmOverviewEl = document.getElementById("tomorrowOverview");
+    const tmListEl = document.getElementById("tomorrowHoursList");
+    if (state.tomorrowRows.length > 0) {
+      const tmAnnotated = annotate(state.tomorrowRows);
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `
+          <div class="tomorrow-title">I morgen</div>
+          <div class="tomorrow-tiers">
+            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
+            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
+            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
+          </div>
+        `;
+      }
+      if (tmListEl) {
+        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
+      }
+    } else {
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
+      }
+      if (tmListEl) tmListEl.innerHTML = "";
+    }
+
+    const statusEl = document.getElementById("statusMsg");
+    if (statusEl) {
+      const baseText = state.loading
+        ? "Henter priser..."
+        : `Elafgift: ${fmtRateKr(activeRates.elafgift)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
+      statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
+    }
+
+    const isEditingAnyN1 = Object.keys(state.n1Drafts).length > 0;
+    if (state.modalOpen && !state.editingElafgift && !isEditingAnyN1) {
+      renderModal();
+    }
+  }
+
+  async function loadPrices(force = false) {
+    const now = new Date();
+    const todayKey = toDayKey(now);
+    const tomorrowDate = addDays(now, 1);
+    const tomorrowKey = toDayKey(tomorrowDate);
+
+    if (!force && state.todayKey === todayKey && state.todayRows.length && state.tomorrowKey === tomorrowKey) {
+      renderCard();
+      return;
+    }
+
+    state.loading = true;
+    state.lastError = "";
+    renderCard();
+
+    const [todayRes, tomorrowRes] = await Promise.all([
+      fetchDay(now),
+      fetchDay(tomorrowDate)
+    ]);
+
+    state.todayKey = todayKey;
+    state.tomorrowKey = tomorrowKey;
+    state.todayRows = todayRes.rows;
+    state.tomorrowRows = tomorrowRes.missing ? [] : tomorrowRes.rows;
+    state.loading = false;
+    state.lastUpdatedAt = new Date();
+    state.lastError = todayRes.error || tomorrowRes.error || "";
+
+    renderCard();
+  }
+
+  function tickMinute() {
+    const now = new Date();
+    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    if (minuteKey !== state.lastMinuteKey) {
+      state.lastMinuteKey = minuteKey;
+      renderCard();
+    }
+    if (toDayKey(now) !== state.todayKey) {
+      loadPrices(true);
+    }
+  }
+
+  window.samlTogglePower = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const box = document.getElementById("powerBox");
+    const btn = document.getElementById("openBtn");
+    if (!box || !btn) return;
+    const isOpen = box.classList.toggle("is-open");
+    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+    if (window.samlSelectBox) window.samlSelectBox(box);
+  };
+
+  window.samlTogglePastHours = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const wrap = document.getElementById("pastHoursWrap");
+    const arrow = document.getElementById("pastArrow");
+    if (!wrap || !arrow) return;
+    const isOpen = wrap.classList.toggle("is-open");
+    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
+  };
+
+  window.samlLoadPrices = loadPrices;
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+
+    loadPrices(true);
+    initCloudSync();
+    window.addEventListener("load", initCloudSync, { once: true });
+    setInterval(tickMinute, 15 * 1000);
+    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        tickMinute();
+        loadPrices(false);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
