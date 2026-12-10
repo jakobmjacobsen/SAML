@@ -4,33 +4,6 @@
   let visibilityBound = false;
   let lastCalcSummary = null;
 
-  // N1-satserne er angivet inkl. 25 % moms (som i N1's prisoversigt, f.eks. 0,3295 kr. for Vinter Høj).
-  // Elafgift, energinet og vindstoedSpotFee er angivet ekskl. moms.
-  const DEFAULT_RATES_EXCL_VAT = {
-    elafgift: 0.008,
-    energinet: 0.115,
-    vindstoedSpotFee: 0.0,
-    n1: {
-      summer: {
-        low: 0.1098,
-        high: 0.1647,
-        peak: 0.4283
-      },
-      winter: {
-        low: 0.1098,
-        high: 0.3295,
-        peak: 0.9884
-      }
-    },
-    vatMultiplier: 1.25
-  };
-
-  function cloneDefaultRates() {
-    return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
-  }
-
-  const activeRates = cloneDefaultRates();
-
   function removeRatePanelIfPresent() {
     document.getElementById("samlRatePanel")?.remove();
   }
@@ -51,69 +24,17 @@
     return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
   }
 
-  function isWinterSeason(dateObj) {
-    const m = dateObj.getMonth();
-    return m >= 9 || m <= 2;
-  }
-
-  function getN1PeriodInfo(dateObj) {
-    const h = dateObj.getHours();
-    const isWinter = isWinterSeason(dateObj);
-    const season = isWinter ? activeRates.n1.winter : activeRates.n1.summer;
-    const seasonName = isWinter ? "Vinter" : "Sommer";
-    const vat = activeRates.vatMultiplier || 1.25;
-
-    if (h >= 0 && h < 6) {
-      const inclRate = Number(season.low);
-      return {
-        rateInclVat: inclRate,
-        rateExclVat: inclRate / vat,
-        label: `N1 ${seasonName} Lav (00–06)`
-      };
-    }
-    if (h >= 17 && h < 21) {
-      const inclRate = Number(season.peak);
-      return {
-        rateInclVat: inclRate,
-        rateExclVat: inclRate / vat,
-        label: `N1 ${seasonName} Spids (17–21)`
-      };
-    }
-    const inclRate = Number(season.high);
-    return {
-      rateInclVat: inclRate,
-      rateExclVat: inclRate / vat,
-      label: `N1 ${seasonName} Høj`
-    };
-  }
-
-  function calculateConsumerBreakdown(spot, dateObj = new Date()) {
+  function calculatePriceSummary(spot, dateObj = new Date()) {
     const spotNum = Number(spot);
-    const elafgift = Number(activeRates.elafgift);
-    const energinet = Number(activeRates.energinet);
-    const vindstoed = Number(activeRates.vindstoedSpotFee);
-    const n1Info = getN1PeriodInfo(dateObj);
-    const n1TariffExclVat = Number(n1Info.rateExclVat);
-    const n1TariffInclVat = Number(n1Info.rateInclVat);
-    const exclVat = spotNum + elafgift + energinet + vindstoed + n1TariffExclVat;
-    const inclVat = exclVat * activeRates.vatMultiplier;
-
     return {
       dateObj,
       spot: spotNum,
-      elafgift,
-      energinet,
-      vindstoed,
-      n1Tariff: n1TariffExclVat,
-      n1TariffInclVat,
-      n1Label: n1Info.label,
-      exclVat,
-      inclVat
+      price: spotNum
     };
   }
 
-  function toConsumer(spot, dateObj = new Date()) {
-    return calculateConsumerBreakdown(spot, dateObj).inclVat;
+  function toDisplayPrice(spot, dateObj = new Date()) {
+    return calculatePriceSummary(spot, dateObj).price;
   }
 
   function buildBreakdownHtml() {
@@ -122,26 +43,6 @@
     }
 
     const c = lastCalcSummary;
-    const rows = [
-      ["Spotpris (DK1)", fmtRateKr(c.spot)],
-      [c.n1Label, fmtRateKr(c.n1Tariff)],
-      ["Elafgift", fmtRateKr(c.elafgift)],
-      ["Energinet", fmtRateKr(c.energinet)]
-    ];
-
-    if (c.vindstoed !== 0) {
-      rows.push(["Spot-tillæg", fmtRateKr(c.vindstoed)]);
-    }
-
-    const linesHtml = rows
-      .map(
-        ([lbl, val]) => `
-        <div style="display:flex;justify-content:space-between;gap:10px;">
-          <span style="color:rgba(235,242,255,0.76);">${lbl}</span>
-          <span style="font-weight:600;color:#eef4ff;">${val}</span>
-        </div>`
-      )
-      .join("");
 
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
@@ -149,14 +50,13 @@
         <span style="font-size:11px;color:rgba(235,242,255,0.65);">kr./kWh</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;">
-        ${linesHtml}
-        <div style="border-top:1px dashed rgba(255,255,255,0.16);margin-top:4px;padding-top:6px;display:flex;justify-content:space-between;gap:10px;">
-          <span style="color:rgba(235,242,255,0.8);">Samlet ekskl. moms</span>
-          <span style="font-weight:700;color:#eef4ff;">${fmtRateKr(c.exclVat)}</span>
-        </div>
         <div style="display:flex;justify-content:space-between;gap:10px;">
-          <span style="color:rgba(235,242,255,0.8);">+ 25 % moms (× 1,25)</span>
-          <span style="font-weight:800;color:#00f5d4;font-size:13px;">${fmtKr(c.inclVat)}</span>
+          <span style="color:rgba(235,242,255,0.76);">Spotpris (DK1)</span>
+          <span style="font-weight:600;color:#eef4ff;">${fmtRateKr(c.spot)}</span>
+        </div>
+        <div style="border-top:1px dashed rgba(255,255,255,0.16);margin-top:4px;padding-top:6px;display:flex;justify-content:space-between;gap:10px;">
+          <span style="color:rgba(235,242,255,0.8);">Aktuel pris</span>
+          <span style="font-weight:800;color:#00f5d4;font-size:13px;">${fmtKr(c.price)}</span>
         </div>
       </div>
     `;
@@ -306,7 +206,7 @@
         start,
         end: new Date(start.getTime() + 3600000),
         spot: s,
-        dkk: toConsumer(s, start)
+        dkk: toDisplayPrice(s, start)
       };
     });
   }
@@ -461,7 +361,7 @@
           const start = new Date(x.time_start);
           const end = new Date(x.time_end);
           const spot = Number(x.DKK_per_kWh);
-          return { start, end, spot, dkk: toConsumer(spot, start) };
+          return { start, end, spot, dkk: toDisplayPrice(spot, start) };
         })
         .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.spot) && !isNaN(x.dkk));
 
@@ -506,19 +406,19 @@
     const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
     updateHeaderPriceBadge(initialCur);
     if (initialCur && typeof initialCur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
+      lastCalcSummary = calculatePriceSummary(initialCur.spot, now);
     }
 
     const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
 
     const rows = todayRows || fallbackRows(now);
-    const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
+    const source = todayRows ? "elprisenligenu.dk · DK1" : "lokal backup-profil · DK1";
     const today = annotate(rows);
     const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
 
     updateHeaderPriceBadge(cur);
     if (cur && typeof cur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
+      lastCalcSummary = calculatePriceSummary(cur.spot, now);
     }
 
     const nowCard = document.getElementById("nowCard");
