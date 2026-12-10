@@ -236,6 +236,64 @@
     }
   }
 
+  function getHeaderContainer() {
+    const headerPrice = document.getElementById("elHeaderPrice");
+    if (headerPrice) {
+      let cur = headerPrice.parentElement;
+      for (let i = 0; i < 4 && cur; i++) {
+        const txt = cur.textContent || "";
+        if (txt.includes("Elpriser") || cur.querySelector("button")) {
+          if (i >= 1 && cur.parentElement && (cur.parentElement.textContent || "").includes("Elpriser")) {
+            return cur.parentElement;
+          }
+          return cur;
+        }
+        cur = cur.parentElement;
+      }
+      return headerPrice.parentElement;
+    }
+
+    const all = document.querySelectorAll("header, div, section");
+    for (const el of all) {
+      if (el.id === "samlCalcModalBackdrop" || el.id === "samlRatePanel") continue;
+      if ((el.textContent || "").includes("Elpriser") && el.querySelector("button")) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function removeTopDk1Badge() {
+    const header = getHeaderContainer();
+    const roots = [header, header?.parentElement, document.body].filter(Boolean);
+
+    for (const root of roots) {
+      const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
+      for (const el of nodes) {
+        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
+        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
+          el.remove();
+        }
+      }
+      if (root === header) break;
+    }
+  }
+
+  function findHeaderOpenButton() {
+    const header = getHeaderContainer();
+    if (!header) return null;
+
+    const buttons = header.querySelectorAll("button");
+    for (const b of buttons) {
+      if (b.id === "samlOpenCalcBtn") continue;
+      const t = (b.textContent || "").trim();
+      if (/^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴")) {
+        return b;
+      }
+    }
+    return buttons[0] || null;
+  }
+
   function matchOpenButtonDesign(btn, openBtn) {
     if (!btn || !openBtn) return;
     if (openBtn.className) {
@@ -292,9 +350,11 @@
     btn.style.setProperty("flex-shrink", "0");
   }
 
-  function ensureCalcButtonNextToOpen() {
-    const openBtn = document.getElementById("openBtn");
-    if (!openBtn || !openBtn.parentElement) return;
+  function ensureCalcButtonInHeader() {
+    removeTopDk1Badge();
+
+    const headerOpenBtn = findHeaderOpenButton();
+    if (!headerOpenBtn || !headerOpenBtn.parentElement) return;
 
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
@@ -306,11 +366,11 @@
       btn.addEventListener("click", openCalcModal);
     }
 
-    if (btn.parentElement !== openBtn.parentElement || btn.nextElementSibling !== openBtn) {
-      openBtn.parentElement.insertBefore(btn, openBtn);
+    if (btn.parentElement !== headerOpenBtn.parentElement || btn.nextElementSibling !== headerOpenBtn) {
+      headerOpenBtn.parentElement.insertBefore(btn, headerOpenBtn);
     }
 
-    matchOpenButtonDesign(btn, openBtn);
+    matchOpenButtonDesign(btn, headerOpenBtn);
   }
 
   function applyRatesCollapseState() {
@@ -646,7 +706,7 @@
     if (!box || !btn) return;
     const isOpen = box.classList.toggle("is-open");
     btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    ensureCalcButtonNextToOpen();
+    ensureCalcButtonInHeader();
     if (window.samlSelectBox) window.samlSelectBox(box);
   };
 
@@ -662,7 +722,7 @@
   window.samlLoadPrices = async function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     ensureRateControls();
-    ensureCalcButtonNextToOpen();
+    ensureCalcButtonInHeader();
 
     const now = new Date();
     lastHourKey = currentHourKey(now);
@@ -699,7 +759,7 @@
     if (tierBadge) {
       tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
     }
-    ensureCalcButtonNextToOpen();
+    ensureCalcButtonInHeader();
 
     const cheapCard = document.getElementById("cheapCard");
     const midCard = document.getElementById("midCard");
