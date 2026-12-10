@@ -325,6 +325,61 @@
     }
   }
 
+  function setRateFeedback(msg, isError = false) {
+    const el = document.getElementById("samlRateFeedback");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? "#ff8fa3" : "#00f5d4";
+  }
+
+  async function fetchLiveRatesFromWeb() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    const isoToday = `${y}-${m}-${d}T00:00`;
+
+    const next = cloneDefaultRates();
+    let anyUpdated = false;
+
+    try {
+      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify({ ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] }))}&limit=200`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const records = Array.isArray(data?.records) ? data.records : [];
+        if (records.length > 0) {
+          const rec = records[0];
+          const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
+          const hourVals = hourCols
+            .map((col) => Number(rec[col]))
+            .filter((val) => typeof val === "number" && !isNaN(val));
+
+          if (hourVals.length === 24) {
+            const low = Math.min(...hourVals);
+            const peak = Math.max(...hourVals);
+            const midCandidates = hourVals.filter((v) => v !== low && v !== peak);
+            const high = midCandidates.length ? midCandidates[0] : low;
+            const isWinter = isWinterSeason(now);
+            const targetSeason = isWinter ? next.n1.winter : next.n1.summer;
+            targetSeason.low = Number(low.toFixed(4));
+            targetSeason.high = Number(high.toFixed(4));
+            targetSeason.peak = Number(peak.toFixed(4));
+            anyUpdated = true;
+          }
+        }
+      }
+    } catch {
+      // Falder tilbage til håndtering nedenfor hvis API ikke er tilgængelig
+    }
+
+    if (!anyUpdated) {
+      throw new Error("Kunne ikke hente nye satser automatisk lige nu — du kan rette tallene direkte i felterne og klikke Opdater nettarif og afgift.");
+    }
+
+    return next;
+  }
+
   function ensureRateControls() {
     if (document.getElementById("samlRatePanel")) {
       applyRatesCollapseState();
@@ -356,6 +411,8 @@
       "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+    const secondaryBtnStyle =
+      "appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#eef4ff;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
     const toggleBtnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
@@ -414,7 +471,11 @@
           </div>
         </div>
 
-        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <div id="samlRateFeedback" style="margin-top:8px;font-size:11px;line-height:1.35;color:#00f5d4;"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:10px;">
+          <button type="button" id="samlFetchRatesBtn" style="${secondaryBtnStyle}">Hent satser</button>
+          <button type="button" id="samlResetRatesBtn" style="${secondaryBtnStyle}">Nulstil</button>
           <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
         </div>
       </div>
@@ -430,6 +491,39 @@
       applyRatesCollapseState();
     });
 
+    document.getElementById("samlFetchRatesBtn")?.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const fetchBtn = document.getElementById("samlFetchRatesBtn");
+      if (fetchBtn) {
+        fetchBtn.disabled = true;
+        fetchBtn.textContent = "Henter...";
+      }
+      setRateFeedback("Henter gældende satser...", false);
+      try {
+        const fetched = await fetchLiveRatesFromWeb();
+        saveRates(fetched);
+        syncInputsFromRates(fetched);
+        setRateFeedback("Satser hentet og gemt på SAML.", false);
+        window.samlLoadPrices();
+      } catch (err) {
+        setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
+      } finally {
+        if (fetchBtn) {
+          fetchBtn.disabled = false;
+          fetchBtn.textContent = "Hent satser";
+        }
+      }
+    });
+
+    document.getElementById("samlResetRatesBtn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const reset = cloneDefaultRates();
+      saveRates(reset);
+      syncInputsFromRates(reset);
+      setRateFeedback("Satser nulstillet til standardværdier.", false);
+      window.samlLoadPrices();
+    });
+
     document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const next = cloneDefaultRates();
@@ -441,6 +535,8 @@
       next.n1.summer.high = readNum("rateSumHigh", activeRates.n1.summer.high);
       next.n1.summer.peak = readNum("rateSumPeak", activeRates.n1.summer.peak);
       saveRates(next);
+      syncInputsFromRates(next);
+      setRateFeedback("Satser gemt på SAML.", false);
       window.samlLoadPrices();
     });
   }
