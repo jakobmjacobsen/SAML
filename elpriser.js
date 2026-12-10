@@ -321,7 +321,7 @@
       body.style.display = ratesOpen ? "block" : "none";
     }
     if (btn) {
-      btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾";
+      btn.textContent = ratesOpen ? "Skjul ▴" : "Opdater satser";
     }
   }
 
@@ -417,9 +417,9 @@
       "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
     panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
-        <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
-        <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Ret satser ▾</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-weight:700;color:#eef4ff;">Satser</span>
+        <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Opdater satser</button>
       </div>
 
       <div id="samlRateBody" style="display:none;margin-top:10px;">
@@ -811,47 +811,3 @@
     if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
 
     const cheapVal = document.getElementById("cheapVal");
-    const cheapSlot = document.getElementById("cheapSlot");
-    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
-    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
-
-    const midVal = document.getElementById("midVal");
-    const midSlot = document.getElementById("midSlot");
-    if (midVal) midVal.textContent = rangeText(today.mid);
-    if (midSlot) midSlot.textContent = intervalsText(today.mid);
-
-    const highVal = document.getElementById("highVal");
-    const highSlot = document.getElementById("highSlot");
-    if (highVal) highVal.textContent = rangeText(today.high);
-    if (highSlot) highSlot.textContent = intervalsText(today.high);
-
-    renderTodayLists(today);
-
-    const tmBanner = document.getElementById("tomorrowOverview");
-    const tmGrid = document.getElementById("tomorrowHoursList");
-
-    if (tmBanner && tmGrid) {
-      if (tomorrowRows && tomorrowRows.length) {
-        const tm = annotate(tomorrowRows);
-        tmBanner.innerHTML =
-          `<div class="tomorrow-title">I morgen</div>` +
-          `<div class="tomorrow-tiers">` +
-          `<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>` +
-          `<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>` +
-          `<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>` +
-          `</div>`;
-        renderTomorrowList(tmGrid, tm);
-      } else {
-        tmBanner.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>`;
-        tmGrid.innerHTML = "";
-      }
-    }
-
-    const statusMsg = document.getElementById("statusMsg");
-    if (statusMsg) {
-      statusMsg.textContent = "Opdateret " + fmtTime(new Date()) + " · " + source;
-    }
-  };
-
-  window.samlLoadPrices();
-})();
