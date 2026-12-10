@@ -1,4 +1,4 @@
-// elpriser.js — SAML (N1 uden moms, moms til sidst, én Gem-knap i bunden + sky-synk via samlFirestore)
+// elpriser.js — SAML (N1 uden moms, moms til sidst, én Gem-knap i bunden + sky-synk via saveSharedPatch)
 (() => {
   "use strict";
 
@@ -88,7 +88,7 @@
   let activeRates = loadLocalRates();
   let unsubscribeFirestore = null;
   let unsubscribeAuth = null;
-  let firestoreHydratedOnce = false;
+  let cloudReadyTimer = null;
 
   const state = {
     todayRows: [],
@@ -109,7 +109,7 @@
     initialized: false
   };
 
-  function getCurrentCloudUser() {
+  function getActiveUser() {
     if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
       return window.samlAuth.getCurrentUser();
     }
@@ -118,10 +118,17 @@
 
   async function syncRatesToCloud(ratesObj) {
     const fs = window.samlFirestore;
-    if (!fs) return { savedToCloud: false, reason: "no_firestore" };
+    const user = getActiveUser();
+    if (!fs || !user) {
+      return { savedToCloud: false, reason: !user ? "not_logged_in" : "no_firestore" };
+    }
 
     const payload = { elpriserRates: normalizeRates(ratesObj) };
 
+    if (typeof fs.saveSharedPatch === "function") {
+      await fs.saveSharedPatch(payload);
+      return { savedToCloud: true };
+    }
     if (typeof fs.saveSharedState === "function") {
       await fs.saveSharedState(payload);
       return { savedToCloud: true };
@@ -152,28 +159,26 @@
           renderModal();
         }
       }
-    } else if (!firestoreHydratedOnce && getCurrentCloudUser()) {
-      syncRatesToCloud(activeRates).catch(() => {});
     }
-    firestoreHydratedOnce = true;
   }
 
-  function bindCloudSync() {
+  async function bindCloudSync(userOverride) {
     if (unsubscribeFirestore) {
       unsubscribeFirestore();
       unsubscribeFirestore = null;
     }
 
+    const user = userOverride !== undefined ? userOverride : getActiveUser();
     const fs = window.samlFirestore;
-    if (!fs) return;
+    if (!user || !fs) return;
 
-    if (typeof fs.getSharedState === "function") {
-      fs.getSharedState()
-        .then((data) => {
-          if (data) applyCloudSnapshot(data);
-          else firestoreHydratedOnce = true;
-        })
-        .catch(() => {});
+    try {
+      if (typeof fs.getSharedState === "function") {
+        const initial = await fs.getSharedState();
+        if (initial) applyCloudSnapshot(initial);
+      }
+    } catch {
+      // Ignorer netværksfejl ved opstart; lokal backup bruges
     }
 
     if (typeof fs.subscribeSharedState === "function") {
@@ -184,11 +189,36 @@
   }
 
   function initCloudSync() {
-    bindCloudSync();
     if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
-      unsubscribeAuth = window.samlAuth.onAuthChange(() => {
-        bindCloudSync();
+      unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
+        bindCloudSync(user);
       });
+    }
+
+    if (window.samlFirestore && getActiveUser()) {
+      bindCloudSync();
+      return;
+    }
+
+    // Vent kort hvis Firebase-modulet i index.html indlæses et splitsekund efter elpriser.js
+    if (!cloudReadyTimer) {
+      let attempts = 0;
+      cloudReadyTimer = setInterval(() => {
+        attempts += 1;
+        if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+          unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
+            bindCloudSync(user);
+          });
+        }
+        if (window.samlFirestore && getActiveUser()) {
+          bindCloudSync();
+          clearInterval(cloudReadyTimer);
+          cloudReadyTimer = null;
+        } else if (attempts >= 20) {
+          clearInterval(cloudReadyTimer);
+          cloudReadyTimer = null;
+        }
+      }, 250);
     }
   }
 
@@ -201,8 +231,7 @@
     writeLocalRates(activeRates);
 
     try {
-      const res = await syncRatesToCloud(activeRates);
-      return res;
+      return await syncRatesToCloud(activeRates);
     } catch (err) {
       return {
         savedToCloud: false,
@@ -804,7 +833,11 @@
       const applyAllRates = async (ev) => {
         if (ev) ev.stopPropagation();
 
-        const rawElafgift = inputEl ? inputEl.value : (state.editingElafgift ? state.elafgiftDraft : fmtInputValue(activeRates.elafgift));
+        const rawElafgift = inputEl
+          ? inputEl.value
+          : state.editingElafgift
+          ? state.elafgiftDraft
+          : fmtInputValue(activeRates.elafgift);
         const parsedElafgift = Number(String(rawElafgift).trim().replace(",", "."));
         if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
           state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
@@ -823,7 +856,9 @@
           const domInput = bodyEl.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
           const rawVal = domInput
             ? domInput.value
-            : (item.id in state.n1Drafts ? state.n1Drafts[item.id] : fmtInputValue(item.rateExclVat));
+            : item.id in state.n1Drafts
+            ? state.n1Drafts[item.id]
+            : fmtInputValue(item.rateExclVat);
           const parsedVal = Number(String(rawVal).trim().replace(",", "."));
           if (!Number.isFinite(parsedVal) || parsedVal < 0) {
             state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
@@ -840,7 +875,7 @@
         state.n1Drafts = {};
         state.lastRateFeedback = res.savedToCloud
           ? "Gemt i skyen for alle"
-          : "Gemt lokalt i browseren";
+          : "Gemt lokalt (log ind for at gemme i skyen)";
         state.lastRateFeedbackError = false;
         state.todayRows = recalculateRows(state.todayRows);
         state.tomorrowRows = recalculateRows(state.tomorrowRows);
@@ -985,7 +1020,7 @@
     if (statusEl) {
       const baseText = state.loading
         ? "Henter priser..."
-        : `Elafgift: ${fmtRateKr(activeRates.elafgift)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
+        : `Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
       statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
     }
 
