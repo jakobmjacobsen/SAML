@@ -7,45 +7,89 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="neon-shell">
-    <main class="saml-app">
-      <header class="saml-header">
-        <div>
-          <p class="eyebrow">Hele familiens samlingspunkt</p>
-          <h1>SAML</h1>
-        </div>
-        <div class="region-toggle" role="group" aria-label="Elprisområde">
-          <button type="button" class="region-btn is-active" data-region="DK1">DK1</button>
-          <button type="button" class="region-btn" data-region="DK2">DK2</button>
-        </div>
-      </header>
+  <div class="app">
+    <header class="header neon-selectable">
+      <div class="brand">
+        <h1>SAML</h1>
+      </div>
+    </header>
 
-      <section class="card power-card" aria-labelledby="powerHeading">
-        <div class="card-head">
-          <div>
-            <p class="card-kicker">Elpriser inkl. afgifter &amp; 25 % moms</p>
-            <h2 id="powerHeading">Strøm lige nu</h2>
+    <main class="grid" id="samlGrid">
+      <section class="module neon-selectable" id="powerModule" aria-labelledby="powerHeading">
+        <div class="module-header">
+          <div class="module-heading-inline">
+            <h2 class="module-title" id="powerHeading">Strøm lige nu</h2>
+            <span class="badge">DK1</span>
           </div>
-          <div id="powerNowPrice" class="now-price">—</div>
+          <div class="module-actions">
+            <span id="powerNowPrice" class="price-pill">—</span>
+            <button type="button" class="toggle-btn" id="powerDetailsBtn">Detaljer</button>
+          </div>
         </div>
+        <p class="module-sub collapse-hide">Elpriser inkl. afgifter &amp; 25 % moms</p>
 
-        <div id="powerSummary"></div>
-        <div id="powerDetails"></div>
+        <div class="module-body">
+          <div id="powerSummary"></div>
+          <div id="powerDetails" class="details-panel"></div>
+        </div>
       </section>
 
-      <section class="card shopping-card" aria-labelledby="shoppingHeading">
-        <div class="card-head">
-          <div>
-            <p class="card-kicker">Hurtigt overblik</p>
-            <h2 id="shoppingHeading">Indkøbsliste</h2>
+      <section class="module neon-selectable" id="shoppingModule" aria-labelledby="shoppingHeading">
+        <div class="module-header">
+          <div class="module-heading-inline">
+            <h2 class="module-title" id="shoppingHeading">Indkøbsliste</h2>
+            <span id="shopHeaderCount" class="shop-pill">0 ting</span>
+          </div>
+          <div class="module-actions">
+            <span id="shopCountSub" class="module-sub">0 ting</span>
           </div>
         </div>
-        <div id="shoppingListApp"></div>
+
+        <div class="module-body">
+          <form class="shop-form" onsubmit="return window.samlAddShopItem(event)">
+            <input
+              id="shopInput"
+              class="shop-input"
+              type="text"
+              placeholder='Tilføj vare, f.eks. "2 mælk"'
+              autocomplete="off"
+            />
+            <button type="submit" class="shop-add-btn">Tilføj</button>
+          </form>
+
+          <div id="shopSuggestions" class="shop-suggestions">
+            <div class="shop-suggestions-head">
+              <span id="shopSuggestCount">Forslag</span>
+              <button type="button" id="shopSuggestToggle" class="shop-suggest-toggle" onclick="window.samlToggleSuggestions(event)">Skjul</button>
+            </div>
+            <div id="shopSuggestionChips" class="shop-suggest-chips"></div>
+          </div>
+
+          <div id="shopList" class="shop-list"></div>
+
+          <div id="shopImportBox" class="shop-import-box is-hidden">
+            <input
+              id="shopImportInput"
+              class="shop-input"
+              type="text"
+              placeholder="Indsæt SAML_LISTE:... kode her"
+            />
+          </div>
+
+          <div class="shop-footer">
+            <span id="shopStatus"></span>
+            <div class="shop-footer-actions">
+              <button type="button" class="shop-sync-btn" onclick="window.samlSendShopList(event)">Send</button>
+              <button type="button" class="shop-sync-btn" onclick="window.samlFetchShopList(event)">Hent</button>
+              <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="window.samlClearDoneShopItems()">Ryd købte</button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   </div>
 
-  <script src="elpriser.js?v=27"></script>
-  <script src="indkoebsliste.js?v=26"></script>
+  <script src="elpriser.js?v=28"></script>
+  <script src="indkoebsliste.js?v=28"></script>
 </body>
 </html>
