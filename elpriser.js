@@ -332,52 +332,114 @@
     el.style.color = isError ? "#ff8fa3" : "#00f5d4";
   }
 
+  function extractHourlyValuesFromRecord(rec) {
+    if (!rec || typeof rec !== "object") return null;
+    const priceVals = Array.from({ length: 24 }, (_, h) => Number(rec[`Price${h + 1}`]));
+    if (priceVals.every((v) => typeof v === "number" && !isNaN(v))) {
+      return priceVals;
+    }
+    const hourVals = Array.from({ length: 24 }, (_, h) => Number(rec[`Hour${h + 1}`]));
+    if (hourVals.every((v) => typeof v === "number" && !isNaN(v))) {
+      return hourVals;
+    }
+    return null;
+  }
+
+  function parseTierRatesFrom24Hours(vals, fallbackSeason) {
+    // Indeks 0..5 = kl. 00–06 (Lav), 17..20 = kl. 17–21 (Spids), øvrige = Høj
+    const lowSlotVals = vals.slice(0, 6);
+    const peakSlotVals = vals.slice(17, 21);
+    const highSlotVals = vals.filter((_, idx) => !(idx >= 0 && idx < 6) && !(idx >= 17 && idx < 21));
+
+    const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const distinct = Array.from(new Set(vals.map((v) => Number(v.toFixed(6))))).sort((a, b) => a - b);
+
+    let low = lowSlotVals.length ? avg(lowSlotVals) : fallbackSeason.low;
+    let peak = peakSlotVals.length ? avg(peakSlotVals) : fallbackSeason.peak;
+    let high = highSlotVals.length ? avg(highSlotVals) : fallbackSeason.high;
+
+    if (distinct.length >= 3) {
+      low = distinct[0];
+      high = distinct[Math.floor(distinct.length / 2)];
+      peak = distinct[distinct.length - 1];
+    }
+
+    return {
+      low: Number(low.toFixed(4)),
+      high: Number(high.toFixed(4)),
+      peak: Number(peak.toFixed(4))
+    };
+  }
+
+  async function fetchN1SeasonRatesForDate(dateStr, fallbackSeason) {
+    const filterObj = {
+      ChargeOwner: ["N1 A/S"],
+      ChargeTypeDescription: ["Nettarif C"]
+    };
+    const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(dateStr)}&filter=${encodeURIComponent(JSON.stringify(filterObj))}&sort=${encodeURIComponent("ValidFrom DESC")}&limit=25`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const records = Array.isArray(data?.records) ? data.records : [];
+    for (const rec of records) {
+      const vals = extractHourlyValuesFromRecord(rec);
+      if (vals) {
+        return parseTierRatesFrom24Hours(vals, fallbackSeason);
+      }
+    }
+    return null;
+  }
+
   async function fetchLiveRatesFromWeb() {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
-    const isoToday = `${y}-${m}-${d}T00:00`;
+    const year = now.getFullYear();
+    const todayIso = `${year}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}T00:00`;
+    const summerIso = `${year}-07-01T00:00`;
+    const winterIso = `${year}-12-01T00:00`;
 
-    const next = cloneDefaultRates();
-    let anyUpdated = false;
+    const next = JSON.parse(JSON.stringify(activeRates));
+    const currentIsWinter = isWinterSeason(now);
+
+    const summerTargetDate = currentIsWinter ? summerIso : todayIso;
+    const winterTargetDate = currentIsWinter ? todayIso : winterIso;
+
+    let summerRates = null;
+    let winterRates = null;
 
     try {
-      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify({ ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] }))}&limit=200`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const records = Array.isArray(data?.records) ? data.records : [];
-        if (records.length > 0) {
-          const rec = records[0];
-          const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
-          const hourVals = hourCols
-            .map((col) => Number(rec[col]))
-            .filter((val) => typeof val === "number" && !isNaN(val));
-
-          if (hourVals.length === 24) {
-            const low = Math.min(...hourVals);
-            const peak = Math.max(...hourVals);
-            const midCandidates = hourVals.filter((v) => v !== low && v !== peak);
-            const high = midCandidates.length ? midCandidates[0] : low;
-            const isWinter = isWinterSeason(now);
-            const targetSeason = isWinter ? next.n1.winter : next.n1.summer;
-            targetSeason.low = Number(low.toFixed(4));
-            targetSeason.high = Number(high.toFixed(4));
-            targetSeason.peak = Number(peak.toFixed(4));
-            anyUpdated = true;
-          }
-        }
-      }
+      summerRates = await fetchN1SeasonRatesForDate(summerTargetDate, next.n1.summer);
     } catch {
-      // Falder tilbage til håndtering nedenfor hvis API ikke er tilgængelig
+      summerRates = null;
     }
 
-    if (!anyUpdated) {
-      throw new Error("Kunne ikke hente nye satser automatisk lige nu — du kan rette tallene direkte i felterne og klikke Opdater nettarif og afgift.");
+    try {
+      winterRates = await fetchN1SeasonRatesForDate(winterTargetDate, next.n1.winter);
+    } catch {
+      winterRates = null;
     }
 
-    return next;
+    if (summerRates) next.n1.summer = summerRates;
+    if (winterRates) next.n1.winter = winterRates;
+
+    if (!summerRates && !winterRates) {
+      throw new Error("Kunne ikke hente N1 sommer- og vintersatser automatisk lige nu — du kan indtaste eller justere tallene direkte.");
+    }
+
+    const updatedParts = [];
+    if (summerRates) updatedParts.push("N1 Sommer");
+    if (winterRates) updatedParts.push("N1 Vinter");
+
+    const missingParts = [];
+    if (!summerRates) missingParts.push("N1 Sommer");
+    if (!winterRates) missingParts.push("N1 Vinter");
+
+    const statusText =
+      missingParts.length === 0
+        ? `Opdaterede ${updatedParts.join(" og ")} (Lav, Høj og Spids).`
+        : `Opdaterede ${updatedParts.join(" og ")}. Fandt ingen ny data for ${missingParts.join(" og ")} — beholdt eksisterende tal.`;
+
+    return { next, statusText };
   }
 
   function setVal(id, v) {
@@ -517,12 +579,12 @@
         fetchBtn.disabled = true;
         fetchBtn.textContent = "Henter...";
       }
-      setRateFeedback("Henter gældende satser...", false);
+      setRateFeedback("Henter N1 sommer- og vintersatser...", false);
       try {
-        const fetched = await fetchLiveRatesFromWeb();
-        saveRates(fetched);
-        syncInputsFromRates(fetched);
-        setRateFeedback("Satser hentet og gemt på SAML.", false);
+        const { next, statusText } = await fetchLiveRatesFromWeb();
+        saveRates(next);
+        syncInputsFromRates(next);
+        setRateFeedback(statusText, false);
         window.samlLoadPrices();
       } catch (err) {
         setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
