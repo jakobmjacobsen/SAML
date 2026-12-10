@@ -1,24 +1,24 @@
-// elpriser.js — SAML (Gem midterjusteret, ingen tal-pile, N1 sommer apr–sep / vinter okt–mar)
+// elpriser.js — SAML (N1 uden moms, moms lagt på til allersidst)
 (() => {
   "use strict";
 
   const AREA = "DK1";
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
-  const STORAGE_KEY_RATES = "saml_elpriser_rates_v2";
+  const STORAGE_KEY_RATES = "saml_elpriser_rates_v3";
 
-  // N1-tariffer angives i praksis inkl. moms (kr./kWh), mens elafgift ligger ekskl. moms
+  // Alle satser herunder er angivet ekskl. moms (kr./kWh); moms (25 %) lægges på til allersidst
   const DEFAULT_RATES = {
     elafgift: 0.008,
     n1: {
       summer: {
-        low: 0.1098,
-        high: 0.1647,
-        peak: 0.4283
+        low: 0.0878,
+        high: 0.1318,
+        peak: 0.3426
       },
       winter: {
-        low: 0.1098,
-        high: 0.3295,
-        peak: 0.9884
+        low: 0.0878,
+        high: 0.2636,
+        peak: 0.7907
       }
     },
     vatMultiplier: 1.25
@@ -165,8 +165,7 @@
         levelName: "Lav",
         hoursText: "00–06",
         label: `N1 ${seasonName} Lav (00–06)`,
-        rateInclVat: rates.low,
-        rateExclVat: rates.low / activeRates.vatMultiplier
+        rateExclVat: rates.low
       };
     }
     if (h >= 17 && h < 21) {
@@ -177,8 +176,7 @@
         levelName: "Spids",
         hoursText: "17–21",
         label: `N1 ${seasonName} Spids (17–21)`,
-        rateInclVat: rates.peak,
-        rateExclVat: rates.peak / activeRates.vatMultiplier
+        rateExclVat: rates.peak
       };
     }
     return {
@@ -188,8 +186,7 @@
       levelName: "Høj",
       hoursText: "06–17, 21–24",
       label: `N1 ${seasonName} Høj (06–17, 21–24)`,
-      rateInclVat: rates.high,
-      rateExclVat: rates.high / activeRates.vatMultiplier
+      rateExclVat: rates.high
     };
   }
 
@@ -213,7 +210,7 @@
           levelKey: b.levelKey,
           levelName: b.levelName,
           hoursText: b.hoursText,
-          rateInclVat: activeRates.n1[s.key][b.levelKey]
+          rateExclVat: activeRates.n1[s.key][b.levelKey]
         });
       });
     });
@@ -540,9 +537,9 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
         <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
           <span style="font-weight:700;white-space:nowrap;">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
-          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText}</span>
+          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText} (ekskl. moms)</span>
         </div>
-        <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateInclVat)}</strong>
+        <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateExclVat)}</strong>
       </div>
     `;
   }
@@ -566,7 +563,7 @@
                   <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} (${item.periodText}) · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
                   <span style="font-size:10.5px;opacity:0.75;">Kl. ${item.hoursText}</span>
                 </div>
-                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateInclVat)}</strong>
+                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateExclVat)}</strong>
               </div>
             `;
           })
@@ -639,4 +636,113 @@
     const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
-      bodyEl.innerHTML = buildBreakdownHtml
+      bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
+      const inputEl = bodyEl.querySelector("#samlElafgiftInput");
+      const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
+      const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
+      const toggleN1Btn = bodyEl.querySelector("#samlToggleN1ListBtn");
+
+      inputEl?.addEventListener("focus", () => {
+        state.editingElafgift = true;
+        state.elafgiftDraft = inputEl.value;
+      });
+
+      inputEl?.addEventListener("input", () => {
+        state.editingElafgift = true;
+        state.elafgiftDraft = inputEl.value;
+      });
+
+      const applyElafgift = (ev) => {
+        if (ev) ev.stopPropagation();
+        const raw = inputEl ? inputEl.value : state.elafgiftDraft;
+        const parsed = Number(String(raw).trim().replace(",", "."));
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          if (statusEl) {
+            statusEl.style.color = "#fbbf24";
+            statusEl.textContent = "Indtast et gyldigt tal (0 eller højere).";
+          }
+          return;
+        }
+        const saved = saveElafgift(parsed);
+        state.editingElafgift = false;
+        state.elafgiftDraft = "";
+        state.todayRows = recalculateRows(state.todayRows);
+        state.tomorrowRows = recalculateRows(state.tomorrowRows);
+        renderCard();
+        renderModal();
+        const updatedStatusEl = backdrop.querySelector("#samlElafgiftStatus");
+        if (updatedStatusEl) {
+          updatedStatusEl.style.color = "#00f5d4";
+          updatedStatusEl.textContent = `Gemt: ${fmtRateKr(saved)}`;
+        }
+      };
+
+      saveBtn?.addEventListener("click", applyElafgift);
+      inputEl?.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          applyElafgift(ev);
+        }
+      });
+
+      toggleN1Btn?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.showN1ListInModal = !state.showN1ListInModal;
+        renderModal();
+      });
+    }
+  }
+
+  function renderCard() {
+    const card = findElCard();
+    if (!card) return;
+
+    ensureCalcButton(card);
+
+    const now = new Date();
+    const todayAnnotated = annotate(state.todayRows);
+    const currentRow = findCurrentRow(todayAnnotated.items, now);
+
+    const headerPriceEl = document.getElementById("elHeaderPrice");
+    if (headerPriceEl) {
+      headerPriceEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
+      headerPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
+      if (currentRow?.tier === "cheap") headerPriceEl.classList.add("price-cheap");
+      else if (currentRow?.tier === "high") headerPriceEl.classList.add("price-high");
+      else headerPriceEl.classList.add("price-mid");
+    }
+
+    const nowCardEl = document.getElementById("nowCard");
+    if (nowCardEl) {
+      nowCardEl.classList.remove("tier-cheap", "tier-mid", "tier-high");
+      if (currentRow?.tier) nowCardEl.classList.add(`tier-${currentRow.tier}`);
+    }
+
+    const nowValEl = document.getElementById("nowVal");
+    const nowSlotEl = document.getElementById("nowSlot");
+    const nowTierBadgeEl = document.getElementById("nowTierBadge");
+    if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
+    if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
+    if (nowTierBadgeEl) {
+      nowTierBadgeEl.textContent = "";
+      nowTierBadgeEl.style.display = "none";
+    }
+
+    const cheapCardEl = document.getElementById("cheapCard");
+    const midCardEl = document.getElementById("midCard");
+    const highCardEl = document.getElementById("highCard");
+    if (cheapCardEl) cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
+    if (midCardEl) midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
+    if (highCardEl) highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
+
+    const cheapValEl = document.getElementById("cheapVal");
+    const cheapSlotEl = document.getElementById("cheapSlot");
+    if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
+    if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
+
+    const midValEl = document.getElementById("midVal");
+    const midSlotEl = document.getElementById("midSlot");
+    if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
+    if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
+
+    const highValEl = document.getElementById("highVal");
