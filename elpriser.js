@@ -1,4 +1,4 @@
-// elpriser.js — SAML (ren spotpris + manuel elafgift, bevarer SAML-design)
+// elpriser.js — SAML (bevarer SAML-design + manuel elafgift)
 (() => {
   "use strict";
 
@@ -14,7 +14,6 @@
     tomorrowRows: [],
     todayKey: "",
     tomorrowKey: "",
-    activeTab: "today",
     modalOpen: false,
     lastMinuteKey: "",
     loading: false,
@@ -60,7 +59,7 @@
     return Number.isFinite(val) && val >= 0 ? val : 0;
   }
 
-  function getTotalExclVat(spotExclVat) {
+  function toTotalExclVat(spotExclVat) {
     const spot = Number(spotExclVat);
     if (!Number.isFinite(spot)) return NaN;
     return spot + getElafgiftExclVat();
@@ -73,13 +72,14 @@
       0.69, 0.65, 0.63, 0.68, 0.88, 1.18,
       1.29, 1.08, 0.86, 0.71, 0.59, 0.50
     ];
-    return profile.map((price, idx) => {
+    return profile.map((spot, idx) => {
       const start = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), idx, 0, 0);
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       return {
         start,
         end,
-        priceExclVat: price,
+        spot,
+        totalExclVat: toTotalExclVat(spot),
         isFallback: true
       };
     });
@@ -91,14 +91,18 @@
     }
     const rows = rawList
       .map((item) => {
-        const start = item?.time_start ? new Date(item.time_start) : null;
-        const end = item?.time_end ? new Date(item.time_end) : null;
-        const price = typeof item?.DKK_per_kWh === "number" ? item.DKK_per_kWh : Number(item?.DKK_per_kWh);
-        if (!start || Number.isNaN(start.getTime()) || !Number.isFinite(price)) return null;
+        const startRaw = item?.time_start || item?.HourDK || item?.hour_dk;
+        const endRaw = item?.time_end;
+        const start = startRaw ? new Date(startRaw) : null;
+        const end = endRaw ? new Date(endRaw) : null;
+        const spotRaw = item?.DKK_per_kWh ?? item?.SpotPriceDKK;
+        const spot = typeof spotRaw === "number" ? spotRaw : Number(spotRaw);
+        if (!start || Number.isNaN(start.getTime()) || !Number.isFinite(spot)) return null;
         return {
           start,
           end: end && !Number.isNaN(end.getTime()) ? end : new Date(start.getTime() + 60 * 60 * 1000),
-          priceExclVat: price,
+          spot,
+          totalExclVat: toTotalExclVat(spot),
           isFallback: false
         };
       })
@@ -125,7 +129,7 @@
       return {
         rows: fallbackRowsForDate(dateObj),
         missing: false,
-        error: err?.message || "Kunne ikke hente priser"
+        error: err?.message || "Bruger reservepriser"
       };
     }
   }
@@ -138,57 +142,86 @@
     return rows.find((r) => r.start.getHours() === currentHour) || rows[0];
   }
 
-  function classifyRows(rows) {
-    if (!rows.length) return [];
-    const totals = rows.map((r) => getTotalExclVat(r.priceExclVat));
-    const sortedPrices = [...totals].sort((a, b) => a - b);
-    const lowCut = sortedPrices[Math.floor(sortedPrices.length * 0.33)] ?? sortedPrices[0];
-    const highCut = sortedPrices[Math.floor(sortedPrices.length * 0.67)] ?? sortedPrices[sortedPrices.length - 1];
+  function annotateDay(rows) {
+    if (!Array.isArray(rows) || !rows.length) {
+      return { items: [], cheap: [], mid: [], high: [] };
+    }
+    const totals = rows.map((r) => toTotalExclVat(r.spot));
+    const sorted = [...totals].sort((a, b) => a - b);
+    const lowCut = sorted[Math.floor(sorted.length * 0.33)] ?? sorted[0];
+    const highCut = sorted[Math.floor(sorted.length * 0.67)] ?? sorted[sorted.length - 1];
 
-    return rows.map((r, idx) => {
+    const cheap = [];
+    const mid = [];
+    const high = [];
+
+    const items = rows.map((r, idx) => {
       const totalExclVat = totals[idx];
       let tier = "mid";
       let tierLabel = "Mellem";
       if (totalExclVat <= lowCut) {
-        tier = "low";
+        tier = "cheap";
         tierLabel = "Billigst";
       } else if (totalExclVat >= highCut) {
         tier = "high";
         tierLabel = "Høj";
       }
-      return { ...r, totalExclVat, tier, tierLabel };
+      const item = { ...r, totalExclVat, tier, tierLabel };
+      if (tier === "cheap") cheap.push(item);
+      else if (tier === "high") high.push(item);
+      else mid.push(item);
+      return item;
     });
+
+    return { items, cheap, mid, high };
+  }
+
+  function avgPrice(list) {
+    if (!Array.isArray(list) || !list.length) return NaN;
+    const sum = list.reduce((acc, item) => acc + item.totalExclVat, 0);
+    return sum / list.length;
+  }
+
+  function slotsText(list) {
+    if (!Array.isArray(list) || !list.length) return "–";
+    return list.map((r) => `${pad2(r.start.getHours())}`).join(", ");
+  }
+
+  function hourRowHtml(r, isNow, isPast) {
+    const tierClass = r.tier === "cheap" ? "tier-cheap" : r.tier === "high" ? "tier-high" : "tier-mid";
+    const classes = ["hour-row", tierClass];
+    if (isNow) classes.push("is-now");
+    if (isPast) classes.push("is-past");
+
+    return `
+      <div class="${classes.join(" ")}">
+        <span class="hour-time">${fmtHourRange(r.start, r.end)}</span>
+        <span class="hour-tier">${r.tierLabel}</span>
+        <strong class="hour-price">${fmtKr(r.totalExclVat, 2)}</strong>
+      </div>
+    `;
   }
 
   function findElCard() {
-    const cards = Array.from(document.querySelectorAll(".card, section, article, .box, .panel"));
-    for (const card of cards) {
-      const heading = card.querySelector("h1, h2, h3, h4, .card-title, .title");
-      if (heading && /elpriser/i.test(heading.textContent || "")) {
-        return card;
-      }
-    }
-    return null;
+    return (
+      document.getElementById("powerBox") ||
+      Array.from(document.querySelectorAll(".module, .card, section, article, .box, .panel")).find((el) => {
+        const heading = el.querySelector("h1, h2, h3, h4, .module-title, .card-title, .title");
+        return heading && /elpriser/i.test(heading.textContent || "");
+      }) ||
+      null
+    );
   }
 
   function ensureCalcButton(card) {
+    if (!card) return;
     let btn = card.querySelector("#samlCalcBtn");
     if (!btn) {
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlCalcBtn";
+      btn.className = "collapse-btn";
       btn.textContent = "Beregning";
-      btn.style.cssText = [
-        "appearance:none",
-        "border:1px solid rgba(0,245,212,0.34)",
-        "background:rgba(0,245,212,0.10)",
-        "color:#00f5d4",
-        "border-radius:9px",
-        "padding:5px 10px",
-        "font-size:11.5px",
-        "font-weight:700",
-        "cursor:pointer"
-      ].join(";");
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         state.modalOpen = true;
@@ -196,19 +229,17 @@
       });
     }
 
-    const header = card.querySelector(".card-header, .box-header, header");
-    if (header) {
-      const openBtn = header.querySelector("a, button:not(#samlCalcBtn)");
-      if (openBtn && openBtn.parentNode === header) {
-        header.insertBefore(btn, openBtn);
-      } else if (btn.parentNode !== header) {
-        header.appendChild(btn);
+    const actions = card.querySelector(".module-actions, .card-header, .box-header, header");
+    if (actions) {
+      const firstAction = actions.querySelector("a, button:not(#samlCalcBtn)");
+      if (firstAction && firstAction.parentNode === actions) {
+        actions.insertBefore(btn, firstAction);
+      } else if (btn.parentNode !== actions) {
+        actions.appendChild(btn);
       }
     } else if (btn.parentNode !== card) {
       card.insertBefore(btn, card.firstChild);
     }
-
-    return btn;
   }
 
   function ensureModal() {
@@ -267,9 +298,9 @@
     if (!row) {
       return `<p style="margin:0;font-size:13px;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>`;
     }
-    const spotExcl = row.priceExclVat;
+    const spotExcl = Number(row.spot);
     const elafgiftExcl = getElafgiftExclVat();
-    const totalExcl = getTotalExclVat(spotExcl);
+    const totalExcl = toTotalExclVat(spotExcl);
 
     return `
       <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
@@ -300,19 +331,12 @@
     if (!state.modalOpen) return;
 
     const now = new Date();
-    const currentRow = findCurrentRow(state.todayRows, now);
+    const todayAnnotated = annotateDay(state.todayRows);
+    const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
       bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
     }
-  }
-
-  function findTargetContentContainer(card) {
-    return (
-      card.querySelector("#hoursList")?.parentElement ||
-      card.querySelector(".card-body, .box-body, .content, .panel-body") ||
-      card
-    );
   }
 
   function renderCard() {
@@ -321,100 +345,96 @@
 
     ensureCalcButton(card);
 
-    const host = findTargetContentContainer(card);
-    let container = card.querySelector("#samlElpriserContent");
-    if (!container) {
-      container = document.createElement("div");
-      container.id = "samlElpriserContent";
-      host.appendChild(container);
+    const now = new Date();
+    const todayAnnotated = annotateDay(state.todayRows);
+    const currentRow = findCurrentRow(todayAnnotated.items, now);
+
+    const headerPriceEl = document.getElementById("elHeaderPrice");
+    if (headerPriceEl) {
+      headerPriceEl.textContent = currentRow ? fmtKr(currentRow.totalExclVat, 2) : "–";
+      headerPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
+      if (currentRow?.tier === "cheap") headerPriceEl.classList.add("price-cheap");
+      else if (currentRow?.tier === "high") headerPriceEl.classList.add("price-high");
+      else headerPriceEl.classList.add("price-mid");
     }
 
-    const now = new Date();
-    const currentRow = findCurrentRow(state.todayRows, now);
-    const activeRows = state.activeTab === "tomorrow" ? state.tomorrowRows : state.todayRows;
-    const classified = classifyRows(activeRows);
-    const hasTomorrow = state.tomorrowRows.length > 0;
+    const nowValEl = document.getElementById("nowVal");
+    const nowSlotEl = document.getElementById("nowSlot");
+    const nowTierBadgeEl = document.getElementById("nowTierBadge");
+    if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.totalExclVat, 2) : "–";
+    if (nowSlotEl) nowSlotEl.textContent = currentRow ? fmtHourRange(currentRow.start, currentRow.end) : "--:--";
+    if (nowTierBadgeEl) nowTierBadgeEl.textContent = currentRow ? currentRow.tierLabel : "--";
 
-    const currentTotal = currentRow ? getTotalExclVat(currentRow.priceExclVat) : NaN;
-    const currentPriceText = Number.isFinite(currentTotal) ? fmtKr(currentTotal, 2) : "–";
-    const currentRangeText = currentRow ? fmtHourRange(currentRow.start, currentRow.end) : "";
+    const cheapValEl = document.getElementById("cheapVal");
+    const cheapSlotEl = document.getElementById("cheapSlot");
+    if (cheapValEl) cheapValEl.textContent = fmtKr(avgPrice(todayAnnotated.cheap), 2);
+    if (cheapSlotEl) cheapSlotEl.textContent = slotsText(todayAnnotated.cheap);
 
-    const rowsHtml = classified
-      .map((r) => {
-        const isCurrent =
-          state.activeTab === "today" &&
-          currentRow &&
-          r.start.getTime() === currentRow.start.getTime();
-        const isPast = state.activeTab === "today" && r.end <= now && !isCurrent;
+    const midValEl = document.getElementById("midVal");
+    const midSlotEl = document.getElementById("midSlot");
+    if (midValEl) midValEl.textContent = fmtKr(avgPrice(todayAnnotated.mid), 2);
+    if (midSlotEl) midSlotEl.textContent = slotsText(todayAnnotated.mid);
 
-        const badgeBg =
-          r.tier === "low"
-            ? "rgba(16,185,129,0.16)"
-            : r.tier === "high"
-              ? "rgba(245,158,11,0.16)"
-              : "rgba(148,163,184,0.14)";
-        const badgeColor =
-          r.tier === "low"
-            ? "#34d399"
-            : r.tier === "high"
-              ? "#fbbf24"
-              : "#cbd5e1";
+    const highValEl = document.getElementById("highVal");
+    const highSlotEl = document.getElementById("highSlot");
+    if (highValEl) highValEl.textContent = fmtKr(avgPrice(todayAnnotated.high), 2);
+    if (highSlotEl) highSlotEl.textContent = slotsText(todayAnnotated.high);
 
-        const rowBg = isCurrent
-          ? "rgba(0,245,212,0.10)"
-          : "rgba(255,255,255,0.025)";
-        const rowBorder = isCurrent
-          ? "1px solid rgba(0,245,212,0.34)"
-          : "1px solid rgba(255,255,255,0.06)";
-        const opacityStyle = isPast ? "opacity:0.65;" : "";
-
-        return `
-          <div style="display:grid;grid-template-columns:84px auto 1fr;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${rowBg};border:${rowBorder};${opacityStyle}font-size:12.5px;">
-            <span style="font-variant-numeric:tabular-nums;color:rgba(238,244,255,0.85);">${fmtHourRange(r.start, r.end)}</span>
-            <span style="justify-self:start;padding:2px 8px;border-radius:999px;background:${badgeBg};color:${badgeColor};font-size:11px;font-weight:700;">${r.tierLabel}</span>
-            <strong style="justify-self:end;font-variant-numeric:tabular-nums;color:#f8fafc;">${fmtKr(r.totalExclVat, 2)}</strong>
-          </div>
-        `;
-      })
-      .join("");
-
-    container.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-top:10px;border-radius:14px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);">
-        <div>
-          <div style="font-size:11.5px;font-weight:700;letter-spacing:0.02em;color:rgba(238,244,255,0.70);">Lige nu (${AREA})</div>
-          <div style="font-size:12px;color:rgba(238,244,255,0.62);margin-top:2px;">${currentRangeText}</div>
-        </div>
-        <div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#00f5d4;">${currentPriceText}</div>
-      </div>
-
-      <div style="display:flex;gap:6px;margin-top:10px;">
-        <button type="button" data-tab="today" style="appearance:none;border:1px solid ${state.activeTab === "today" ? "rgba(0,245,212,0.42)" : "rgba(255,255,255,0.12)"};background:${state.activeTab === "today" ? "rgba(0,245,212,0.14)" : "rgba(255,255,255,0.04)"};color:${state.activeTab === "today" ? "#00f5d4" : "#cbd5e1"};border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">
-          I dag
-        </button>
-        <button type="button" data-tab="tomorrow" ${hasTomorrow ? "" : "disabled"} style="appearance:none;border:1px solid ${state.activeTab === "tomorrow" ? "rgba(0,245,212,0.42)" : "rgba(255,255,255,0.12)"};background:${state.activeTab === "tomorrow" ? "rgba(0,245,212,0.14)" : "rgba(255,255,255,0.04)"};color:${state.activeTab === "tomorrow" ? "#00f5d4" : "rgba(203,213,225,0.45)"};border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;cursor:${hasTomorrow ? "pointer" : "not-allowed"};">
-          I morgen
-        </button>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:360px;overflow-y:auto;padding-right:2px;">
-        ${rowsHtml || `<p style="margin:8px 0;font-size:12.5px;color:rgba(238,244,255,0.65);">${state.loading ? "Henter priser…" : "Ingen timepriser tilgængelige."}</p>`}
-      </div>
-
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.07);font-size:11px;color:rgba(238,244,255,0.58);">
-        <span>Opdateret: ${state.lastUpdatedAt ? fmtTimeOnly(state.lastUpdatedAt) : "–"}</span>
-        ${state.lastError ? `<span style="color:#fbbf24;">${state.lastError}</span>` : ""}
-      </div>
-    `;
-
-    container.querySelectorAll("button[data-tab]").forEach((tabBtn) => {
-      tabBtn.addEventListener("click", () => {
-        const nextTab = tabBtn.getAttribute("data-tab");
-        if (nextTab && !tabBtn.disabled) {
-          state.activeTab = nextTab;
-          renderCard();
-        }
-      });
+    const pastItems = [];
+    const activeItems = [];
+    todayAnnotated.items.forEach((r) => {
+      const isNow = now >= r.start && now < r.end;
+      const isPast = !isNow && now >= r.end;
+      if (isPast) pastItems.push(r);
+      else activeItems.push({ row: r, isNow });
     });
+
+    const pastSection = document.getElementById("pastSection");
+    const pastList = document.getElementById("pastHoursList");
+    const pastLabel = document.getElementById("pastLabel");
+    if (pastSection && pastList && pastLabel) {
+      if (pastItems.length > 0) {
+        pastSection.style.display = "block";
+        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
+        pastList.innerHTML = pastItems.map((r) => hourRowHtml(r, false, true)).join("");
+      } else {
+        pastSection.style.display = "none";
+        pastList.innerHTML = "";
+      }
+    }
+
+    const hoursListEl = document.getElementById("hoursList");
+    if (hoursListEl) {
+      hoursListEl.innerHTML = activeItems.map((item) => hourRowHtml(item.row, item.isNow, false)).join("");
+    }
+
+    const tmOverviewEl = document.getElementById("tomorrowOverview");
+    const tmListEl = document.getElementById("tomorrowHoursList");
+    if (state.tomorrowRows.length > 0) {
+      const tmAnnotated = annotateDay(state.tomorrowRows);
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `
+          <div class="tomorrow-title">I morgen</div>
+          <div>Billigst: ${fmtKr(avgPrice(tmAnnotated.cheap), 2)} · Høj: ${fmtKr(avgPrice(tmAnnotated.high), 2)}</div>
+        `;
+      }
+      if (tmListEl) {
+        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourRowHtml(r, false, false)).join("");
+      }
+    } else {
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
+      }
+      if (tmListEl) tmListEl.innerHTML = "";
+    }
+
+    const statusEl = document.getElementById("statusMsg");
+    if (statusEl) {
+      const baseText = state.loading
+        ? "Henter priser..."
+        : `Elafgift: ${fmtKr(getElafgiftExclVat(), 4)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
+      statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
+    }
 
     if (state.modalOpen) {
       renderModal();
@@ -449,10 +469,6 @@
     state.lastUpdatedAt = new Date();
     state.lastError = todayRes.error || tomorrowRes.error || "";
 
-    if (state.activeTab === "tomorrow" && !state.tomorrowRows.length) {
-      state.activeTab = "today";
-    }
-
     renderCard();
   }
 
@@ -467,6 +483,27 @@
       loadPrices(true);
     }
   }
+
+  window.samlTogglePower = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const box = document.getElementById("powerBox");
+    const btn = document.getElementById("openBtn");
+    if (!box || !btn) return;
+    const isOpen = box.classList.toggle("is-open");
+    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+    if (window.samlSelectBox) window.samlSelectBox(box);
+  };
+
+  window.samlTogglePastHours = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const wrap = document.getElementById("pastHoursWrap");
+    const arrow = document.getElementById("pastArrow");
+    if (!wrap || !arrow) return;
+    const isOpen = wrap.classList.toggle("is-open");
+    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
+  };
+
+  window.samlLoadPrices = loadPrices;
 
   function init() {
     if (state.initialized) return;
@@ -483,8 +520,6 @@
       }
     });
   }
-
-  window.samlLoadPrices = loadPrices;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
