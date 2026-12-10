@@ -1,4 +1,4 @@
-// elpriser.js — SAML (elafgift direkte i beregningsvinduet + stabil luk-knap)
+// elpriser.js — SAML (.hour-item design + elafgift direkte i beregningen + stabil luk-knap)
 (() => {
   "use strict";
 
@@ -211,17 +211,15 @@
     return list.map((r) => `${pad2(r.start.getHours())}`).join(", ");
   }
 
-  function hourRowHtml(r, isNow, isPast) {
-    const tierClass = r.tier === "cheap" ? "tier-cheap" : r.tier === "high" ? "tier-high" : "tier-mid";
-    const classes = ["hour-row", tierClass];
+  function hourCardHtml(r, isNow, isPast) {
+    const classes = ["hour-item", `tier-${r.tier}`];
     if (isNow) classes.push("is-now");
     if (isPast) classes.push("is-past");
 
     return `
       <div class="${classes.join(" ")}">
-        <span class="hour-time">${fmtHourRange(r.start, r.end)}</span>
-        <span class="hour-tier">${r.tierLabel}</span>
-        <strong class="hour-price">${fmtKr(r.totalExclVat, 2)}</strong>
+        <span>${fmtHourRange(r.start, r.end)}${isNow ? " · Nu" : ""}</span>
+        <span>${fmtKr(r.totalExclVat, 2)}</span>
       </div>
     `;
   }
@@ -471,7 +469,7 @@
       if (pastItems.length > 0) {
         pastSection.style.display = "block";
         pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-        pastList.innerHTML = pastItems.map((r) => hourRowHtml(r, false, true)).join("");
+        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
       } else {
         pastSection.style.display = "none";
         pastList.innerHTML = "";
@@ -480,7 +478,7 @@
 
     const hoursListEl = document.getElementById("hoursList");
     if (hoursListEl) {
-      hoursListEl.innerHTML = activeItems.map((item) => hourRowHtml(item.row, item.isNow, false)).join("");
+      hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
     }
 
     const tmOverviewEl = document.getElementById("tomorrowOverview");
@@ -494,7 +492,7 @@
         `;
       }
       if (tmListEl) {
-        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourRowHtml(r, false, false)).join("");
+        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
       }
     } else {
       if (tmOverviewEl) {
