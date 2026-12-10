@@ -398,20 +398,20 @@ body {
 }
 
 .now-card.tier-cheap .stat-label,
-.now-card.tier-cheap .stat-val,
-.now-card.tier-cheap .stat-slots {
+.now-card.tier-cheap .stat-slots,
+.now-card.tier-cheap .stat-sub {
   color: var(--good);
 }
 
 .now-card.tier-mid .stat-label,
-.now-card.tier-mid .stat-val,
-.now-card.tier-mid .stat-slots {
+.now-card.tier-mid .stat-slots,
+.now-card.tier-mid .stat-sub {
   color: var(--mid);
 }
 
 .now-card.tier-high .stat-label,
-.now-card.tier-high .stat-val,
-.now-card.tier-high .stat-slots {
+.now-card.tier-high .stat-slots,
+.now-card.tier-high .stat-sub {
   color: var(--high);
 }
 
