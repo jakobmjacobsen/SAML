@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem til venstre, ingen tal-pile, N1 aktuel linje + 6 satser, neutral moms-boks)
+// elpriser.js — SAML (Gem midterjusteret, ingen tal-pile, kun aktuel N1 farvet, 6 satser i neutral liste)
 (() => {
   "use strict";
 
@@ -39,8 +39,11 @@
     if (typeof raw === "number") {
       return Number.isFinite(raw) && raw >= 0 ? raw : fallback;
     }
-    const n = Number(String(raw ?? "").trim().replace(",", "."));
-    return Number.isFinite(n) && n >= 0 ? n : fallback;
+    if (typeof raw === "string" && raw.trim() !== "") {
+      const n = Number(raw.trim().replace(",", "."));
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    }
+    return fallback;
   }
 
   function normalizeRates(parsed) {
@@ -76,13 +79,16 @@
 
   function saveElafgift(newElafgift) {
     const clean = parseRateNumber(newElafgift, activeRates.elafgift);
-    activeRates = { ...activeRates, elafgift: clean };
+    activeRates = normalizeRates({
+      ...activeRates,
+      elafgift: clean
+    });
     try {
       window.localStorage?.setItem(STORAGE_KEY_RATES, JSON.stringify(activeRates));
     } catch {
       // Ignorer lagringsfejl
     }
-    return clean;
+    return activeRates.elafgift;
   }
 
   let activeRates = loadRates();
@@ -508,11 +514,9 @@
   function buildElafgiftRowHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
-          <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        </div>
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+        <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
+        <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
         <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
           <input
             id="samlElafgiftInput"
@@ -551,12 +555,14 @@
               activeN1 &&
               item.seasonKey === activeN1.seasonKey &&
               item.levelKey === activeN1.levelKey;
-            const theme = n1LevelTheme(item.levelKey);
+            const bg = isCurrent ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.025)";
+            const border = isCurrent ? "rgba(238,244,255,0.28)" : "rgba(255,255,255,0.07)";
+            const color = isCurrent ? "#eef4ff" : "rgba(238,244,255,0.82)";
             return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};${isCurrent ? "box-shadow:0 0 0 1px rgba(238,244,255,0.45);" : ""}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:${bg};border:1px solid ${border};color:${color};">
                 <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-                  <span style="font-size:11.5px;font-weight:700;white-space:nowrap;">${item.seasonName} · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
-                  <span style="font-size:10.5px;opacity:0.85;">Kl. ${item.hoursText}</span>
+                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
+                  <span style="font-size:10.5px;opacity:0.75;">Kl. ${item.hoursText}</span>
                 </div>
                 <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(item.rateInclVat)}</strong>
               </div>
