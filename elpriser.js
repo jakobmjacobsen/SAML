@@ -240,21 +240,24 @@
     if (tier === "cheap") {
       return {
         color: "#00f5d4",
-        bg: "rgba(0, 245, 212, 0.14)",
-        border: "rgba(0, 245, 212, 0.42)"
+        bg: "rgba(0, 245, 212, 0.16)",
+        border: "rgba(0, 245, 212, 0.55)",
+        shadow: "0 1px 0 rgba(0, 245, 212, 0.35)"
       };
     }
     if (tier === "high") {
       return {
         color: "#ff6b8b",
-        bg: "rgba(255, 107, 139, 0.16)",
-        border: "rgba(255, 107, 139, 0.44)"
+        bg: "rgba(255, 107, 139, 0.18)",
+        border: "rgba(255, 107, 139, 0.58)",
+        shadow: "0 1px 0 rgba(255, 107, 139, 0.35)"
       };
     }
     return {
       color: "#ffd166",
-      bg: "rgba(255, 209, 102, 0.16)",
-      border: "rgba(255, 209, 102, 0.44)"
+      bg: "rgba(255, 209, 102, 0.18)",
+      border: "rgba(255, 209, 102, 0.58)",
+      shadow: "0 1px 0 rgba(255, 209, 102, 0.35)"
     };
   }
 
@@ -267,23 +270,24 @@
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlOpenCalcBtn";
-      btn.textContent = "Beregning";
+      btn.textContent = "Beregning ↗";
+      btn.title = "Se hvordan elprisen beregnes";
       btn.addEventListener("click", openCalcModal);
     }
 
     const tierBadge = document.getElementById("nowTierBadge");
     if (tierBadge && tierBadge.parentElement) {
-      let badgeStack = document.getElementById("samlTierCalcStack");
-      if (!badgeStack) {
-        badgeStack = document.createElement("div");
-        badgeStack.id = "samlTierCalcStack";
-        badgeStack.style.cssText =
-          "display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;";
-        tierBadge.parentElement.insertBefore(badgeStack, tierBadge);
-        badgeStack.appendChild(tierBadge);
+      let badgeRow = document.getElementById("samlTierCalcRow");
+      if (!badgeRow) {
+        badgeRow = document.createElement("div");
+        badgeRow.id = "samlTierCalcRow";
+        badgeRow.style.cssText =
+          "display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;";
+        tierBadge.parentElement.insertBefore(badgeRow, tierBadge);
+        badgeRow.appendChild(tierBadge);
       }
-      if (btn.parentElement !== badgeStack) {
-        badgeStack.appendChild(btn);
+      if (btn.parentElement !== badgeRow) {
+        badgeRow.appendChild(btn);
       }
     } else if (btn.parentElement !== nowCard) {
       nowCard.appendChild(btn);
@@ -291,7 +295,7 @@
 
     const palette = getTierPalette(tier);
     btn.style.cssText =
-      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;`;
+      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;`;
   }
 
   function applyRatesCollapseState() {
