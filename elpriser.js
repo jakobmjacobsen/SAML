@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem til venstre, ingen tal-pile, tallene pænt under hinanden)
+// elpriser.js — SAML (Gem-knap centreret i midten på Elafgift-linjen)
 (() => {
   "use strict";
 
@@ -372,12 +372,10 @@
   function buildElafgiftRowHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
-          <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+        <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
+        <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;justify-self:center;">Gem</button>
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0;">
           <input
             id="samlElafgiftInput"
             type="text"
@@ -386,7 +384,7 @@
             aria-label="Elafgift i kr. pr. kWh"
             style="width:74px;padding:2px 4px;border-radius:6px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
           />
-          <span style="margin-left:4px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
+          <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">kr.</strong>
         </div>
       </div>
     `;
@@ -509,189 +507,4 @@
     const nowCardEl = document.getElementById("nowCard");
     if (nowCardEl) {
       nowCardEl.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      if (currentRow?.tier) nowCardEl.classList.add(`tier-${currentRow.tier}`);
-    }
-
-    const nowValEl = document.getElementById("nowVal");
-    const nowSlotEl = document.getElementById("nowSlot");
-    const nowTierBadgeEl = document.getElementById("nowTierBadge");
-    if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
-    if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
-    if (nowTierBadgeEl) {
-      nowTierBadgeEl.textContent = "";
-      nowTierBadgeEl.style.display = "none";
-    }
-
-    const cheapCardEl = document.getElementById("cheapCard");
-    const midCardEl = document.getElementById("midCard");
-    const highCardEl = document.getElementById("highCard");
-    if (cheapCardEl) cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
-    if (midCardEl) midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
-    if (highCardEl) highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
-
-    const cheapValEl = document.getElementById("cheapVal");
-    const cheapSlotEl = document.getElementById("cheapSlot");
-    if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
-    if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
-
-    const midValEl = document.getElementById("midVal");
-    const midSlotEl = document.getElementById("midSlot");
-    if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
-    if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
-
-    const highValEl = document.getElementById("highVal");
-    const highSlotEl = document.getElementById("highSlot");
-    if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
-    if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
-
-    const pastItems = [];
-    const activeItems = [];
-    todayAnnotated.items.forEach((r) => {
-      const isNow = now >= r.start && now < r.end;
-      const isPast = !isNow && now >= r.end;
-      if (isPast) pastItems.push(r);
-      else activeItems.push({ row: r, isNow });
-    });
-
-    const pastSection = document.getElementById("pastSection");
-    const pastList = document.getElementById("pastHoursList");
-    const pastLabel = document.getElementById("pastLabel");
-    if (pastSection && pastList && pastLabel) {
-      if (pastItems.length > 0) {
-        pastSection.style.display = "block";
-        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-      } else {
-        pastSection.style.display = "none";
-        pastList.innerHTML = "";
-      }
-    }
-
-    const hoursListEl = document.getElementById("hoursList");
-    if (hoursListEl) {
-      hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
-    }
-
-    const tmOverviewEl = document.getElementById("tomorrowOverview");
-    const tmListEl = document.getElementById("tomorrowHoursList");
-    if (state.tomorrowRows.length > 0) {
-      const tmAnnotated = annotate(state.tomorrowRows);
-      if (tmOverviewEl) {
-        tmOverviewEl.innerHTML = `
-          <div class="tomorrow-title">I morgen</div>
-          <div class="tomorrow-tiers">
-            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
-            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
-            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
-          </div>
-        `;
-      }
-      if (tmListEl) {
-        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
-      }
-    } else {
-      if (tmOverviewEl) {
-        tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
-      }
-      if (tmListEl) tmListEl.innerHTML = "";
-    }
-
-    const statusEl = document.getElementById("statusMsg");
-    if (statusEl) {
-      const baseText = state.loading
-        ? "Henter priser..."
-        : `Elafgift: ${fmtRateKr(activeRates.elafgift)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
-      statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
-    }
-
-    if (state.modalOpen && !state.editingElafgift) {
-      renderModal();
-    }
-  }
-
-  async function loadPrices(force = false) {
-    const now = new Date();
-    const todayKey = toDayKey(now);
-    const tomorrowDate = addDays(now, 1);
-    const tomorrowKey = toDayKey(tomorrowDate);
-
-    if (!force && state.todayKey === todayKey && state.todayRows.length && state.tomorrowKey === tomorrowKey) {
-      renderCard();
-      return;
-    }
-
-    state.loading = true;
-    state.lastError = "";
-    renderCard();
-
-    const [todayRes, tomorrowRes] = await Promise.all([
-      fetchDay(now),
-      fetchDay(tomorrowDate)
-    ]);
-
-    state.todayKey = todayKey;
-    state.tomorrowKey = tomorrowKey;
-    state.todayRows = todayRes.rows;
-    state.tomorrowRows = tomorrowRes.missing ? [] : tomorrowRes.rows;
-    state.loading = false;
-    state.lastUpdatedAt = new Date();
-    state.lastError = todayRes.error || tomorrowRes.error || "";
-
-    renderCard();
-  }
-
-  function tickMinute() {
-    const now = new Date();
-    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    if (minuteKey !== state.lastMinuteKey) {
-      state.lastMinuteKey = minuteKey;
-      renderCard();
-    }
-    if (toDayKey(now) !== state.todayKey) {
-      loadPrices(true);
-    }
-  }
-
-  window.samlTogglePower = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const box = document.getElementById("powerBox");
-    const btn = document.getElementById("openBtn");
-    if (!box || !btn) return;
-    const isOpen = box.classList.toggle("is-open");
-    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    if (window.samlSelectBox) window.samlSelectBox(box);
-  };
-
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = loadPrices;
-
-  function init() {
-    if (state.initialized) return;
-    state.initialized = true;
-
-    loadPrices(true);
-    setInterval(tickMinute, 15 * 1000);
-    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        tickMinute();
-        loadPrices(false);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+      if (currentRow?.tier)
