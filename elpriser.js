@@ -9,6 +9,7 @@
   let firestoreHydratedOnce = false;
 
   const STORAGE_KEY = "saml_elpriser_rates_v1";
+  const SOURCE_MODE_KEY = "saml_elpriser_rate_source_v1";
 
   // N1-satserne er angivet inkl. 25 % moms (som i N1's prisoversigt, f.eks. 0,3295 kr. for Vinter Høj).
   // Elafgift, energinet og vindstoedSpotFee er angivet ekskl. moms.
@@ -79,6 +80,25 @@
     };
   }
 
+  function loadRateSourceMode() {
+    try {
+      const m = localStorage.getItem(SOURCE_MODE_KEY);
+      return m === "local" ? "local" : "firestore";
+    } catch {
+      return "firestore";
+    }
+  }
+
+  let rateSourceMode = loadRateSourceMode();
+
+  function setRateSourceMode(mode) {
+    rateSourceMode = mode === "local" ? "local" : "firestore";
+    try {
+      localStorage.setItem(SOURCE_MODE_KEY, rateSourceMode);
+    } catch {}
+    syncSourceSelectUi();
+  }
+
   function loadRates() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -91,11 +111,17 @@
 
   let activeRates = loadRates();
 
-  function syncRatesToFirestore(ratesObj) {
-    if (!window.samlFirestore || typeof window.samlFirestore.saveSharedPatch !== "function") return;
+  function hasAuthenticatedFirestore() {
+    if (!window.samlFirestore || typeof window.samlFirestore.saveSharedPatch !== "function") return false;
     if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function" && !window.samlAuth.getCurrentUser()) {
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function syncRatesToFirestore(ratesObj) {
+    if (rateSourceMode !== "firestore") return;
+    if (!hasAuthenticatedFirestore()) return;
     window.samlFirestore.saveSharedPatch({ elpriserRates: ratesObj }).catch(() => {});
   }
 
@@ -106,7 +132,7 @@
     } catch {
       // Ignorer hvis localStorage ikke er tilgængelig
     }
-    if (!options.skipFirestore) {
+    if (!options.skipFirestore && rateSourceMode === "firestore") {
       syncRatesToFirestore(activeRates);
     }
   }
@@ -392,52 +418,103 @@
     el.style.color = isError ? "#ff8fa3" : "#00f5d4";
   }
 
+  function syncSourceSelectUi() {
+    const sel = document.getElementById("samlRateSourceSelect");
+    if (sel && sel.value !== rateSourceMode) {
+      sel.value = rateSourceMode;
+    }
+  }
+
+  function parseSeasonLevelsFromRecord(rec) {
+    if (!rec || typeof rec !== "object") return null;
+    const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
+    const priceCols = Array.from({ length: 24 }, (_, h) => `Price${h + 1}`);
+    const rawVals = hourCols.every((c) => c in rec)
+      ? hourCols.map((c) => Number(rec[c]))
+      : priceCols.map((c) => Number(rec[c]));
+
+    const valid = rawVals.filter((v) => typeof v === "number" && !isNaN(v) && v > 0);
+    if (valid.length < 24) return null;
+
+    const sortedUnique = Array.from(new Set(valid.map((v) => Number(v.toFixed(4))))).sort((a, b) => a - b);
+    if (!sortedUnique.length) return null;
+
+    const low = sortedUnique[0];
+    const peak = sortedUnique[sortedUnique.length - 1];
+    const high = sortedUnique.length >= 3
+      ? sortedUnique[Math.floor(sortedUnique.length / 2)]
+      : sortedUnique.length === 2
+        ? sortedUnique[0]
+        : low;
+
+    return {
+      low: Number(low.toFixed(4)),
+      high: Number(high.toFixed(4)),
+      peak: Number(peak.toFixed(4))
+    };
+  }
+
+  async function fetchSeasonRatesFromEds(isoStart) {
+    const filter = JSON.stringify({
+      ChargeOwner: ["N1 A/S"],
+      ChargeTypeDescription: ["Nettarif C"]
+    });
+    const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoStart)}&filter=${encodeURIComponent(filter)}&limit=50`;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const records = Array.isArray(data?.records) ? data.records : [];
+    for (const rec of records) {
+      const levels = parseSeasonLevelsFromRecord(rec);
+      if (levels) return levels;
+    }
+    return null;
+  }
+
   async function fetchLiveRatesFromWeb() {
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
     const isoToday = `${y}-${m}-${d}T00:00`;
+    const isoSummer = `${y}-07-01T00:00`;
+    const isoWinter = `${y}-12-01T00:00`;
 
-    const next = cloneDefaultRates();
-    let anyUpdated = false;
+    const next = JSON.parse(JSON.stringify(activeRates));
+    const updatedSeasons = [];
 
     try {
-      const url = `https://api.energidataservice.dk/dataset/DatahubPricelist?start=${encodeURIComponent(isoToday)}&filter=${encodeURIComponent(JSON.stringify({ ChargeOwner: ["N1 A/S"], ChargeTypeDescription: ["Nettarif C"] }))}&limit=200`;
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const records = Array.isArray(data?.records) ? data.records : [];
-        if (records.length > 0) {
-          const rec = records[0];
-          const hourCols = Array.from({ length: 24 }, (_, h) => `Hour${h + 1}`);
-          const hourVals = hourCols
-            .map((col) => Number(rec[col]))
-            .filter((val) => typeof val === "number" && !isNaN(val));
+      const isWinter = isWinterSeason(now);
+      const primaryLevels = await fetchSeasonRatesFromEds(isoToday);
+      if (primaryLevels) {
+        if (isWinter) next.n1.winter = primaryLevels;
+        else next.n1.summer = primaryLevels;
+        updatedSeasons.push(isWinter ? "Vinter" : "Sommer");
+      }
 
-          if (hourVals.length === 24) {
-            const low = Math.min(...hourVals);
-            const peak = Math.max(...hourVals);
-            const midCandidates = hourVals.filter((v) => v !== low && v !== peak);
-            const high = midCandidates.length ? midCandidates[0] : low;
-            const isWinter = isWinterSeason(now);
-            const targetSeason = isWinter ? next.n1.winter : next.n1.summer;
-            targetSeason.low = Number(low.toFixed(4));
-            targetSeason.high = Number(high.toFixed(4));
-            targetSeason.peak = Number(peak.toFixed(4));
-            anyUpdated = true;
-          }
+      if (!updatedSeasons.includes("Sommer")) {
+        const sumLevels = await fetchSeasonRatesFromEds(isoSummer);
+        if (sumLevels) {
+          next.n1.summer = sumLevels;
+          updatedSeasons.push("Sommer");
+        }
+      }
+
+      if (!updatedSeasons.includes("Vinter")) {
+        const winLevels = await fetchSeasonRatesFromEds(isoWinter);
+        if (winLevels) {
+          next.n1.winter = winLevels;
+          updatedSeasons.push("Vinter");
         }
       }
     } catch {
-      // Falder tilbage til håndtering nedenfor hvis API ikke er tilgængelig
+      // Håndteres via statusbesked uden at kaste unødvendig fejl
     }
 
-    if (!anyUpdated) {
-      throw new Error("Kunne ikke hente nye satser automatisk lige nu — du kan rette tallene direkte i felterne og klikke Opdater nettarif og afgift.");
-    }
-
-    return next;
+    return {
+      rates: next,
+      updatedSeasons
+    };
   }
 
   function setVal(id, v) {
@@ -465,6 +542,7 @@
   function ensureRateControls() {
     if (document.getElementById("samlRatePanel")) {
       syncInputsFromRates(activeRates);
+      syncSourceSelectUi();
       applyRatesCollapseState();
       return;
     }
@@ -492,6 +570,8 @@
       "font-size:10px;line-height:1.15;color:rgba(235,242,255,0.78);text-align:center;white-space:nowrap;width:100%;";
     const inputStyle =
       "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;text-align:center;";
+    const selectStyle =
+      "padding:4px 8px;border-radius:8px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.9);color:#f3f7ff;font-size:11.5px;font-weight:600;outline:none;cursor:pointer;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
     const secondaryBtnStyle =
@@ -500,9 +580,15 @@
       "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
     panel.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <span style="font-weight:700;color:#eef4ff;">Satser</span>
-        <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Opdater satser</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <select id="samlRateSourceSelect" aria-label="Database og kilde for satser" style="${selectStyle}">
+            <option value="firestore">Database (Firestore)</option>
+            <option value="local">Kun denne enhed</option>
+          </select>
+          <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Opdater satser</button>
+        </div>
       </div>
 
       <div id="samlRateBody" style="display:none;margin-top:10px;">
@@ -563,7 +649,22 @@
 
     host.appendChild(panel);
     syncInputsFromRates(activeRates);
+    syncSourceSelectUi();
     applyRatesCollapseState();
+
+    document.getElementById("samlRateSourceSelect")?.addEventListener("change", (ev) => {
+      ev.stopPropagation();
+      const chosen = ev.target?.value === "local" ? "local" : "firestore";
+      setRateSourceMode(chosen);
+      if (chosen === "firestore") {
+        firestoreHydratedOnce = false;
+        bindFirestoreRatesSync();
+        syncRatesToFirestore(activeRates);
+        setRateFeedback("Kilde sat til Database (Firestore).", false);
+      } else {
+        setRateFeedback("Kilde sat til Kun denne enhed (lokal).", false);
+      }
+    });
 
     document.getElementById("samlToggleRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -578,15 +679,20 @@
         fetchBtn.disabled = true;
         fetchBtn.textContent = "Henter...";
       }
-      setRateFeedback("Henter gældende satser...", false);
+      setRateFeedback("Tjekker tilgængelige satser...", false);
       try {
-        const fetched = await fetchLiveRatesFromWeb();
-        saveRates(fetched);
-        syncInputsFromRates(fetched);
-        setRateFeedback("Satser hentet og gemt på SAML.", false);
-        window.samlLoadPrices();
-      } catch (err) {
-        setRateFeedback(err instanceof Error ? err.message : "Kunne ikke hente satser.", true);
+        const result = await fetchLiveRatesFromWeb();
+        if (result.updatedSeasons.length > 0) {
+          saveRates(result.rates);
+          syncInputsFromRates(activeRates);
+          const targetLabel = rateSourceMode === "firestore" ? "database og enhed" : "denne enhed";
+          setRateFeedback(`Opdaterede ${result.updatedSeasons.join(" og ")} i ${targetLabel}.`, false);
+          window.samlLoadPrices();
+        } else {
+          setRateFeedback("Ingen nye satser fundet fra ekstern kilde — nuværende satser er bevaret.", false);
+        }
+      } catch {
+        setRateFeedback("Ingen nye satser fundet fra ekstern kilde — nuværende satser er bevaret.", false);
       } finally {
         if (fetchBtn) {
           fetchBtn.disabled = false;
@@ -616,13 +722,15 @@
       next.n1.summer.peak = readNum("rateSumPeak", activeRates.n1.summer.peak);
       saveRates(next);
       syncInputsFromRates(next);
-      setRateFeedback("Satser gemt på SAML.", false);
+      const targetLabel = rateSourceMode === "firestore" ? "Firestore-database" : "denne enhed";
+      setRateFeedback(`Satser gemt i ${targetLabel}.`, false);
       window.samlLoadPrices();
     });
   }
 
   function applyFirestoreRatesSnapshot(data) {
     if (!data || typeof data !== "object") return;
+    if (rateSourceMode !== "firestore") return;
     if (data.elpriserRates && typeof data.elpriserRates === "object") {
       const remoteRates = normalizeRates(data.elpriserRates);
       if (JSON.stringify(remoteRates) !== JSON.stringify(activeRates)) {
@@ -647,7 +755,7 @@
         ? window.samlAuth.getCurrentUser()
         : null;
 
-    if (!user || !window.samlFirestore) {
+    if (!user || !window.samlFirestore || rateSourceMode !== "firestore") {
       firestoreHydratedOnce = false;
       return;
     }
