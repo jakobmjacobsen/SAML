@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -81,50 +81,11 @@
       gap: 12px;
       width: 100%;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      min-width: 0;
-    }
     .header-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
-    }
-    .user-badge {
-      display: none;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(20, 27, 48, 0.85);
-      color: var(--text, #f3f6ff);
-    }
-    .user-badge::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: currentColor;
-      flex-shrink: 0;
-    }
-    .user-badge.is-user-mine {
-      border-color: rgba(86, 178, 255, 0.44);
-      background: rgba(86, 178, 255, 0.14);
-      color: #8ccbff;
-    }
-    .user-badge.is-user-heidi {
-      border-color: rgba(255, 107, 138, 0.44);
-      background: rgba(255, 107, 138, 0.14);
-      color: #ffa3b7;
     }
     .logout-btn {
       padding: 6px 12px;
@@ -161,9 +122,27 @@
   <div id="samlApp" class="app" style="display: none;">
     <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
       <div class="header-row">
-        <div class="brand">
+        <div class="brand" onclick="event.stopPropagation()">
           <h1>SAML</h1>
-          <span id="currentUserBadge" class="user-badge" aria-live="polite"></span>
+          <button
+            type="button"
+            id="currentUserBadge"
+            class="user-badge"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="userColorPopover"
+            title="Vælg din brugerfarve"
+            onclick="samlToggleColorPopover(event)"
+          ></button>
+          <div
+            id="userColorPopover"
+            class="user-color-popover"
+            role="dialog"
+            aria-label="Vælg brugerfarve"
+          >
+            <div class="user-color-popover-title">Vælg din brugerfarve</div>
+            <div id="userColorSwatches" class="user-color-swatches"></div>
+          </div>
         </div>
         <div class="header-actions">
           <button
@@ -333,13 +312,40 @@
             <button type="submit" class="shop-add-btn">Tilføj</button>
           </form>
 
+          <div id="shopSuggestions" class="shop-suggestions" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+            <div class="shop-suggestions-head">
+              <span id="shopSuggestCount">Forslag (0)</span>
+              <button
+                type="button"
+                id="shopSuggestToggle"
+                class="shop-suggest-toggle"
+                onclick="samlToggleSuggestions(event)"
+              >Skjul</button>
+            </div>
+            <div id="shopSuggestChips" class="shop-suggest-chips"></div>
+          </div>
+
           <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
+
+          <div id="shopImportBox" class="shop-import-box is-hidden" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+            <input
+              id="shopImportInput"
+              class="shop-input"
+              type="text"
+              placeholder="Indsæt modtaget liste-kode (SAML_LISTE:...)..."
+              autocomplete="off"
+            />
+          </div>
 
           <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <span id="shopStatus"></span>
-            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
-              Ryd krydsede
-            </button>
+            <div class="shop-footer-actions">
+              <button type="button" class="shop-sync-btn" onclick="samlSendShopList(event)">Send liste</button>
+              <button type="button" class="shop-sync-btn" onclick="samlFetchShopList(event)">Hent liste</button>
+              <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+                Ryd krydsede
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -348,6 +354,275 @@
 
   <script>
     const ORDER_KEY = "saml_box_order_v1";
+    const USER_COLORS_KEY = "saml_user_colors_v1";
+
+    const USER_COLOR_PALETTE = {
+      blue: {
+        id: "blue",
+        label: "Blå",
+        swatch: "#56b2ff",
+        text: "#8ccbff",
+        qty: "#7cc4ff",
+        bg: "rgba(86, 178, 255, 0.14)",
+        itemBg: "rgba(86, 178, 255, 0.13)",
+        border: "rgba(86, 178, 255, 0.44)",
+        glow: "rgba(86, 178, 255, 0.28)"
+      },
+      rose: {
+        id: "rose",
+        label: "Rød / Rosa",
+        swatch: "#ff6b8a",
+        text: "#ffa3b7",
+        qty: "#ff94ab",
+        bg: "rgba(255, 107, 138, 0.14)",
+        itemBg: "rgba(255, 107, 138, 0.13)",
+        border: "rgba(255, 107, 138, 0.44)",
+        glow: "rgba(255, 107, 138, 0.28)"
+      },
+      green: {
+        id: "green",
+        label: "Grøn",
+        swatch: "#2ee59d",
+        text: "#79f2c2",
+        qty: "#63eab5",
+        bg: "rgba(46, 229, 157, 0.14)",
+        itemBg: "rgba(46, 229, 157, 0.12)",
+        border: "rgba(46, 229, 157, 0.42)",
+        glow: "rgba(46, 229, 157, 0.28)"
+      },
+      purple: {
+        id: "purple",
+        label: "Lilla",
+        swatch: "#b388ff",
+        text: "#d3b8ff",
+        qty: "#c5a3ff",
+        bg: "rgba(179, 136, 255, 0.15)",
+        itemBg: "rgba(179, 136, 255, 0.13)",
+        border: "rgba(179, 136, 255, 0.44)",
+        glow: "rgba(179, 136, 255, 0.28)"
+      },
+      gold: {
+        id: "gold",
+        label: "Rav / Guld",
+        swatch: "#ffd166",
+        text: "#ffe29c",
+        qty: "#ffd980",
+        bg: "rgba(255, 209, 102, 0.14)",
+        itemBg: "rgba(255, 209, 102, 0.12)",
+        border: "rgba(255, 209, 102, 0.44)",
+        glow: "rgba(255, 209, 102, 0.28)"
+      }
+    };
+
+    let cachedUserColors = {};
+    const colorListeners = new Set();
+
+    function readLocalUserColors() {
+      try {
+        const raw = localStorage.getItem(USER_COLORS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function writeLocalUserColors(mapObj) {
+      try {
+        localStorage.setItem(USER_COLORS_KEY, JSON.stringify(mapObj));
+      } catch {}
+    }
+
+    cachedUserColors = readLocalUserColors();
+
+    function getUserKey(user) {
+      if (!user) return "";
+      const email = String(user.email || "").trim().toLowerCase();
+      if (email) return email;
+      return String(user.uid || "").trim();
+    }
+
+    function getDefaultColorIdForUser(user) {
+      const email = String(user && user.email ? user.email : "").trim().toLowerCase();
+      const name = String(user && user.displayName ? user.displayName : "").trim().toLowerCase();
+      if (email.includes("heidi") || name.includes("heidi")) return "rose";
+      return "blue";
+    }
+
+    function getColorPaletteEntry(colorId) {
+      const key = String(colorId || "").trim().toLowerCase();
+      return USER_COLOR_PALETTE[key] || USER_COLOR_PALETTE.blue;
+    }
+
+    function formatUserName(user) {
+      if (!user) return "";
+      const rawName = String(user.displayName || "").trim();
+      if (rawName) {
+        return rawName.charAt(0).toUpperCase() + rawName.slice(1);
+      }
+      const email = String(user.email || "").trim();
+      if (email) {
+        const prefix = email.split("@")[0];
+        return prefix.charAt(0).toUpperCase() + prefix.slice(1);
+      }
+      return "Bruger";
+    }
+
+    function getUserColorId(userOrKey) {
+      if (!userOrKey) return "blue";
+      if (typeof userOrKey === "string") {
+        const cleanKey = userOrKey.trim().toLowerCase();
+        if (cachedUserColors[cleanKey]) {
+          return getColorPaletteEntry(cachedUserColors[cleanKey]).id;
+        }
+        return cleanKey.includes("heidi") ? "rose" : "blue";
+      }
+      const key = getUserKey(userOrKey);
+      if (key && cachedUserColors[key]) {
+        return getColorPaletteEntry(cachedUserColors[key]).id;
+      }
+      return getDefaultColorIdForUser(userOrKey);
+    }
+
+    function notifyColorListeners() {
+      colorListeners.forEach((fn) => {
+        try {
+          fn(cachedUserColors);
+        } catch {}
+      });
+    }
+
+    function renderColorSwatches(activeColorId) {
+      const swatchesEl = document.getElementById("userColorSwatches");
+      if (!swatchesEl) return;
+
+      swatchesEl.innerHTML = Object.values(USER_COLOR_PALETTE)
+        .map(
+          (entry) => `
+            <button
+              type="button"
+              class="user-color-swatch${entry.id === activeColorId ? " is-selected" : ""}"
+              style="--swatch-color: ${entry.swatch};"
+              title="${entry.label}"
+              aria-label="Vælg farven ${entry.label}"
+              onclick="samlSelectUserColor('${entry.id}', event)"
+            ></button>
+          `
+        )
+        .join("");
+    }
+
+    function updateHeaderUserBadge(user) {
+      const badgeEl = document.getElementById("currentUserBadge");
+      const popoverEl = document.getElementById("userColorPopover");
+      if (!badgeEl) return;
+
+      if (!user) {
+        badgeEl.textContent = "";
+        badgeEl.style.display = "none";
+        if (popoverEl) popoverEl.classList.remove("is-open");
+        badgeEl.setAttribute("aria-expanded", "false");
+        return;
+      }
+
+      const colorId = getUserColorId(user);
+      const palette = getColorPaletteEntry(colorId);
+
+      badgeEl.textContent = formatUserName(user);
+      badgeEl.style.setProperty("--user-color-border", palette.border);
+      badgeEl.style.setProperty("--user-color-bg", palette.bg);
+      badgeEl.style.setProperty("--user-color-text", palette.text);
+      badgeEl.style.setProperty("--user-color-glow", palette.glow);
+      badgeEl.style.display = "inline-flex";
+
+      renderColorSwatches(colorId);
+    }
+
+    window.samlToggleColorPopover = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const popoverEl = document.getElementById("userColorPopover");
+      const badgeEl = document.getElementById("currentUserBadge");
+      if (!popoverEl) return;
+      const isOpen = popoverEl.classList.toggle("is-open");
+      if (badgeEl) badgeEl.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    };
+
+    window.samlSelectUserColor = async function (colorId, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const user = window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+        ? window.samlAuth.getCurrentUser()
+        : null;
+      if (!user) return;
+
+      const key = getUserKey(user);
+      if (!key) return;
+
+      const validEntry = getColorPaletteEntry(colorId);
+      cachedUserColors = {
+        ...cachedUserColors,
+        [key]: validEntry.id
+      };
+      writeLocalUserColors(cachedUserColors);
+      updateHeaderUserBadge(user);
+      notifyColorListeners();
+
+      const popoverEl = document.getElementById("userColorPopover");
+      const badgeEl = document.getElementById("currentUserBadge");
+      if (popoverEl) popoverEl.classList.remove("is-open");
+      if (badgeEl) badgeEl.setAttribute("aria-expanded", "false");
+
+      if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
+        try {
+          await window.samlFirestore.saveSharedPatch({
+            userColors: cachedUserColors
+          });
+        } catch {}
+      }
+    };
+
+    document.addEventListener("click", (ev) => {
+      const popoverEl = document.getElementById("userColorPopover");
+      const badgeEl = document.getElementById("currentUserBadge");
+      if (!popoverEl || !popoverEl.classList.contains("is-open")) return;
+      const target = ev.target;
+      if (
+        (popoverEl && popoverEl.contains(target)) ||
+        (badgeEl && badgeEl.contains(target))
+      ) {
+        return;
+      }
+      popoverEl.classList.remove("is-open");
+      if (badgeEl) badgeEl.setAttribute("aria-expanded", "false");
+    });
+
+    window.samlUserTheme = {
+      getPaletteEntry: getColorPaletteEntry,
+      getUserColorId,
+      getUserKey,
+      formatUserName,
+      setUserColorsFromRemote(remoteMap) {
+        if (!remoteMap || typeof remoteMap !== "object") return;
+        const merged = { ...cachedUserColors };
+        Object.entries(remoteMap).forEach(([k, v]) => {
+          if (k && v) {
+            merged[String(k).trim().toLowerCase()] = getColorPaletteEntry(v).id;
+          }
+        });
+        cachedUserColors = merged;
+        writeLocalUserColors(cachedUserColors);
+        const currentUser = window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+          ? window.samlAuth.getCurrentUser()
+          : null;
+        if (currentUser) {
+          updateHeaderUserBadge(currentUser);
+        }
+        notifyColorListeners();
+      },
+      onUserColorsChange(fn) {
+        colorListeners.add(fn);
+        return () => colorListeners.delete(fn);
+      }
+    };
 
     window.samlSelectBox = function (el) {
       document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
@@ -531,42 +806,6 @@
       } catch {}
     };
 
-    function formatUserDisplay(user) {
-      if (!user) return { text: "", roleClass: "" };
-      const email = String(user.email || "").trim();
-      const lowerEmail = email.toLowerCase();
-      const rawName = String(user.displayName || "").trim();
-      const lowerName = rawName.toLowerCase();
-
-      if (lowerEmail.includes("heidi") || lowerName.includes("heidi")) {
-        return { text: "Heidi", roleClass: "is-user-heidi" };
-      }
-
-      const base = rawName || (email ? email.split("@")[0] : "Bruger");
-      const formattedName = base.charAt(0).toUpperCase() + base.slice(1);
-      return { text: formattedName, roleClass: "is-user-mine" };
-    }
-
-    function updateHeaderUserBadge(user) {
-      const badgeEl = document.getElementById("currentUserBadge");
-      if (!badgeEl) return;
-
-      badgeEl.classList.remove("is-user-mine", "is-user-heidi");
-
-      if (!user) {
-        badgeEl.textContent = "";
-        badgeEl.style.display = "none";
-        return;
-      }
-
-      const info = formatUserDisplay(user);
-      badgeEl.textContent = info.text;
-      if (info.roleClass) {
-        badgeEl.classList.add(info.roleClass);
-      }
-      badgeEl.style.display = "inline-flex";
-    }
-
     function setAuthenticatedUi(user) {
       const gateEl = document.getElementById("authGate");
       const appEl = document.getElementById("samlApp");
@@ -591,6 +830,9 @@
               localStorage.setItem(ORDER_KEY, JSON.stringify(data.boxOrder));
             } catch {}
           }
+          if (data.userColors && window.samlUserTheme && typeof window.samlUserTheme.setUserColorsFromRemote === "function") {
+            window.samlUserTheme.setUserColorsFromRemote(data.userColors);
+          }
         });
       } else {
         if (appEl) appEl.style.display = "none";
@@ -605,7 +847,7 @@
     });
   </script>
 
-  <script src="elpriser.js?v=25"></script>
-  <script src="indkoebsliste.js?v=25"></script>
+  <script src="elpriser.js?v=26"></script>
+  <script src="indkoebsliste.js?v=26"></script>
 </body>
 </html>
