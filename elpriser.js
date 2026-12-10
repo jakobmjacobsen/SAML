@@ -1,4 +1,4 @@
-// elpriser.js — SAML (fuld forbrugerberegning + redigerbar elafgift i beregning + stabil luk-knap)
+// elpriser.js — SAML (kun spotpris + elafgift + 25 % moms, redigerbar i beregning)
 (() => {
   "use strict";
 
@@ -6,45 +6,26 @@
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
   const STORAGE_KEY_RATES = "saml_elpriser_rates_v1";
 
-  const DEFAULT_RATES_EXCL_VAT = {
+  const DEFAULT_RATES = {
     elafgift: 0.008,
-    energinet: 0.115,
-    vindstoedSpotFee: 0.0,
-    n1: {
-      summer: { low: 0.1098, high: 0.1647, peak: 0.4283 },
-      winter: { low: 0.1098, high: 0.3295, peak: 0.9884 }
-    },
     vatMultiplier: 1.25
   };
 
   function cloneDefaultRates() {
-    return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
+    return { ...DEFAULT_RATES };
   }
 
   function normalizeRates(parsed) {
     const base = cloneDefaultRates();
     if (!parsed || typeof parsed !== "object") return base;
-    const parseNum = (v, fb) => {
-      const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
-      return Number.isFinite(n) && n >= 0 ? n : fb;
-    };
+    const rawElafgift =
+      typeof parsed.elafgift === "number"
+        ? parsed.elafgift
+        : Number(String(parsed.elafgift ?? "").replace(",", "."));
+    const elafgift = Number.isFinite(rawElafgift) && rawElafgift >= 0 ? rawElafgift : base.elafgift;
     return {
-      elafgift: parseNum(parsed.elafgift, base.elafgift),
-      energinet: parseNum(parsed.energinet, base.energinet),
-      vindstoedSpotFee: parseNum(parsed.vindstoedSpotFee, base.vindstoedSpotFee),
-      n1: {
-        summer: {
-          low: parseNum(parsed.n1?.summer?.low, base.n1.summer.low),
-          high: parseNum(parsed.n1?.summer?.high, base.n1.summer.high),
-          peak: parseNum(parsed.n1?.summer?.peak, base.n1.summer.peak)
-        },
-        winter: {
-          low: parseNum(parsed.n1?.winter?.low, base.n1.winter.low),
-          high: parseNum(parsed.n1?.winter?.high, base.n1.winter.high),
-          peak: parseNum(parsed.n1?.winter?.peak, base.n1.winter.peak)
-        }
-      },
-      vatMultiplier: 1.25
+      elafgift,
+      vatMultiplier: base.vatMultiplier
     };
   }
 
@@ -58,8 +39,8 @@
     }
   }
 
-  function saveElafgiftToRates(newElafgift) {
-    const clean = normalizeRates({ ...activeRates, elafgift: newElafgift }).elafgift;
+  function saveElafgift(newElafgift) {
+    const clean = normalizeRates({ elafgift: newElafgift }).elafgift;
     activeRates = { ...activeRates, elafgift: clean };
     try {
       window.localStorage?.setItem(STORAGE_KEY_RATES, JSON.stringify(activeRates));
@@ -98,14 +79,6 @@
     return copy;
   }
 
-  function fmtHourRange(startDate, endDate) {
-    const s = `${pad2(startDate.getHours())}:${pad2(startDate.getMinutes())}`;
-    const e = endDate
-      ? `${pad2(endDate.getHours())}:${pad2(endDate.getMinutes())}`
-      : `${pad2((startDate.getHours() + 1) % 24)}:00`;
-    return `${s}–${e}`;
-  }
-
   function fmtKr(num, decimals = 2) {
     if (typeof num !== "number" || Number.isNaN(num)) return "--";
     return `${num.toFixed(decimals).replace(".", ",")} kr.`;
@@ -121,48 +94,20 @@
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
-  function isWinterSeason(dateObj) {
-    const m = dateObj.getMonth();
-    return m >= 9 || m <= 2;
-  }
-
-  function getN1PeriodInfo(dateObj) {
-    const h = dateObj.getHours();
-    const isWinter = isWinterSeason(dateObj);
-    const season = isWinter ? activeRates.n1.winter : activeRates.n1.summer;
-    const seasonName = isWinter ? "Vinter" : "Sommer";
-    if (h >= 0 && h < 6) {
-      return { rate: season.low, label: `N1 ${seasonName} Lav (00–06)` };
-    }
-    if (h >= 17 && h < 21) {
-      return { rate: season.peak, label: `N1 ${seasonName} Spids (17–21)` };
-    }
-    return { rate: season.high, label: `N1 ${seasonName} Høj` };
-  }
-
-  function calculateConsumerBreakdown(spotExclVat, dateObj) {
+  function calculateBreakdown(spotExclVat, dateObj = new Date()) {
     const spot = Number(spotExclVat);
-    const n1Info = getN1PeriodInfo(dateObj);
     const elafgift = Number(activeRates.elafgift) || 0;
-    const energinet = Number(activeRates.energinet) || 0;
-    const vindstoed = Number(activeRates.vindstoedSpotFee) || 0;
-    const exclVat = spot + n1Info.rate + elafgift + energinet + vindstoed;
-    const inclVat = exclVat * activeRates.vatMultiplier;
+    const inclVat = (spot + elafgift) * activeRates.vatMultiplier;
     return {
       dateObj,
       spot,
-      n1Label: n1Info.label,
-      n1Tariff: n1Info.rate,
       elafgift,
-      energinet,
-      vindstoed,
-      exclVat,
       inclVat
     };
   }
 
-  function toConsumer(spotExclVat, dateObj) {
-    return calculateConsumerBreakdown(spotExclVat, dateObj).inclVat;
+  function toConsumer(spotExclVat, dateObj = new Date()) {
+    return calculateBreakdown(spotExclVat, dateObj).inclVat;
   }
 
   function fallbackRowsForDate(baseDate) {
@@ -416,30 +361,22 @@
   function buildBreakdownHtml(row, now = new Date()) {
     const elafgiftVal = Number(activeRates.elafgift) || 0;
     if (!row) {
-      return `<p style="margin:0;font-size:13px;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>`;
-    }
-
-    const c = calculateConsumerBreakdown(row.spot, now);
-    const lines = [
-      ["Spotpris (DK1)", fmtRateKr(c.spot)],
-      [c.n1Label, fmtRateKr(c.n1Tariff)],
-      ["Elafgift", fmtRateKr(c.elafgift)],
-      ["Energinet", fmtRateKr(c.energinet)]
-    ];
-    if (c.vindstoed !== 0) {
-      lines.push(["Spot-tillæg", fmtRateKr(c.vindstoed)]);
-    }
-
-    const linesHtml = lines
-      .map(
-        ([lbl, val]) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-          <span style="color:rgba(238,244,255,0.78);">${lbl}</span>
-          <strong>${val}</strong>
+      return `
+        <div style="display:flex;flex-direction:column;gap:12px;font-size:13px;">
+          <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
+          <form id="samlElafgiftForm" style="display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
+            <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#eef4ff;">Ret elafgift (kr./kWh ekskl. moms)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="samlElafgiftInput" type="number" step="0.0001" min="0" value="${elafgiftVal}" style="flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid rgba(0,245,212,0.32);background:rgba(5,8,18,0.85);color:#eef4ff;font-size:13px;" />
+              <button type="submit" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;">Gem</button>
+            </div>
+            <span id="samlElafgiftStatus" style="font-size:11px;color:rgba(238,244,255,0.65);min-height:14px;"></span>
+          </form>
         </div>
-      `
-      )
-      .join("");
+      `;
+    }
+
+    const c = calculateBreakdown(row.spot, now);
 
     return `
       <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
@@ -447,10 +384,13 @@
           <span>Lige nu (${fmtTimeOnly(now)})</span>
           <span>kr./kWh</span>
         </div>
-        ${linesHtml}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.02);border-top:1px dashed rgba(255,255,255,0.16);">
-          <span>Samlet ekskl. moms</span>
-          <strong>${fmtRateKr(c.exclVat)}</strong>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+          <span style="color:rgba(238,244,255,0.78);">Spotpris (${AREA})</span>
+          <strong>${fmtRateKr(c.spot)}</strong>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+          <span style="color:rgba(238,244,255,0.78);">Elafgift</span>
+          <strong>${fmtRateKr(c.elafgift)}</strong>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(0,245,212,0.10);border:1px solid rgba(0,245,212,0.30);color:#00f5d4;">
           <span style="font-weight:700;">Inkl. 25 % moms</span>
@@ -497,7 +437,7 @@
           }
           return;
         }
-        const saved = saveElafgiftToRates(parsed);
+        const saved = saveElafgift(parsed);
         state.todayRows = recalculateRows(state.todayRows);
         state.tomorrowRows = recalculateRows(state.tomorrowRows);
         renderCard();
