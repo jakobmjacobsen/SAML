@@ -1,502 +1,375 @@
 (function () {
-  let lastHourKey = null;
-  let timerStarted = false;
-  let visibilityBound = false;
-
-  const STORAGE_KEY = "saml_elpriser_rates_v1";
+  const STORAGE_KEY = "saml_n1_rates_v2";
 
   const DEFAULT_RATES_EXCL_VAT = {
-    elafgift: 0.008,
-    energinet: 0.115,
-    vindstoedSpotFee: 0.0,
-    n1: {
-      summer: {
-        low: 0.1098,
-        high: 0.1647,
-        peak: 0.4283
-      },
-      winter: {
-        low: 0.1098,
-        high: 0.3295,
-        peak: 0.9884
-      }
+    elafgift: 0.008, // 0,8 øre/kWh ekskl. moms (2026-sats)
+    energinet: 0.132, // Energinet transmission + systemtarif (ca. 13,2 øre/kWh ekskl. moms)
+    supplierMarkup: 0.0, // Vindstød via Elforbundet (0 kr./kWh)
+    summer: {
+      low: 0.1098,  // 00-06
+      high: 0.1647, // 06-17 og 21-24
+      peak: 0.4283  // 17-21
     },
-    vatMultiplier: 1.25
+    winter: {
+      low: 0.1098,  // 00-06
+      high: 0.3295, // 06-17 og 21-24
+      peak: 0.9884  // 17-21
+    }
   };
 
-  function cloneDefaultRates() {
-    return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
-  }
+  let currentRates = loadRates();
+  let cachedRawPrices = { today: [], tomorrow: [] };
+  let ratesPanelOpen = false;
 
   function loadRates() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return cloneDefaultRates();
-      const parsed = JSON.parse(raw);
-      const base = cloneDefaultRates();
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
+      const parsed = JSON.parse(saved);
       return {
-        elafgift: typeof parsed.elafgift === "number" && !isNaN(parsed.elafgift) ? parsed.elafgift : base.elafgift,
-        energinet: typeof parsed.energinet === "number" && !isNaN(parsed.energinet) ? parsed.energinet : base.energinet,
-        vindstoedSpotFee: typeof parsed.vindstoedSpotFee === "number" && !isNaN(parsed.vindstoedSpotFee) ? parsed.vindstoedSpotFee : base.vindstoedSpotFee,
-        n1: {
-          summer: {
-            low: typeof parsed.n1?.summer?.low === "number" && !isNaN(parsed.n1.summer.low) ? parsed.n1.summer.low : base.n1.summer.low,
-            high: typeof parsed.n1?.summer?.high === "number" && !isNaN(parsed.n1.summer.high) ? parsed.n1.summer.high : base.n1.summer.high,
-            peak: typeof parsed.n1?.summer?.peak === "number" && !isNaN(parsed.n1.summer.peak) ? parsed.n1.summer.peak : base.n1.summer.peak
-          },
-          winter: {
-            low: typeof parsed.n1?.winter?.low === "number" && !isNaN(parsed.n1.winter.low) ? parsed.n1.winter.low : base.n1.winter.low,
-            high: typeof parsed.n1?.winter?.high === "number" && !isNaN(parsed.n1.winter.high) ? parsed.n1.winter.high : base.n1.winter.high,
-            peak: typeof parsed.n1?.winter?.peak === "number" && !isNaN(parsed.n1.winter.peak) ? parsed.n1.winter.peak : base.n1.winter.peak
-          }
-        },
-        vatMultiplier: 1.25
+        ...DEFAULT_RATES_EXCL_VAT,
+        ...parsed,
+        summer: { ...DEFAULT_RATES_EXCL_VAT.summer, ...(parsed.summer || {}) },
+        winter: { ...DEFAULT_RATES_EXCL_VAT.winter, ...(parsed.winter || {}) }
       };
-    } catch {
-      return cloneDefaultRates();
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_RATES_EXCL_VAT));
     }
   }
 
-  let activeRates = loadRates();
-
-  function saveRates(nextRates) {
-    activeRates = nextRates;
+  function saveRates(rates) {
+    currentRates = rates;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(activeRates));
-    } catch {
-      // Ignorer hvis localStorage ikke er tilgængelig
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(rates));
+    } catch (e) {
+      console.warn("Kunne ikke gemme satser i localStorage:", e);
     }
   }
 
-  function fmtKr(v) {
-    return v.toFixed(2).replace(".", ",") + " kr.";
+  function parseDanishNumber(val, fallback) {
+    if (typeof val === "number") return isFinite(val) ? val : fallback;
+    const cleaned = String(val || "").trim().replace(/\s+/g, "").replace(",", ".");
+    const num = parseFloat(cleaned);
+    return isFinite(num) && num >= 0 ? num : fallback;
   }
 
-  function fmtTime(d) {
-    return d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+  function formatDanishNumber(num, decimals = 4) {
+    return Number(num).toFixed(decimals).replace(".", ",");
   }
 
-  function isWinterSeason(dateObj) {
-    const m = dateObj.getMonth();
-    return m >= 9 || m <= 2;
+  function isSummerMonth(dateObj) {
+    const m = dateObj.getMonth() + 1; // 1-12
+    return m >= 4 && m <= 9; // apr-sep
   }
 
-  function getN1TariffExclVat(dateObj) {
-    const h = dateObj.getHours();
-    const season = isWinterSeason(dateObj) ? activeRates.n1.winter : activeRates.n1.summer;
-    if (h >= 0 && h < 6) return season.low;
-    if (h >= 17 && h < 21) return season.peak;
-    return season.high;
+  function getN1TariffExclVat(dateObj, rates) {
+    const hour = dateObj.getHours();
+    const season = isSummerMonth(dateObj) ? rates.summer : rates.winter;
+
+    if (hour >= 0 && hour < 6) {
+      return season.low;
+    }
+    if (hour >= 17 && hour < 21) {
+      return season.peak;
+    }
+    return season.high; // 06-17 og 21-24
   }
 
-  function toConsumer(spot, dateObj = new Date()) {
-    const n1Tariff = getN1TariffExclVat(dateObj);
-    const exclVat =
-      Number(spot) +
-      Number(activeRates.elafgift) +
-      Number(activeRates.energinet) +
-      Number(activeRates.vindstoedSpotFee) +
-      Number(n1Tariff);
-    return exclVat * activeRates.vatMultiplier;
+  function calculateTotalInclVat(spotExclVat, dateObj, rates) {
+    const n1 = getN1TariffExclVat(dateObj, rates);
+    const subtotalExclVat =
+      spotExclVat +
+      n1 +
+      (rates.elafgift || 0) +
+      (rates.energinet || 0) +
+      (rates.supplierMarkup || 0);
+
+    return subtotalExclVat * 1.25; // +25 % moms
   }
 
-  function ensureRateControls() {
-    if (document.getElementById("samlRatePanel")) return;
+  function formatDatePath(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getDate()).padStart(2, "0");
+    return `${y}/${m}-${d}_DK1.json`;
+  }
 
-    const host =
-      document.getElementById("panel") ||
-      document.getElementById("powerBox") ||
-      document.getElementById("hoursList")?.parentElement ||
-      document.body;
+  async function fetchDaySpotPrices(dateObj) {
+    const url = `https://www.elprisenligenu.dk/api/v1/prices/${formatDatePath(dateObj)}`;
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!Array.isArray(data)) return [];
+      return data.map((item) => ({
+        timeStart: new Date(item.time_start),
+        spotDkk: Number(item.DKK_per_kWh) || 0
+      }));
+    } catch (e) {
+      return [];
+    }
+  }
 
-    const panel = document.createElement("div");
-    panel.id = "samlRatePanel";
-    panel.style.cssText =
-      "margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(0,245,212,0.22);background:rgba(12,17,32,0.72);box-shadow:inset 0 0 14px rgba(0,245,212,0.06);font-size:12px;";
+  async function loadAllPrices() {
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(now.getDate() + 1);
 
-    const seasonBoxStyle =
-      "padding:10px;border-radius:12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px;";
-    const seasonTitleStyle =
-      "font-size:11px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:#00f5d4;";
-    const threeColsStyle =
-      "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;";
-    const fieldStyle =
-      "display:flex;flex-direction:column;gap:4px;min-width:0;";
-    const labelTextStyle =
-      "font-size:10.5px;line-height:1.2;color:rgba(235,242,255,0.76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-    const inputStyle =
-      "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
-    const btnStyle =
-      "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+    const [todayRaw, tomorrowRaw] = await Promise.all([
+      fetchDaySpotPrices(now),
+      fetchDaySpotPrices(tomorrow)
+    ]);
 
-    panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
-        <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
-      </div>
+    cachedRawPrices = { today: todayRaw, tomorrow: tomorrowRaw };
+    renderAll();
+  }
 
-      <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div style="display:flex;flex-direction:column;gap:2px;">
-          <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
-          <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
-        </div>
-        <div style="width:135px;max-width:100%;">
-          <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
-        </div>
-      </div>
+  function buildProcessedHours(rawList) {
+    return rawList.map((entry) => {
+      const total = calculateTotalInclVat(entry.spotDkk, entry.timeStart, currentRates);
+      return {
+        hour: entry.timeStart.getHours(),
+        timeStart: entry.timeStart,
+        spotDkk: entry.spotDkk,
+        totalDkk: total
+      };
+    });
+  }
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
-        <div style="${seasonBoxStyle}">
-          <div style="${seasonTitleStyle}">N1 Sommer</div>
-          <div style="${threeColsStyle}">
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Lav (00–06)</span>
-              <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Høj</span>
-              <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Spids (17–21)</span>
-              <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
+  function getPriceTier(price, minPrice, maxPrice) {
+    const span = maxPrice - minPrice;
+    if (span < 0.05) return "low";
+    const ratio = (price - minPrice) / span;
+    if (ratio <= 0.33) return "low";
+    if (ratio <= 0.66) return "mid";
+    return "high";
+  }
+
+  function groupHourRanges(hoursList) {
+    if (!hoursList.length) return "—";
+    const sorted = [...hoursList].sort((a, b) => a - b);
+    const ranges = [];
+    let start = sorted[0];
+    let prev = sorted[0];
+
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] === prev + 1) {
+        prev = sorted[i];
+      } else {
+        ranges.push(`${String(start).padStart(2, "0")}–${String(prev + 1).padStart(2, "0")}`);
+        start = sorted[i];
+        prev = sorted[i];
+      }
+    }
+    ranges.push(`${String(start).padStart(2, "0")}–${String(prev + 1).padStart(2, "0")}`);
+    return ranges.join(", ");
+  }
+
+  function renderRatesPanel(container) {
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="saml-rates-accordion" style="margin-top: 12px; border: 1px solid rgba(0, 255, 170, 0.25); border-radius: 12px; background: rgba(10, 18, 28, 0.85); overflow: hidden;">
+        <button type="button" id="samlToggleRatesBtn" style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: transparent; border: none; color: #e6f4f1; font-weight: 600; font-size: 0.92rem; cursor: pointer; text-align: left;">
+          <span>Satser (kr./kWh ekskl. moms)</span>
+          <span id="samlRatesChevron" style="color: #00f5a0; font-size: 0.85rem;">${ratesPanelOpen ? "Skjul ▲" : "Ret satser ▼"}</span>
+        </button>
+
+        <div id="samlRatesBody" style="display: ${ratesPanelOpen ? "block" : "none"}; padding: 0 14px 14px 14px; border-top: 1px solid rgba(255,255,255,0.08);">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0;">
+            <button type="button" id="samlSaveRatesBtn" style="padding: 8px 14px; border-radius: 8px; border: 1px solid #00f5a0; background: rgba(0, 245, 160, 0.14); color: #00f5a0; font-weight: 700; cursor: pointer; font-size: 0.9rem;">
+              Opdater nettarif og afgift
+            </button>
+            <span id="samlRatesStatus" style="font-size: 0.82rem; color: #00f5a0;"></span>
           </div>
-        </div>
 
-        <div style="${seasonBoxStyle}">
-          <div style="${seasonTitleStyle}">N1 Vinter</div>
-          <div style="${threeColsStyle}">
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Lav (00–06)</span>
-              <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Høj</span>
-              <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Spids (17–21)</span>
-              <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
+          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); margin-bottom: 10px;">
+            <div style="font-weight: 700; color: #ffffff; font-size: 0.92rem;">Elafgift</div>
+            <div style="font-size: 0.78rem; color: #9fb3c8; margin-bottom: 6px;">Statslig afgift pr. kWh (ekskl. moms)</div>
+            <input id="rateElafgift" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.elafgift, 4)}"
+              style="width: 120px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.4); background: #071019; color: #fff; font-weight: 700; font-size: 0.95rem;" />
+          </div>
+
+          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); margin-bottom: 10px;">
+            <div style="font-weight: 700; color: #00f5a0; font-size: 0.88rem; letter-spacing: 0.03em; margin-bottom: 8px;">N1 SOMMER (apr–sep)</div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+              <div>
+                <label for="rateSummerLow" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Lav (00–06)</label>
+                <input id="rateSummerLow" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.low, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+              <div>
+                <label for="rateSummerHigh" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Høj (06–17, 21–24)</label>
+                <input id="rateSummerHigh" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.high, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+              <div>
+                <label for="rateSummerPeak" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Spids (17–21)</label>
+                <input id="rateSummerPeak" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.peak, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+            </div>
+          </div>
+
+          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02);">
+            <div style="font-weight: 700; color: #00f5a0; font-size: 0.88rem; letter-spacing: 0.03em; margin-bottom: 8px;">N1 VINTER (okt–mar)</div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+              <div>
+                <label for="rateWinterLow" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Lav (00–06)</label>
+                <input id="rateWinterLow" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.low, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+              <div>
+                <label for="rateWinterHigh" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Høj (06–17, 21–24)</label>
+                <input id="rateWinterHigh" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.high, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+              <div>
+                <label for="rateWinterPeak" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Spids (17–21)</label>
+                <input id="rateWinterPeak" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.peak, 4)}"
+                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
     `;
 
-    host.appendChild(panel);
-    syncInputsFromRates(activeRates);
+    const toggleBtn = document.getElementById("samlToggleRatesBtn");
+    const bodyEl = document.getElementById("samlRatesBody");
+    const chevronEl = document.getElementById("samlRatesChevron");
 
-    document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      const next = cloneDefaultRates();
-      next.elafgift = readNum("rateElafgift", activeRates.elafgift);
-      next.n1.winter.low = readNum("rateWinLow", activeRates.n1.winter.low);
-      next.n1.winter.high = readNum("rateWinHigh", activeRates.n1.winter.high);
-      next.n1.winter.peak = readNum("rateWinPeak", activeRates.n1.winter.peak);
-      next.n1.summer.low = readNum("rateSumLow", activeRates.n1.summer.low);
-      next.n1.summer.high = readNum("rateSumHigh", activeRates.n1.summer.high);
-      next.n1.summer.peak = readNum("rateSumPeak", activeRates.n1.summer.peak);
-      saveRates(next);
-      window.samlLoadPrices();
-    });
-  }
-
-  function setVal(id, v) {
-    const el = document.getElementById(id);
-    if (el) el.value = String(v);
-  }
-
-  function readNum(id, fallback) {
-    const el = document.getElementById(id);
-    if (!el) return fallback;
-    const n = parseFloat(String(el.value).replace(",", "."));
-    return isNaN(n) ? fallback : n;
-  }
-
-  function syncInputsFromRates(r) {
-    setVal("rateElafgift", r.elafgift);
-    setVal("rateWinLow", r.n1.winter.low);
-    setVal("rateWinHigh", r.n1.winter.high);
-    setVal("rateWinPeak", r.n1.winter.peak);
-    setVal("rateSumLow", r.n1.summer.low);
-    setVal("rateSumHigh", r.n1.summer.high);
-    setVal("rateSumPeak", r.n1.summer.peak);
-  }
-
-  function fallbackRows(dateObj) {
-    const p = [0.35, 0.30, 0.28, 0.26, 0.28, 0.38, 0.58, 0.78, 0.85, 0.72, 0.62, 0.56, 0.52, 0.48, 0.46, 0.54, 0.74, 0.98, 1.12, 0.96, 0.78, 0.64, 0.50, 0.40];
-    return p.map((s, h) => {
-      const start = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), h, 0, 0);
-      return { start, end: new Date(start.getTime() + 3600000), dkk: toConsumer(s, start) };
-    });
-  }
-
-  function rangeText(list) {
-    if (!list.length) return "--";
-    const vals = list.map((x) => x.dkk);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    return lo === hi ? fmtKr(lo) : fmtKr(lo) + "–" + fmtKr(hi);
-  }
-
-  function intervalsText(items) {
-    if (!items.length) return "Ingen";
-    const groups = [];
-    let cur = [items[0]];
-    for (let i = 1; i < items.length; i++) {
-      const diffMin = Math.abs(items[i].start.getTime() - cur[cur.length - 1].end.getTime()) / 60000;
-      if (diffMin <= 5) cur.push(items[i]);
-      else {
-        groups.push(cur);
-        cur = [items[i]];
-      }
-    }
-    groups.push(cur);
-    return groups
-      .map((g) => {
-        const hStart = String(g[0].start.getHours()).padStart(2, "0");
-        const endD = g[g.length - 1].end;
-        const hEnd = endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
-          ? "24"
-          : String(endD.getHours()).padStart(2, "0");
-        return hStart === hEnd ? hStart : hStart + "–" + hEnd;
-      })
-      .join(", ");
-  }
-
-  function annotate(rows) {
-    const vals = rows.map((r) => r.dkk);
-    const minV = Math.min(...vals);
-    const maxV = Math.max(...vals);
-    const span = maxV - minV;
-    const cMax = minV + span / 3;
-    const mMax = minV + (span * 2) / 3;
-
-    const items = rows.map((r) => ({
-      ...r,
-      tier: span === 0 || r.dkk <= cMax ? "cheap" : r.dkk > mMax ? "high" : "mid"
-    }));
-
-    return {
-      items,
-      cheap: items.filter((r) => r.tier === "cheap"),
-      mid: items.filter((r) => r.tier === "mid"),
-      high: items.filter((r) => r.tier === "high")
-    };
-  }
-
-  function hourCardHtml(r, isNow, isPast) {
-    return `<div class="hour-item tier-${r.tier}${isNow ? " is-now" : ""}${isPast ? " is-past" : ""}">
-      <span>${fmtTime(r.start)}${isNow ? " · Nu" : ""}</span>
-      <span>${fmtKr(r.dkk)}</span>
-    </div>`;
-  }
-
-  function renderTodayLists(info) {
-    const now = new Date();
-    const pastItems = [];
-    const activeItems = [];
-
-    info.items.forEach((r) => {
-      const isNow = now >= r.start && now < r.end;
-      const isPast = !isNow && now >= r.end;
-      if (isPast) pastItems.push(r);
-      else activeItems.push({ row: r, isNow });
-    });
-
-    const pastSection = document.getElementById("pastSection");
-    const pastList = document.getElementById("pastHoursList");
-    const pastLabel = document.getElementById("pastLabel");
-
-    if (pastSection && pastList && pastLabel) {
-      if (pastItems.length > 0) {
-        pastSection.style.display = "block";
-        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-      } else {
-        pastSection.style.display = "none";
-        pastList.innerHTML = "";
-      }
+    if (toggleBtn && bodyEl && chevronEl) {
+      toggleBtn.addEventListener("click", function () {
+        ratesPanelOpen = !ratesPanelOpen;
+        bodyEl.style.display = ratesPanelOpen ? "block" : "none";
+        chevronEl.textContent = ratesPanelOpen ? "Skjul ▲" : "Ret satser ▼";
+      });
     }
 
-    const hoursEl = document.getElementById("hoursList");
-    if (hoursEl) {
-      hoursEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
-    }
-  }
+    const saveBtn = document.getElementById("samlSaveRatesBtn");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () {
+        const updatedRates = {
+          ...currentRates,
+          elafgift: parseDanishNumber(document.getElementById("rateElafgift")?.value, currentRates.elafgift),
+          summer: {
+            low: parseDanishNumber(document.getElementById("rateSummerLow")?.value, currentRates.summer.low),
+            high: parseDanishNumber(document.getElementById("rateSummerHigh")?.value, currentRates.summer.high),
+            peak: parseDanishNumber(document.getElementById("rateSummerPeak")?.value, currentRates.summer.peak)
+          },
+          winter: {
+            low: parseDanishNumber(document.getElementById("rateWinterLow")?.value, currentRates.winter.low),
+            high: parseDanishNumber(document.getElementById("rateWinterHigh")?.value, currentRates.winter.high),
+            peak: parseDanishNumber(document.getElementById("rateWinterPeak")?.value, currentRates.winter.peak)
+          }
+        };
 
-  function renderTomorrowList(gridEl, info) {
-    if (!gridEl) return;
-    gridEl.innerHTML = info.items.map((r) => hourCardHtml(r, false, false)).join("");
-  }
+        saveRates(updatedRates);
+        renderAll();
 
-  function updateHeaderPriceBadge(cur) {
-    const badge = document.getElementById("elHeaderPrice");
-    if (!badge || !cur) return;
-    badge.textContent = fmtKr(cur.dkk);
-    badge.classList.remove("price-cheap", "price-mid", "price-high");
-    if (cur.tier === "cheap") badge.classList.add("price-cheap");
-    else if (cur.tier === "high") badge.classList.add("price-high");
-    else badge.classList.add("price-mid");
-  }
-
-  function currentHourKey(d) {
-    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
-  }
-
-  function checkHourlyUpdate() {
-    const now = new Date();
-    const key = currentHourKey(now);
-    if (lastHourKey && key !== lastHourKey) {
-      window.samlLoadPrices();
-    }
-  }
-
-  function startAutoRefreshWatcher() {
-    if (!timerStarted) {
-      timerStarted = true;
-      setInterval(checkHourlyUpdate, 30000);
-    }
-    if (!visibilityBound) {
-      visibilityBound = true;
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkHourlyUpdate();
+        const statusEl = document.getElementById("samlRatesStatus");
+        if (statusEl) {
+          statusEl.textContent = "Satser gemt og priser opdateret ✓";
+          setTimeout(() => {
+            if (statusEl) statusEl.textContent = "";
+          }, 3000);
+        }
       });
     }
   }
 
-  async function fetchDay(dateObj) {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-    const d = String(dateObj.getDate()).padStart(2, "0");
+  function renderAll() {
+    const todayHours = buildProcessedHours(cachedRawPrices.today);
+    const tomorrowHours = buildProcessedHours(cachedRawPrices.tomorrow);
 
-    try {
-      const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
-      if (!r.ok) return null;
-      const arr = await r.json();
-      if (!Array.isArray(arr) || !arr.length) return null;
+    const nowHour = new Date().getHours();
+    const currentHourObj = todayHours.find((h) => h.hour === nowHour);
 
-      const rows = arr
-        .map((x) => {
-          const start = new Date(x.time_start);
-          const end = new Date(x.time_end);
-          return { start, end, dkk: toConsumer(Number(x.DKK_per_kWh), start) };
-        })
-        .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.dkk));
+    const nowPriceEl = document.getElementById("powerNowPrice");
+    if (nowPriceEl && currentHourObj) {
+      nowPriceEl.textContent = `${formatDanishNumber(currentHourObj.totalDkk, 2)} kr.`;
+    }
 
-      return rows.length ? rows : null;
-    } catch {
-      return null;
+    const summaryEl = document.getElementById("powerSummary");
+    const detailsEl = document.getElementById("powerDetails");
+
+    if (todayHours.length > 0) {
+      const prices = todayHours.map((h) => h.totalDkk);
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+
+      const lowH = [];
+      const midH = [];
+      const highH = [];
+
+      todayHours.forEach((h) => {
+        const tier = getPriceTier(h.totalDkk, minP, maxP);
+        if (tier === "low") lowH.push(h.hour);
+        else if (tier === "mid") midH.push(h.hour);
+        else highH.push(h.hour);
+      });
+
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px;">
+            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.4); background: rgba(0,245,160,0.08);">
+              <div style="font-size: 0.72rem; color: #00f5a0; font-weight: 700;">Billigst</div>
+              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(lowH)}</div>
+            </div>
+            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,209,102,0.4); background: rgba(255,209,102,0.08);">
+              <div style="font-size: 0.72rem; color: #ffd166; font-weight: 700;">Mellem</div>
+              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(midH)}</div>
+            </div>
+            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,107,107,0.4); background: rgba(255,107,107,0.08);">
+              <div style="font-size: 0.72rem; color: #ff6b6b; font-weight: 700;">Høj</div>
+              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(highH)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (detailsEl) {
+        const cardsHtml = todayHours
+          .map((h) => {
+            const tier = getPriceTier(h.totalDkk, minP, maxP);
+            const isPast = h.hour < nowHour;
+            const isNow = h.hour === nowHour;
+            const borderColor = isPast
+              ? "rgba(255,255,255,0.12)"
+              : tier === "low"
+              ? "rgba(0,245,160,0.5)"
+              : tier === "mid"
+              ? "rgba(255,209,102,0.5)"
+              : "rgba(255,107,107,0.5)";
+
+            return `
+              <div style="padding: 5px 7px; border-radius: 8px; border: 1px solid ${borderColor}; opacity: ${isPast ? "0.45" : "1"}; background: ${isNow ? "rgba(0,245,160,0.14)" : "rgba(255,255,255,0.03)"}; display: flex; justify-content: space-between; font-size: 0.82rem;">
+                <span>${String(h.hour).padStart(2, "0")}:00${isNow ? " (Nu)" : ""}</span>
+                <strong>${formatDanishNumber(h.totalDkk, 2)} kr.</strong>
+              </div>
+            `;
+          })
+          .join("");
+
+        detailsEl.innerHTML = `
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px;">
+            ${cardsHtml}
+          </div>
+          <div id="samlRatesContainer"></div>
+        `;
+
+        renderRatesPanel(document.getElementById("samlRatesContainer"));
+      }
+    } else if (detailsEl) {
+      detailsEl.innerHTML = `<div id="samlRatesContainer"></div>`;
+      renderRatesPanel(document.getElementById("samlRatesContainer"));
     }
   }
 
-  window.samlTogglePower = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const box = document.getElementById("powerBox");
-    const btn = document.getElementById("openBtn");
-    if (!box || !btn) return;
-    const isOpen = box.classList.toggle("is-open");
-    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    if (window.samlSelectBox) window.samlSelectBox(box);
-  };
+  document.addEventListener("DOMContentLoaded", () => {
+    loadAllPrices();
+  });
 
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = async function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    ensureRateControls();
-
-    const now = new Date();
-    lastHourKey = currentHourKey(now);
-    startAutoRefreshWatcher();
-
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-    const initialToday = annotate(fallbackRows(now));
-    updateHeaderPriceBadge(initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0]);
-
-    const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
-
-    const rows = todayRows || fallbackRows(now);
-    const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
-    const today = annotate(rows);
-    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
-
-    updateHeaderPriceBadge(cur);
-
-    const nowCard = document.getElementById("nowCard");
-    if (nowCard) {
-      nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      nowCard.classList.add("tier-" + cur.tier);
-    }
-
-    const tierBadge = document.getElementById("nowTierBadge");
-    if (tierBadge) {
-      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
-    }
-
-    const cheapCard = document.getElementById("cheapCard");
-    const midCard = document.getElementById("midCard");
-    const highCard = document.getElementById("highCard");
-    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
-    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
-    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
-
-    const nowVal = document.getElementById("nowVal");
-    const nowSlot = document.getElementById("nowSlot");
-    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
-    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
-
-    const cheapVal = document.getElementById("cheapVal");
-    const cheapSlot = document.getElementById("cheapSlot");
-    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
-    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
-
-    const midVal = document.getElementById("midVal");
-    const midSlot = document.getElementById("midSlot");
-    if (midVal) midVal.textContent = rangeText(today.mid);
-    if (midSlot) midSlot.textContent = intervalsText(today.mid);
-
-    const highVal = document.getElementById("highVal");
-    const highSlot = document.getElementById("highSlot");
-    if (highVal) highVal.textContent = rangeText(today.high);
-    if (highSlot) highSlot.textContent = intervalsText(today.high);
-
-    renderTodayLists(today);
-
-    const tmBanner = document.getElementById("tomorrowOverview");
-    const tmGrid = document.getElementById("tomorrowHoursList");
-
-    if (tmBanner && tmGrid) {
-      if (tomorrowRows && tomorrowRows.length) {
-        const tm = annotate(tomorrowRows);
-        tmBanner.innerHTML =
-          `<div class="tomorrow-title">I morgen</div>` +
-          `<div class="tomorrow-tiers">` +
-          `<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>` +
-          `<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>` +
-          `<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>` +
-          `</div>`;
-        renderTomorrowList(tmGrid, tm);
-      } else {
-        tmBanner.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>`;
-        tmGrid.innerHTML = "";
-      }
-    }
-
-    const statusMsg = document.getElementById("statusMsg");
-    if (statusMsg) {
-      statusMsg.textContent = "Opdateret " + fmtTime(new Date()) + " · " + source;
-    }
-  };
-
-  window.samlLoadPrices();
+  window.samlReloadPowerPrices = loadAllPrices;
 })();
