@@ -236,119 +236,61 @@
     }
   }
 
-  function getHeaderContainer() {
-    const headerPrice = document.getElementById("elHeaderPrice");
-    if (headerPrice) {
-      let cur = headerPrice.parentElement;
-      for (let i = 0; i < 4 && cur; i++) {
-        const txt = cur.textContent || "";
-        if (txt.includes("Elpriser") || cur.querySelector("button")) {
-          if (i >= 1 && cur.parentElement && (cur.parentElement.textContent || "").includes("Elpriser")) {
-            return cur.parentElement;
-          }
-          return cur;
-        }
-        cur = cur.parentElement;
-      }
-      return headerPrice.parentElement;
-    }
-
-    const all = document.querySelectorAll("header, div, section");
-    for (const el of all) {
-      if (el.id === "samlCalcModalBackdrop" || el.id === "samlRatePanel") continue;
-      if ((el.textContent || "").includes("Elpriser") && el.querySelector("button")) {
-        return el;
-      }
-    }
-    return null;
-  }
-
   function removeTopDk1Badge() {
-    const header = getHeaderContainer();
-    const roots = [header, header?.parentElement, document.body].filter(Boolean);
-
-    for (const root of roots) {
-      const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
-      for (const el of nodes) {
-        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
-        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
-          el.remove();
-        }
+    const headerPrice = document.getElementById("elHeaderPrice");
+    const root = headerPrice?.parentElement?.parentElement || headerPrice?.parentElement || document.body;
+    const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
+    for (const el of nodes) {
+      if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
+      if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
+        el.remove();
       }
-      if (root === header) break;
     }
   }
 
-  function findHeaderOpenButton() {
-    const header = getHeaderContainer();
-    if (!header) return null;
+  function findOpenButton() {
+    const byId = document.getElementById("openBtn");
+    if (byId) return byId;
 
-    const buttons = Array.from(header.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
-    const openOrCloseBtn = buttons.find((b) => {
-      const t = (b.textContent || "").trim();
-      return /^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴");
-    });
-    if (openOrCloseBtn) return openOrCloseBtn;
-
-    const arrowOnly = new Set(["↑", "↓", "←", "→", "▲", "▼", "▴", "▾"]);
-    const textButtons = buttons.filter((b) => !arrowOnly.has((b.textContent || "").trim()));
-    return textButtons[textButtons.length - 1] || buttons[buttons.length - 1] || null;
+    const headerPrice = document.getElementById("elHeaderPrice");
+    const scope = headerPrice?.closest("header, .card-header, .box-header, div, section") || document.body;
+    const buttons = Array.from(scope.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+    return (
+      buttons.find((b) => /^(åbn|luk)/i.test((b.textContent || "").trim())) ||
+      buttons.find((b) => !["↑", "↓", "←", "→"].includes((b.textContent || "").trim())) ||
+      null
+    );
   }
 
-  function matchOpenButtonDesign(btn, openBtn) {
-    if (!btn || !openBtn) return;
-    if (openBtn.className) {
-      btn.className = openBtn.className;
-    }
-    if (openBtn.getAttribute("style")) {
-      btn.setAttribute("style", openBtn.getAttribute("style"));
-    } else {
-      btn.removeAttribute("style");
-    }
-
+  function syncButtonStyleToOpen(btn, openBtn) {
+    btn.className = openBtn.className || "";
     const cs = window.getComputedStyle(openBtn);
-    const props = [
-      "appearance",
-      "-webkit-appearance",
-      "font-family",
-      "font-size",
-      "font-weight",
-      "font-style",
-      "letter-spacing",
-      "line-height",
-      "color",
-      "background",
-      "background-color",
-      "background-image",
-      "border",
-      "border-top",
-      "border-right",
-      "border-bottom",
-      "border-left",
-      "border-radius",
-      "padding",
-      "box-shadow",
-      "text-transform",
-      "text-decoration",
-      "cursor"
-    ];
-
-    for (const prop of props) {
-      const val = cs.getPropertyValue(prop);
-      if (val) {
-        btn.style.setProperty(prop, val);
-      }
-    }
-    btn.style.setProperty("margin-right", "6px");
-    btn.style.setProperty("white-space", "nowrap");
-    btn.style.setProperty("flex-shrink", "0");
+    btn.style.cssText = [
+      `appearance:${cs.appearance || "none"}`,
+      `-webkit-appearance:${cs.webkitAppearance || "none"}`,
+      `font-family:${cs.fontFamily}`,
+      `font-size:${cs.fontSize}`,
+      `font-weight:${cs.fontWeight}`,
+      `letter-spacing:${cs.letterSpacing}`,
+      `line-height:${cs.lineHeight}`,
+      `color:${cs.color}`,
+      `background:${cs.background}`,
+      `border:${cs.border}`,
+      `border-radius:${cs.borderRadius}`,
+      `padding:${cs.padding}`,
+      `box-shadow:${cs.boxShadow}`,
+      `cursor:pointer`,
+      `margin-right:6px`,
+      `white-space:nowrap`,
+      `flex-shrink:0`
+    ].join(";");
   }
 
   function ensureCalcButtonInHeader() {
     removeTopDk1Badge();
 
-    const headerOpenBtn = findHeaderOpenButton();
-    if (!headerOpenBtn || !headerOpenBtn.parentElement) return;
+    const openBtn = findOpenButton();
+    if (!openBtn || !openBtn.parentElement) return;
 
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
@@ -360,11 +302,11 @@
       btn.addEventListener("click", openCalcModal);
     }
 
-    if (btn.parentElement !== headerOpenBtn.parentElement || btn.nextElementSibling !== headerOpenBtn) {
-      headerOpenBtn.parentElement.insertBefore(btn, headerOpenBtn);
+    if (btn.parentElement !== openBtn.parentElement || btn.nextElementSibling !== openBtn) {
+      openBtn.parentElement.insertBefore(btn, openBtn);
     }
 
-    matchOpenButtonDesign(btn, headerOpenBtn);
+    syncButtonStyleToOpen(btn, openBtn);
   }
 
   function applyRatesCollapseState() {
