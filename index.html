@@ -1,839 +1,181 @@
-<!DOCTYPE html>
-<html lang="da">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070911" />
-  <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=28" />
-  <style>
-    .auth-gate {
-      min-height: 75vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-    }
-    .auth-card {
-      width: 100%;
-      max-width: 380px;
-      background: rgba(16, 20, 36, 0.94);
-      border: 1px solid rgba(0, 245, 212, 0.28);
-      border-radius: 16px;
-      padding: 24px;
-      color: #f4f7ff;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-    }
-    .auth-card h2 {
-      margin: 0 0 6px;
-      font-size: 1.35rem;
-    }
-    .auth-sub {
-      margin: 0 0 18px;
-      font-size: 0.9rem;
-      opacity: 0.78;
-    }
-    .auth-field {
-      margin-bottom: 12px;
-    }
-    .auth-field label {
-      display: block;
-      font-size: 0.85rem;
-      margin-bottom: 5px;
-      opacity: 0.9;
-    }
-    .auth-field input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(7, 9, 17, 0.85);
-      color: #ffffff;
-      font-size: 0.95rem;
-    }
-    .auth-btn {
-      width: 100%;
-      padding: 11px 14px;
-      border: none;
-      border-radius: 10px;
-      background: #00f5d4;
-      color: #070911;
-      font-weight: 700;
-      font-size: 0.95rem;
-      cursor: pointer;
-      margin-top: 4px;
-    }
-    .auth-btn:disabled {
-      opacity: 0.6;
-      cursor: wait;
-    }
-    .auth-error {
-      margin-top: 10px;
-      font-size: 0.85rem;
-      color: #ff6b9d;
-      min-height: 1.2em;
-    }
-    .header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .logout-btn {
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(16, 20, 36, 0.85);
-      color: #f4f7ff;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
-    .logout-btn:hover {
-      border-color: #00f5d4;
-    }
-  </style>
-</head>
-<body>
-  <div id="authGate" class="auth-gate">
-    <form id="authForm" class="auth-card" onsubmit="samlLoginSubmit(event)">
-      <h2>Log ind på SAML</h2>
-      <p class="auth-sub">Indtast den bruger, du har oprettet i Firebase Authentication.</p>
-      <div class="auth-field">
-        <label for="authEmail">E-mail</label>
-        <input id="authEmail" type="email" autocomplete="username" required />
-      </div>
-      <div class="auth-field">
-        <label for="authPassword">Adgangskode</label>
-        <input id="authPassword" type="password" autocomplete="current-password" required />
-      </div>
-      <button id="authSubmitBtn" type="submit" class="auth-btn">Log ind</button>
-      <div id="authError" class="auth-error" role="alert"></div>
-    </form>
-  </div>
-
-  <div id="samlApp" class="app" style="display: none;">
-    <header class="header neon-selectable" tabindex="0" onclick="samlSelectBox(this)">
-      <div class="header-row">
-        <div class="brand" onclick="event.stopPropagation()">
-          <h1>SAML</h1>
+<main id="boxesGrid" class="grid">
+  <section
+    id="powerBox"
+    class="module neon-selectable is-collapsed"
+    tabindex="0"
+    onclick="samlSelectBox(this)"
+    onfocusin="samlSelectBox(this)"
+    aria-labelledby="el-title"
+  >
+    <div class="module-header">
+      <div class="module-heading-inline">
+        <div class="order-controls" onclick="event.stopPropagation()">
           <button
             type="button"
-            id="currentUserBadge"
-            class="user-badge"
-            aria-haspopup="true"
-            aria-expanded="false"
-            aria-controls="userColorPopover"
-            title="Vælg din brugerfarve"
-            onclick="samlToggleColorPopover(event)"
-          ></button>
-          <div
-            id="userColorPopover"
-            class="user-color-popover"
-            role="dialog"
-            aria-label="Vælg brugerfarve"
-          >
-            <div class="user-color-popover-title">Vælg din brugerfarve</div>
-            <div id="userColorSwatches" class="user-color-swatches"></div>
-          </div>
-        </div>
-        <div class="header-actions">
+            class="move-btn"
+            title="Flyt op"
+            aria-label="Flyt Elpriser op"
+            onclick="samlMoveBox('powerBox', -1, event)"
+          >↑</button>
           <button
             type="button"
-            id="logoutBtn"
-            class="logout-btn"
-            onclick="samlLogout(event)"
-          >Log ud</button>
+            class="move-btn"
+            title="Flyt ned"
+            aria-label="Flyt Elpriser ned"
+            onclick="samlMoveBox('powerBox', 1, event)"
+          >↓</button>
+        </div>
+        <h2 id="el-title" class="module-title">Elpriser</h2>
+        <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
+        <span class="badge collapse-hide">DK1</span>
+      </div>
+      <div class="module-actions">
+        <button
+          type="button"
+          id="collapse-powerBox"
+          class="collapse-btn"
+          onclick="samlToggleCollapse('powerBox', event)"
+        >Åbn</button>
+      </div>
+    </div>
+
+    <div class="module-body">
+      <div class="summary-grid">
+        <div id="nowCard" class="stat-card now-card">
+          <div class="now-top">
+            <span class="stat-label">Lige nu</span>
+            <span id="nowTierBadge" class="tier-pill">--</span>
+          </div>
+          <div id="nowVal" class="stat-val">Indlæser...</div>
+          <div id="nowSlot" class="stat-sub">--:--</div>
+        </div>
+        <div id="cheapCard" class="stat-card cheap-card">
+          <div class="stat-label">Billigst</div>
+          <div id="cheapVal" class="stat-val">--</div>
+          <div id="cheapSlot" class="stat-slots">--</div>
+        </div>
+        <div id="midCard" class="stat-card mid-card">
+          <div class="stat-label">Mellem</div>
+          <div id="midVal" class="stat-val">--</div>
+          <div id="midSlot" class="stat-slots">--</div>
+        </div>
+        <div id="highCard" class="stat-card exp-card">
+          <div class="stat-label">Høj</div>
+          <div id="highVal" class="stat-val">--</div>
+          <div id="highSlot" class="stat-slots">--</div>
         </div>
       </div>
-    </header>
 
-    <main id="boxesGrid" class="grid">
-      <section
-        id="powerBox"
-        class="module neon-selectable is-collapsed"
-        tabindex="0"
-        onclick="samlSelectBox(this)"
-        onfocusin="samlSelectBox(this)"
-        aria-labelledby="el-title"
-      >
-        <div class="module-header">
-          <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Elpriser op"
-                onclick="samlMoveBox('powerBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Elpriser ned"
-                onclick="samlMoveBox('powerBox', 1, event)"
-              >↓</button>
-            </div>
-            <h2 id="el-title" class="module-title">Elpriser</h2>
-            <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
-            <span class="badge collapse-hide">DK1</span>
-          </div>
-          <div class="module-actions">
-            <button
-              type="button"
-              id="collapse-powerBox"
-              class="collapse-btn"
-              onclick="samlToggleCollapse('powerBox', event)"
-            >Åbn</button>
+      <div id="tomorrowOverview" class="tomorrow-banner">
+        <div class="tomorrow-title">I morgen</div>
+        <div>Tjekker næste dag...</div>
+      </div>
+
+      <div class="expand-bar">
+        <span>Timer og niveauer</span>
+        <button type="button" id="openBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
+      </div>
+
+      <div id="panel" class="details-panel">
+        <div class="details-top">
+          <span class="module-sub">I dag · Timepriser (DK1)</span>
+        </div>
+
+        <div id="pastSection" style="display:none;">
+          <button type="button" id="pastToggleBtn" class="past-toggle-btn" onclick="samlTogglePastHours(event)">
+            <span id="pastLabel">Passerede timer</span>
+            <span id="pastArrow">Vis ▾</span>
+          </button>
+          <div id="pastHoursWrap" class="past-hours-wrap">
+            <div id="pastHoursList" class="hours-list"></div>
           </div>
         </div>
 
-        <div class="module-body">
-          <div class="summary-grid">
-            <div id="nowCard" class="stat-card now-card">
-              <div class="now-top">
-                <span class="stat-label">Lige nu</span>
-                <span id="nowTierBadge" class="tier-pill">--</span>
-              </div>
-              <div id="nowVal" class="stat-val">Indlæser...</div>
-              <div id="nowSlot" class="stat-sub">--:--</div>
-            </div>
-            <div id="cheapCard" class="stat-card cheap-card">
-              <div class="stat-label">Billigst</div>
-              <div id="cheapVal" class="stat-val">--</div>
-              <div id="cheapSlot" class="stat-slots">--</div>
-            </div>
-            <div id="midCard" class="stat-card mid-card">
-              <div class="stat-label">Mellem</div>
-              <div id="midVal" class="stat-val">--</div>
-              <div id="midSlot" class="stat-slots">--</div>
-            </div>
-            <div id="highCard" class="stat-card exp-card">
-              <div class="stat-label">Høj</div>
-              <div id="highVal" class="stat-val">--</div>
-              <div id="highSlot" class="stat-slots">--</div>
-            </div>
-          </div>
+        <div id="hoursList" class="hours-list"></div>
 
-          <div id="tomorrowOverview" class="tomorrow-banner">
-            <div class="tomorrow-title">I morgen</div>
-            <div>Tjekker næste dag...</div>
-          </div>
-
-          <div class="expand-bar">
-            <span>Timer og niveauer</span>
-            <button type="button" id="openBtn" class="toggle-btn" onclick="samlTogglePower(event)">Åbn ▾</button>
-          </div>
-
-          <div id="panel" class="details-panel">
-            <div class="details-top">
-              <span class="module-sub">I dag · Inkl. afgift, nettariffer og moms</span>
-            </div>
-
-            <div id="pastSection" style="display:none;">
-              <button type="button" id="pastToggleBtn" class="past-toggle-btn" onclick="samlTogglePastHours(event)">
-                <span id="pastLabel">Passerede timer</span>
-                <span id="pastArrow">Vis ▾</span>
-              </button>
-              <div id="pastHoursWrap" class="past-hours-wrap">
-                <div id="pastHoursList" class="hours-list"></div>
-              </div>
-            </div>
-
-            <div id="hoursList" class="hours-list"></div>
-
-            <div class="tomorrow-section">
-              <h3 class="tomorrow-heading">I morgen (DK1)</h3>
-              <div id="tomorrowHoursList" class="hours-list"></div>
-            </div>
-
-            <div id="statusMsg" class="status"></div>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="shopBox"
-        class="module neon-selectable is-collapsed"
-        tabindex="0"
-        onclick="samlSelectBox(this)"
-        onfocusin="samlSelectBox(this)"
-        aria-labelledby="shop-title"
-      >
-        <div class="module-header">
-          <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Indkøbsliste op"
-                onclick="samlMoveBox('shopBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Indkøbsliste ned"
-                onclick="samlMoveBox('shopBox', 1, event)"
-              >↓</button>
-            </div>
-            <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
-            <span id="shopHeaderCount" class="shop-pill">0 ting</span>
-            <p id="shopCountSub" class="module-sub collapse-hide">0 ting</p>
-          </div>
-          <div class="module-actions">
-            <button
-              type="button"
-              id="collapse-shopBox"
-              class="collapse-btn"
-              onclick="samlToggleCollapse('shopBox', event)"
-            >Åbn</button>
-          </div>
+        <div class="tomorrow-section">
+          <h3 class="tomorrow-heading">I morgen (DK1)</h3>
+          <div id="tomorrowHoursList" class="hours-list"></div>
         </div>
 
-        <div class="module-body">
-          <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <input
-              id="shopInput"
-              class="shop-input"
-              type="text"
-              placeholder="Tilføj vare (f.eks. mælk eller 2 brød)..."
-              autocomplete="off"
-            />
-            <button type="submit" class="shop-add-btn">Tilføj</button>
-          </form>
+        <div id="statusMsg" class="status"></div>
+      </div>
+    </div>
+  </section>
 
-          <div id="shopSuggestions" class="shop-suggestions" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <div class="shop-suggestions-head">
-              <span id="shopSuggestCount">Forslag (0)</span>
-              <button
-                type="button"
-                id="shopSuggestToggle"
-                class="shop-suggest-toggle"
-                onclick="samlToggleSuggestions(event)"
-              >Skjul</button>
-            </div>
-            <div id="shopSuggestChips" class="shop-suggest-chips"></div>
-          </div>
-
-          <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
-
-          <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <span id="shopStatus"></span>
-            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
-              Ryd krydsede
-            </button>
-          </div>
+  <section
+    id="shopBox"
+    class="module neon-selectable is-collapsed"
+    tabindex="0"
+    onclick="samlSelectBox(this)"
+    onfocusin="samlSelectBox(this)"
+    aria-labelledby="shop-title"
+  >
+    <div class="module-header">
+      <div class="module-heading-inline">
+        <div class="order-controls" onclick="event.stopPropagation()">
+          <button
+            type="button"
+            class="move-btn"
+            title="Flyt op"
+            aria-label="Flyt Indkøbsliste op"
+            onclick="samlMoveBox('shopBox', -1, event)"
+          >↑</button>
+          <button
+            type="button"
+            class="move-btn"
+            title="Flyt ned"
+            aria-label="Flyt Indkøbsliste ned"
+            onclick="samlMoveBox('shopBox', 1, event)"
+          >↓</button>
         </div>
-      </section>
-    </main>
-  </div>
+        <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
+        <span id="shopHeaderCount" class="shop-pill">0 ting</span>
+        <p id="shopCountSub" class="module-sub collapse-hide">0 ting</p>
+      </div>
+      <div class="module-actions">
+        <button
+          type="button"
+          id="collapse-shopBox"
+          class="collapse-btn"
+          onclick="samlToggleCollapse('shopBox', event)"
+        >Åbn</button>
+      </div>
+    </div>
 
-  <script>
-    const ORDER_KEY = "saml_box_order_v1";
-    const USER_COLORS_KEY = "saml_user_colors_v1";
+    <div class="module-body">
+      <form class="shop-form" onsubmit="samlAddShopItem(event)" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+        <input
+          id="shopInput"
+          class="shop-input"
+          type="text"
+          placeholder="Tilføj vare (f.eks. mælk eller 2 brød)..."
+          autocomplete="off"
+        />
+        <button type="submit" class="shop-add-btn">Tilføj</button>
+      </form>
 
-    const USER_COLOR_PALETTE = {
-      blue: {
-        id: "blue",
-        label: "Blå",
-        swatch: "#56b2ff",
-        text: "#8ccbff",
-        qty: "#7cc4ff",
-        bg: "rgba(86, 178, 255, 0.14)",
-        itemBg: "rgba(86, 178, 255, 0.13)",
-        border: "rgba(86, 178, 255, 0.44)",
-        glow: "rgba(86, 178, 255, 0.28)"
-      },
-      rose: {
-        id: "rose",
-        label: "Rød / Rosa",
-        swatch: "#ff6b8a",
-        text: "#ffa3b7",
-        qty: "#ff94ab",
-        bg: "rgba(255, 107, 138, 0.14)",
-        itemBg: "rgba(255, 107, 138, 0.13)",
-        border: "rgba(255, 107, 138, 0.44)",
-        glow: "rgba(255, 107, 138, 0.28)"
-      },
-      green: {
-        id: "green",
-        label: "Grøn",
-        swatch: "#2ee59d",
-        text: "#79f2c2",
-        qty: "#63eab5",
-        bg: "rgba(46, 229, 157, 0.14)",
-        itemBg: "rgba(46, 229, 157, 0.12)",
-        border: "rgba(46, 229, 157, 0.42)",
-        glow: "rgba(46, 229, 157, 0.28)"
-      },
-      purple: {
-        id: "purple",
-        label: "Lilla",
-        swatch: "#b388ff",
-        text: "#d3b8ff",
-        qty: "#c5a3ff",
-        bg: "rgba(179, 136, 255, 0.15)",
-        itemBg: "rgba(179, 136, 255, 0.13)",
-        border: "rgba(179, 136, 255, 0.44)",
-        glow: "rgba(179, 136, 255, 0.28)"
-      },
-      gold: {
-        id: "gold",
-        label: "Rav / Guld",
-        swatch: "#ffd166",
-        text: "#ffe29c",
-        qty: "#ffd980",
-        bg: "rgba(255, 209, 102, 0.14)",
-        itemBg: "rgba(255, 209, 102, 0.12)",
-        border: "rgba(255, 209, 102, 0.44)",
-        glow: "rgba(255, 209, 102, 0.28)"
-      }
-    };
+      <div id="shopSuggestions" class="shop-suggestions" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+        <div class="shop-suggestions-head">
+          <span id="shopSuggestCount">Forslag (0)</span>
+          <button
+            type="button"
+            id="shopSuggestToggle"
+            class="shop-suggest-toggle"
+            onclick="samlToggleSuggestions(event)"
+          >Skjul</button>
+        </div>
+        <div id="shopSuggestChips" class="shop-suggest-chips"></div>
+      </div>
 
-    let cachedUserColors = {};
-    const colorListeners = new Set();
+      <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
-    function readLocalUserColors() {
-      try {
-        const raw = localStorage.getItem(USER_COLORS_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === "object" ? parsed : {};
-      } catch {
-        return {};
-      }
-    }
-
-    function writeLocalUserColors(mapObj) {
-      try {
-        localStorage.setItem(USER_COLORS_KEY, JSON.stringify(mapObj));
-      } catch {}
-    }
-
-    cachedUserColors = readLocalUserColors();
-
-    function getUserKey(user) {
-      if (!user) return "";
-      const email = String(user.email || "").trim().toLowerCase();
-      if (email) return email;
-      return String(user.uid || "").trim();
-    }
-
-    function getDefaultColorIdForUser(user) {
-      const email = String(user && user.email ? user.email : "").trim().toLowerCase();
-      const name = String(user && user.displayName ? user.displayName : "").trim().toLowerCase();
-      if (email.includes("heidi") || name.includes("heidi")) return "rose";
-      return "blue";
-    }
-
-    function getColorPaletteEntry(colorId) {
-      const key = String(colorId || "").trim().toLowerCase();
-      return USER_COLOR_PALETTE[key] || USER_COLOR_PALETTE.blue;
-    }
-
-    function formatUserName(user) {
-      if (!user) return "";
-      const rawName = String(user.displayName || "").trim();
-      if (rawName) {
-        return rawName.charAt(0).toUpperCase() + rawName.slice(1);
-      }
-      const email = String(user.email || "").trim();
-      if (email) {
-        const prefix = email.split("@")[0];
-        return prefix.charAt(0).toUpperCase() + prefix.slice(1);
-      }
-      return "Bruger";
-    }
-
-    function getUserColorId(userOrKey) {
-      if (!userOrKey) return "blue";
-      if (typeof userOrKey === "string") {
-        const cleanKey = userOrKey.trim().toLowerCase();
-        if (cachedUserColors[cleanKey]) {
-          return getColorPaletteEntry(cachedUserColors[cleanKey]).id;
-        }
-        return cleanKey.includes("heidi") ? "rose" : "blue";
-      }
-      const key = getUserKey(userOrKey);
-      if (key && cachedUserColors[key]) {
-        return getColorPaletteEntry(cachedUserColors[key]).id;
-      }
-      return getDefaultColorIdForUser(userOrKey);
-    }
-
-    function notifyColorListeners() {
-      colorListeners.forEach((fn) => {
-        try {
-          fn(cachedUserColors);
-        } catch {}
-      });
-    }
-
-    function renderColorSwatches(activeColorId) {
-      const swatchesEl = document.getElementById("userColorSwatches");
-      if (!swatchesEl) return;
-
-      swatchesEl.innerHTML = Object.values(USER_COLOR_PALETTE)
-        .map(
-          (entry) => `
-            <button
-              type="button"
-              class="user-color-swatch${entry.id === activeColorId ? " is-selected" : ""}"
-              style="--swatch-color: ${entry.swatch};"
-              title="${entry.label}"
-              aria-label="Vælg farven ${entry.label}"
-              onclick="samlSelectUserColor('${entry.id}', event)"
-            ></button>
-          `
-        )
-        .join("");
-    }
-
-    function updateHeaderUserBadge(user) {
-      const badgeEl = document.getElementById("currentUserBadge");
-      const popoverEl = document.getElementById("userColorPopover");
-      if (!badgeEl) return;
-
-      if (!user) {
-        badgeEl.textContent = "";
-        badgeEl.style.display = "none";
-        if (popoverEl) popoverEl.classList.remove("is-open");
-        badgeEl.setAttribute("aria-expanded", "false");
-        return;
-      }
-
-      const colorId = getUserColorId(user);
-      const palette = getColorPaletteEntry(colorId);
-
-      badgeEl.textContent = formatUserName(user);
-      badgeEl.style.setProperty("--user-color-border", palette.border);
-      badgeEl.style.setProperty("--user-color-bg", palette.bg);
-      badgeEl.style.setProperty("--user-color-text", palette.text);
-      badgeEl.style.setProperty("--user-color-glow", palette.glow);
-      badgeEl.style.display = "inline-flex";
-
-      renderColorSwatches(colorId);
-    }
-
-    window.samlToggleColorPopover = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const popoverEl = document.getElementById("userColorPopover");
-      const badgeEl = document.getElementById("currentUserBadge");
-      if (!popoverEl) return;
-      const isOpen = popoverEl.classList.toggle("is-open");
-      if (badgeEl) badgeEl.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    };
-
-    window.samlSelectUserColor = async function (colorId, ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const user = window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
-        ? window.samlAuth.getCurrentUser()
-        : null;
-      if (!user) return;
-
-      const key = getUserKey(user);
-      if (!key) return;
-
-      const validEntry = getColorPaletteEntry(colorId);
-      cachedUserColors = {
-        ...cachedUserColors,
-        [key]: validEntry.id
-      };
-      writeLocalUserColors(cachedUserColors);
-      updateHeaderUserBadge(user);
-      notifyColorListeners();
-
-      const popoverEl = document.getElementById("userColorPopover");
-      const badgeEl = document.getElementById("currentUserBadge");
-      if (popoverEl) popoverEl.classList.remove("is-open");
-      if (badgeEl) badgeEl.setAttribute("aria-expanded", "false");
-
-      if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
-        try {
-          await window.samlFirestore.saveSharedPatch({
-            userColors: cachedUserColors
-          });
-        } catch {}
-      }
-    };
-
-    document.addEventListener("click", (ev) => {
-      const popoverEl = document.getElementById("userColorPopover");
-      const badgeEl = document.getElementById("currentUserBadge");
-      if (!popoverEl || !popoverEl.classList.contains("is-open")) return;
-      const target = ev.target;
-      if (
-        (popoverEl && popoverEl.contains(target)) ||
-        (badgeEl && badgeEl.contains(target))
-      ) {
-        return;
-      }
-      popoverEl.classList.remove("is-open");
-      if (badgeEl) badgeEl.setAttribute("aria-expanded", "false");
-    });
-
-    window.samlUserTheme = {
-      getPaletteEntry: getColorPaletteEntry,
-      getUserColorId,
-      getUserKey,
-      formatUserName,
-      setUserColorsFromRemote(remoteMap) {
-        if (!remoteMap || typeof remoteMap !== "object") return;
-        const merged = { ...cachedUserColors };
-        Object.entries(remoteMap).forEach(([k, v]) => {
-          if (k && v) {
-            merged[String(k).trim().toLowerCase()] = getColorPaletteEntry(v).id;
-          }
-        });
-        cachedUserColors = merged;
-        writeLocalUserColors(cachedUserColors);
-        const currentUser = window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
-          ? window.samlAuth.getCurrentUser()
-          : null;
-        if (currentUser) {
-          updateHeaderUserBadge(currentUser);
-        }
-        notifyColorListeners();
-      },
-      onUserColorsChange(fn) {
-        colorListeners.add(fn);
-        return () => colorListeners.delete(fn);
-      }
-    };
-
-    window.samlSelectBox = function (el) {
-      document.querySelectorAll(".neon-selectable").forEach((item) => item.classList.remove("is-active"));
-      if (el) el.classList.add("is-active");
-    };
-
-    window.samlToggleCollapse = function (boxId, ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const box = document.getElementById(boxId);
-      const btn = document.getElementById("collapse-" + boxId);
-      if (!box) return;
-      const collapsed = box.classList.toggle("is-collapsed");
-      if (btn) btn.textContent = collapsed ? "Åbn" : "Luk";
-      window.samlSelectBox(box);
-    };
-
-    function applyBoxOrderIds(ids) {
-      const grid = document.getElementById("boxesGrid");
-      if (!grid || !Array.isArray(ids)) return;
-      ids.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el && el.parentElement === grid) {
-          grid.appendChild(el);
-        }
-      });
-    }
-
-    function saveBoxOrder() {
-      const grid = document.getElementById("boxesGrid");
-      if (!grid) return;
-      const ids = Array.from(grid.querySelectorAll(".module")).map((el) => el.id);
-      try {
-        localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
-      } catch {}
-      if (window.samlFirestore && typeof window.samlFirestore.saveBoxOrder === "function") {
-        window.samlFirestore.saveBoxOrder(ids).catch(() => {});
-      }
-    }
-
-    window.samlMoveBox = function (boxId, delta, ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const grid = document.getElementById("boxesGrid");
-      const box = document.getElementById(boxId);
-      if (!grid || !box) return;
-      const boxes = Array.from(grid.querySelectorAll(".module"));
-      const idx = boxes.indexOf(box);
-      const targetIdx = idx + delta;
-      if (idx < 0 || targetIdx < 0 || targetIdx >= boxes.length) return;
-      const target = boxes[targetIdx];
-      if (delta < 0) {
-        grid.insertBefore(box, target);
-      } else {
-        grid.insertBefore(box, target.nextElementSibling);
-      }
-      saveBoxOrder();
-      window.samlSelectBox(box);
-    };
-
-    function applySavedBoxOrder() {
-      try {
-        const raw = localStorage.getItem(ORDER_KEY);
-        const ids = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(ids)) {
-          applyBoxOrderIds(ids);
-        }
-      } catch {}
-    }
-
-    window.samlApplyBoxOrder = applyBoxOrderIds;
-    applySavedBoxOrder();
-  </script>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-    import {
-      getAuth,
-      onAuthStateChanged,
-      signInWithEmailAndPassword,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyAyenLwSw-Gc89C7MuiA9meu8lyqWcTCcA",
-      authDomain: "saml-c71a2.firebaseapp.com",
-      projectId: "saml-c71a2",
-      storageBucket: "saml-c71a2.firebasestorage.app",
-      messagingSenderId: "1025005206539",
-      appId: "1:1025005206539:web:0979059d2ac6fbefaedb0e",
-      measurementId: "G-SYPS20L3XM"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const sharedDocRef = doc(db, "samlShared", "state");
-
-    const authListeners = new Set();
-    let unsubscribeShared = null;
-    let authInitialized = false;
-
-    function notifyAuthListeners(user) {
-      authListeners.forEach((fn) => {
-        try {
-          fn(user);
-        } catch {}
-      });
-    }
-
-    window.samlAuth = {
-      getCurrentUser: () => auth.currentUser,
-      onAuthChange: (fn) => {
-        authListeners.add(fn);
-        if (authInitialized) {
-          try {
-            fn(auth.currentUser);
-          } catch {}
-        }
-        return () => authListeners.delete(fn);
-      }
-    };
-
-    window.samlFirestore = {
-      async getSharedState() {
-        if (!auth.currentUser) return null;
-        const snap = await getDoc(sharedDocRef);
-        return snap.exists() ? snap.data() : null;
-      },
-      async saveSharedPatch(patch) {
-        if (!auth.currentUser || !patch || typeof patch !== "object") return false;
-        await setDoc(sharedDocRef, patch, { merge: true });
-        return true;
-      },
-      async saveBoxOrder(orderIds) {
-        if (!auth.currentUser || !Array.isArray(orderIds)) return false;
-        await setDoc(sharedDocRef, { boxOrder: orderIds }, { merge: true });
-        return true;
-      },
-      subscribeSharedState(callback) {
-        if (!auth.currentUser) return () => {};
-        return onSnapshot(sharedDocRef, (snap) => {
-          if (snap.exists() && typeof callback === "function") {
-            callback(snap.data());
-          }
-        });
-      }
-    };
-
-    window.samlLoginSubmit = async function (ev) {
-      ev.preventDefault();
-      const emailEl = document.getElementById("authEmail");
-      const passEl = document.getElementById("authPassword");
-      const btnEl = document.getElementById("authSubmitBtn");
-      const errEl = document.getElementById("authError");
-      if (!emailEl || !passEl) return;
-
-      if (errEl) errEl.textContent = "";
-      if (btnEl) btnEl.disabled = true;
-
-      try {
-        await signInWithEmailAndPassword(auth, emailEl.value.trim(), passEl.value);
-      } catch (err) {
-        if (errEl) {
-          errEl.textContent = "Kunne ikke logge ind. Tjek e-mail og adgangskode.";
-        }
-      } finally {
-        if (btnEl) btnEl.disabled = false;
-      }
-    };
-
-    window.samlLogout = async function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      try {
-        await signOut(auth);
-      } catch {}
-    };
-
-    function setAuthenticatedUi(user) {
-      const gateEl = document.getElementById("authGate");
-      const appEl = document.getElementById("samlApp");
-      const errEl = document.getElementById("authError");
-
-      updateHeaderUserBadge(user);
-
-      if (unsubscribeShared) {
-        unsubscribeShared();
-        unsubscribeShared = null;
-      }
-
-      if (user) {
-        if (errEl) errEl.textContent = "";
-        if (gateEl) gateEl.style.display = "none";
-        if (appEl) appEl.style.display = "";
-
-        unsubscribeShared = window.samlFirestore.subscribeSharedState((data) => {
-          if (Array.isArray(data.boxOrder) && typeof window.samlApplyBoxOrder === "function") {
-            window.samlApplyBoxOrder(data.boxOrder);
-            try {
-              localStorage.setItem(ORDER_KEY, JSON.stringify(data.boxOrder));
-            } catch {}
-          }
-          if (data.userColors && window.samlUserTheme && typeof window.samlUserTheme.setUserColorsFromRemote === "function") {
-            window.samlUserTheme.setUserColorsFromRemote(data.userColors);
-          }
-        });
-      } else {
-        if (appEl) appEl.style.display = "none";
-        if (gateEl) gateEl.style.display = "flex";
-      }
-    }
-
-    onAuthStateChanged(auth, (user) => {
-      authInitialized = true;
-      setAuthenticatedUi(user);
-      notifyAuthListeners(user);
-    });
-  </script>
-
-  <script src="elpriser.js?v=28"></script>
-  <script src="indkoebsliste.js?v=28"></script>
-</body>
-</html>
+      <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
+        <span id="shopStatus"></span>
+        <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+          Ryd krydsede
+        </button>
+      </div>
+    </div>
+  </section>
+</main>
