@@ -75,6 +75,21 @@
     };
   }
 
+  function resolveItemOwnerName(item) {
+    const key = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
+    if (
+      key &&
+      window.samlUserTheme &&
+      typeof window.samlUserTheme.formatUserName === "function"
+    ) {
+      const liveName = window.samlUserTheme.formatUserName(key);
+      if (liveName && String(liveName).trim()) {
+        return String(liveName).trim();
+      }
+    }
+    return item && item.ownerName ? String(item.ownerName).trim() : "";
+  }
+
   function parseQtyAndText(rawInput) {
     const trimmed = String(rawInput || "").trim();
     const match = trimmed.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
@@ -151,6 +166,25 @@
     }
 
     return savedLocal || !storageAvailable;
+  }
+
+  function syncItemsWithLiveProfile(options = {}) {
+    const items = loadItems();
+    if (!items.length) return;
+
+    let changed = false;
+    const updated = items.map((item) => {
+      const nextName = resolveItemOwnerName(item);
+      if (nextName && nextName !== item.ownerName) {
+        changed = true;
+        return { ...item, ownerName: nextName };
+      }
+      return item;
+    });
+
+    if (changed) {
+      saveItems(updated, { skipRemote: Boolean(options.skipRemote) });
+    }
   }
 
   function loadHistory() {
@@ -393,12 +427,13 @@
     listEl.innerHTML = ordered
       .map((item) => {
         const palette = getItemColorStyle(item);
+        const ownerName = resolveItemOwnerName(item);
         const hasColorClass = palette ? " has-user-color" : "";
         const styleAttr = palette
           ? ` style="--item-user-border: ${palette.border}; --item-user-bg: ${palette.itemBg}; --item-user-text: ${palette.qty};"`
           : "";
-        const ownerTagHtml = item.ownerName
-          ? `<span class="shop-owner-tag">${escapeHtml(item.ownerName)}</span>`
+        const ownerTagHtml = ownerName
+          ? `<span class="shop-owner-tag">${escapeHtml(ownerName)}</span>`
           : "";
 
         return `
@@ -456,6 +491,7 @@
       if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
         savePrefs(data.shoppingPrefs, { skipRemote: true });
       }
+      syncItemsWithLiveProfile({ skipRemote: true });
       render();
     } finally {
       isApplyingRemote = false;
@@ -573,6 +609,7 @@
 
   if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
     window.samlUserTheme.onUserColorsChange(() => {
+      syncItemsWithLiveProfile();
       render();
     });
   }
@@ -580,6 +617,7 @@
   if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
     window.samlAuth.onAuthChange((user) => {
       bindFirestoreSync(user);
+      syncItemsWithLiveProfile({ skipRemote: true });
       render();
     });
   }
