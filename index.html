@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -327,25 +327,11 @@
 
           <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
-          <div id="shopImportBox" class="shop-import-box is-hidden" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <input
-              id="shopImportInput"
-              class="shop-input"
-              type="text"
-              placeholder="Indsæt modtaget liste-kode (SAML_LISTE:...)..."
-              autocomplete="off"
-            />
-          </div>
-
           <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
             <span id="shopStatus"></span>
-            <div class="shop-footer-actions">
-              <button type="button" class="shop-sync-btn" onclick="samlSendShopList(event)">Send liste</button>
-              <button type="button" class="shop-sync-btn" onclick="samlFetchShopList(event)">Hent liste</button>
-              <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
-                Ryd krydsede
-              </button>
-            </div>
+            <button type="button" id="shopClearBtn" class="shop-clear-btn" onclick="samlClearDoneShopItems()">
+              Ryd krydsede
+            </button>
           </div>
         </div>
       </section>
@@ -847,7 +833,7 @@
     });
   </script>
 
-  <script src="elpriser.js?v=26"></script>
-  <script src="indkoebsliste.js?v=26"></script>
+  <script src="elpriser.js?v=28"></script>
+  <script src="indkoebsliste.js?v=28"></script>
 </body>
 </html>
