@@ -25,6 +25,7 @@
   let storageAvailable = true;
   let unsubscribeRemote = null;
   let isApplyingRemote = false;
+  let boundAuthUserKey = "";
 
   function checkStorage() {
     try {
@@ -53,6 +54,16 @@
     return null;
   }
 
+  function getUserIdentityKey(user) {
+    if (!user) return "";
+    if (window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function") {
+      return String(window.samlUserTheme.getUserKey(user) || "").trim().toLowerCase();
+    }
+    const email = String(user.email || "").trim().toLowerCase();
+    const uid = String(user.uid || "").trim().toLowerCase();
+    return email || uid;
+  }
+
   function getActiveUserMeta() {
     const user = getActiveUser();
     if (!user) {
@@ -61,10 +72,7 @@
 
     const email = String(user.email || "").trim().toLowerCase();
     const uid = String(user.uid || "").trim().toLowerCase();
-    const ownerKey =
-      window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function"
-        ? window.samlUserTheme.getUserKey(user)
-        : (email || uid);
+    const ownerKey = getUserIdentityKey(user) || email || uid;
     const ownerName =
       window.samlUserTheme && typeof window.samlUserTheme.formatUserName === "function"
         ? window.samlUserTheme.formatUserName(user)
@@ -527,12 +535,25 @@
   }
 
   async function bindFirestoreSync(user) {
+    const nextKey = getUserIdentityKey(user);
+    if (!user || !window.samlFirestore) {
+      boundAuthUserKey = "";
+      if (unsubscribeRemote) {
+        unsubscribeRemote();
+        unsubscribeRemote = null;
+      }
+      return;
+    }
+
+    if (unsubscribeRemote && boundAuthUserKey === nextKey) {
+      return;
+    }
+
     if (unsubscribeRemote) {
       unsubscribeRemote();
       unsubscribeRemote = null;
     }
-
-    if (!user || !window.samlFirestore) return;
+    boundAuthUserKey = nextKey;
 
     try {
       const initial = await window.samlFirestore.getSharedState();
