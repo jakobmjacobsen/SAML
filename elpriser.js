@@ -1,4 +1,4 @@
-// elpriser.js — SAML (DK1 spotpris + manuel elafgift i beregningen)
+// elpriser.js — SAML (bevarer SAML-design + tilføjer elafgift i beregningsvinduet)
 (() => {
   "use strict";
 
@@ -167,21 +167,43 @@
     return null;
   }
 
-  function ensureHeaderCalcButton(card) {
-    const header = card.querySelector(".card-header, .box-header, header") || card;
+  function ensureCalcButton(card) {
     let btn = card.querySelector("#samlCalcBtn");
     if (!btn) {
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlCalcBtn";
-      btn.className = "saml-calc-btn";
       btn.textContent = "Beregning";
-      btn.addEventListener("click", () => {
+      btn.style.cssText = [
+        "appearance:none",
+        "border:1px solid rgba(0,245,212,0.34)",
+        "background:rgba(0,245,212,0.10)",
+        "color:#00f5d4",
+        "border-radius:9px",
+        "padding:5px 10px",
+        "font-size:11.5px",
+        "font-weight:700",
+        "cursor:pointer"
+      ].join(";");
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
         state.modalOpen = true;
         renderModal();
       });
-      header.appendChild(btn);
     }
+
+    const header = card.querySelector(".card-header, .box-header, header");
+    if (header) {
+      const openBtn = header.querySelector("a, button:not(#samlCalcBtn)");
+      if (openBtn && openBtn.parentNode === header) {
+        header.insertBefore(btn, openBtn);
+      } else if (btn.parentNode !== header) {
+        header.appendChild(btn);
+      }
+    } else if (btn.parentNode !== card) {
+      card.insertBefore(btn, card.firstChild);
+    }
+
     return btn;
   }
 
@@ -191,15 +213,26 @@
 
     backdrop = document.createElement("div");
     backdrop.id = "samlCalcModalBackdrop";
-    backdrop.className = "saml-modal-backdrop";
     backdrop.hidden = true;
+    backdrop.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "z-index:9999",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px",
+      "background:rgba(3,7,18,0.76)",
+      "backdrop-filter:blur(4px)"
+    ].join(";");
+
     backdrop.innerHTML = `
-      <div class="saml-modal" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle">
-        <div class="saml-modal-header">
-          <h3 id="samlCalcModalTitle">Elpris-beregning lige nu</h3>
-          <button type="button" class="saml-modal-close" id="samlCalcCloseBtn" aria-label="Luk">Luk</button>
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:380px;border-radius:16px;border:1px solid rgba(0,245,212,0.28);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.55);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);">
+          <h3 id="samlCalcModalTitle" style="margin:0;font-size:15px;font-weight:700;color:#eef4ff;">Elpris-beregning</h3>
+          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;">Luk</button>
         </div>
-        <div class="saml-modal-body" id="samlCalcModalBody"></div>
+        <div id="samlCalcModalBody" style="padding:16px;"></div>
       </div>
     `;
     document.body.appendChild(backdrop);
@@ -228,30 +261,30 @@
 
   function buildBreakdownHtml(row, now = new Date()) {
     if (!row) {
-      return `<p class="saml-muted">Ingen aktuel timepris fundet endnu.</p>`;
+      return `<p style="margin:0;font-size:13px;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>`;
     }
     const spotExcl = row.priceExclVat;
     const elafgiftExcl = getElafgiftExclVat();
     const totalExcl = getTotalExclVat(spotExcl);
 
     return `
-      <div class="saml-calc-summary">
-        <div class="saml-calc-head">
-          <span class="saml-calc-time">Aktuel beregning (${fmtTimeOnly(now)})</span>
-          <span class="saml-calc-unit">kr./kWh</span>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:rgba(238,244,255,0.72);">
+          <span>Lige nu (${fmtTimeOnly(now)})</span>
+          <span>kr./kWh</span>
         </div>
-        <div class="saml-calc-row">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
           <span>Spotpris (${AREA})</span>
           <strong>${fmtKr(spotExcl, 4)}</strong>
         </div>
-        <div class="saml-calc-row">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
           <span>Elafgift</span>
           <strong>${fmtKr(elafgiftExcl, 4)}</strong>
         </div>
-        <hr class="saml-calc-sep" />
-        <div class="saml-calc-row saml-calc-total">
-          <span>Samlet ekskl. moms</span>
-          <strong>${fmtKr(totalExcl, 2)}</strong>
+        <div style="height:1px;background:rgba(255,255,255,0.10);margin:2px 0;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(0,245,212,0.09);border:1px solid rgba(0,245,212,0.28);color:#00f5d4;">
+          <span style="font-weight:700;">Samlet ekskl. moms</span>
+          <strong style="font-size:14px;">${fmtKr(totalExcl, 2)}</strong>
         </div>
       </div>
     `;
@@ -270,23 +303,26 @@
     }
   }
 
+  function findTargetContentContainer(card) {
+    return (
+      card.querySelector("#hoursList")?.parentElement ||
+      card.querySelector(".card-body, .box-body, .content, .panel-body") ||
+      card
+    );
+  }
+
   function renderCard() {
     const card = findElCard();
     if (!card) return;
 
-    ensureHeaderCalcButton(card);
+    ensureCalcButton(card);
 
-    let container = card.querySelector("#samlElpriserApp");
+    const host = findTargetContentContainer(card);
+    let container = card.querySelector("#samlElpriserContent");
     if (!container) {
       container = document.createElement("div");
-      container.id = "samlElpriserApp";
-      container.className = "saml-el-app";
-      const header = card.querySelector(".card-header, .box-header, header");
-      if (header && header.nextSibling) {
-        header.parentNode.insertBefore(container, header.nextSibling);
-      } else {
-        card.appendChild(container);
-      }
+      container.id = "samlElpriserContent";
+      host.appendChild(container);
     }
 
     const now = new Date();
@@ -305,54 +341,67 @@
           currentRow &&
           r.start.getTime() === currentRow.start.getTime();
         const isPast = state.activeTab === "today" && r.end <= now && !isCurrent;
-        const classes = [
-          "saml-hour-row",
-          `is-${r.tier}`,
-          isCurrent ? "is-current" : "",
-          isPast ? "is-past" : ""
-        ]
-          .filter(Boolean)
-          .join(" ");
+
+        const badgeBg =
+          r.tier === "low"
+            ? "rgba(16,185,129,0.16)"
+            : r.tier === "high"
+              ? "rgba(245,158,11,0.16)"
+              : "rgba(148,163,184,0.14)";
+        const badgeColor =
+          r.tier === "low"
+            ? "#34d399"
+            : r.tier === "high"
+              ? "#fbbf24"
+              : "#cbd5e1";
+
+        const rowBg = isCurrent
+          ? "rgba(0,245,212,0.10)"
+          : "rgba(255,255,255,0.025)";
+        const rowBorder = isCurrent
+          ? "1px solid rgba(0,245,212,0.34)"
+          : "1px solid rgba(255,255,255,0.06)";
+        const opacityStyle = isPast ? "opacity:0.65;" : "";
 
         return `
-          <div class="${classes}">
-            <span class="saml-hour-time">${fmtHourRange(r.start, r.end)}</span>
-            <span class="saml-hour-badge">${r.tierLabel}</span>
-            <strong class="saml-hour-price">${fmtKr(r.priceExclVat, 2)}</strong>
+          <div style="display:grid;grid-template-columns:84px auto 1fr;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${rowBg};border:${rowBorder};${opacityStyle}font-size:12.5px;">
+            <span style="font-variant-numeric:tabular-nums;color:rgba(238,244,255,0.85);">${fmtHourRange(r.start, r.end)}</span>
+            <span style="justify-self:start;padding:2px 8px;border-radius:999px;background:${badgeBg};color:${badgeColor};font-size:11px;font-weight:700;">${r.tierLabel}</span>
+            <strong style="justify-self:end;font-variant-numeric:tabular-nums;color:#f8fafc;">${fmtKr(r.priceExclVat, 2)}</strong>
           </div>
         `;
       })
       .join("");
 
     container.innerHTML = `
-      <div class="saml-el-now">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-top:10px;border-radius:14px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);">
         <div>
-          <div class="saml-el-now-label">Lige nu (${AREA})</div>
-          <div class="saml-el-now-range">${currentRangeText}</div>
+          <div style="font-size:11.5px;font-weight:700;letter-spacing:0.02em;color:rgba(238,244,255,0.70);">Lige nu (${AREA})</div>
+          <div style="font-size:12px;color:rgba(238,244,255,0.62);margin-top:2px;">${currentRangeText}</div>
         </div>
-        <div class="saml-el-now-value">${currentPriceText}</div>
+        <div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:#00f5d4;">${currentPriceText}</div>
       </div>
 
-      <div class="saml-el-tabs" role="tablist">
-        <button type="button" class="saml-el-tab ${state.activeTab === "today" ? "is-active" : ""}" data-tab="today">
+      <div style="display:flex;gap:6px;margin-top:10px;">
+        <button type="button" data-tab="today" style="appearance:none;border:1px solid ${state.activeTab === "today" ? "rgba(0,245,212,0.42)" : "rgba(255,255,255,0.12)"};background:${state.activeTab === "today" ? "rgba(0,245,212,0.14)" : "rgba(255,255,255,0.04)"};color:${state.activeTab === "today" ? "#00f5d4" : "#cbd5e1"};border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;">
           I dag
         </button>
-        <button type="button" class="saml-el-tab ${state.activeTab === "tomorrow" ? "is-active" : ""}" data-tab="tomorrow" ${hasTomorrow ? "" : "disabled"}>
+        <button type="button" data-tab="tomorrow" ${hasTomorrow ? "" : "disabled"} style="appearance:none;border:1px solid ${state.activeTab === "tomorrow" ? "rgba(0,245,212,0.42)" : "rgba(255,255,255,0.12)"};background:${state.activeTab === "tomorrow" ? "rgba(0,245,212,0.14)" : "rgba(255,255,255,0.04)"};color:${state.activeTab === "tomorrow" ? "#00f5d4" : "rgba(203,213,225,0.45)"};border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;cursor:${hasTomorrow ? "pointer" : "not-allowed"};">
           I morgen
         </button>
       </div>
 
-      <div class="saml-el-list">
-        ${rowsHtml || `<p class="saml-muted">${state.loading ? "Henter priser…" : "Ingen timepriser tilgængelige."}</p>`}
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px;max-height:360px;overflow-y:auto;padding-right:2px;">
+        ${rowsHtml || `<p style="margin:8px 0;font-size:12.5px;color:rgba(238,244,255,0.65);">${state.loading ? "Henter priser…" : "Ingen timepriser tilgængelige."}</p>`}
       </div>
 
-      <div class="saml-el-footer">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.07);font-size:11px;color:rgba(238,244,255,0.58);">
         <span>Opdateret: ${state.lastUpdatedAt ? fmtTimeOnly(state.lastUpdatedAt) : "–"}</span>
-        ${state.lastError ? `<span class="saml-el-warn">${state.lastError}</span>` : ""}
+        ${state.lastError ? `<span style="color:#fbbf24;">${state.lastError}</span>` : ""}
       </div>
     `;
 
-    container.querySelectorAll(".saml-el-tab").forEach((tabBtn) => {
+    container.querySelectorAll("button[data-tab]").forEach((tabBtn) => {
       tabBtn.addEventListener("click", () => {
         const nextTab = tabBtn.getAttribute("data-tab");
         if (nextTab && !tabBtn.disabled) {
@@ -402,39 +451,4 @@
     renderCard();
   }
 
-  function tickMinute() {
-    const now = new Date();
-    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    if (minuteKey !== state.lastMinuteKey) {
-      state.lastMinuteKey = minuteKey;
-      renderCard();
-    }
-    if (toDayKey(now) !== state.todayKey) {
-      loadPrices(true);
-    }
-  }
-
-  function init() {
-    if (state.initialized) return;
-    state.initialized = true;
-
-    loadPrices(true);
-    setInterval(tickMinute, 15 * 1000);
-    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        tickMinute();
-        loadPrices(false);
-      }
-    });
-  }
-
-  window.samlLoadPrices = loadPrices;
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+  function tickMinute()
