@@ -236,78 +236,81 @@
     }
   }
 
-  function getTierPalette(tier) {
-    if (tier === "cheap") {
-      return {
-        color: "#00f5d4",
-        bg: "rgba(0, 245, 212, 0.16)",
-        border: "rgba(0, 245, 212, 0.55)",
-        shadow: "0 1px 0 rgba(0, 245, 212, 0.35)"
-      };
+  function matchOpenButtonDesign(btn, openBtn) {
+    if (!btn || !openBtn) return;
+    if (openBtn.className) {
+      btn.className = openBtn.className;
     }
-    if (tier === "high") {
-      return {
-        color: "#ff6b8b",
-        bg: "rgba(255, 107, 139, 0.18)",
-        border: "rgba(255, 107, 139, 0.58)",
-        shadow: "0 1px 0 rgba(255, 107, 139, 0.35)"
-      };
-    }
-    return {
-      color: "#ffd166",
-      bg: "rgba(255, 209, 102, 0.18)",
-      border: "rgba(255, 209, 102, 0.58)",
-      shadow: "0 1px 0 rgba(255, 209, 102, 0.35)"
-    };
-  }
+    const cs = window.getComputedStyle(openBtn);
+    const props = [
+      "appearance",
+      "-webkit-appearance",
+      "font-family",
+      "font-size",
+      "font-weight",
+      "font-style",
+      "letter-spacing",
+      "line-height",
+      "color",
+      "background-color",
+      "background-image",
+      "border-top-style",
+      "border-right-style",
+      "border-bottom-style",
+      "border-left-style",
+      "border-top-width",
+      "border-right-width",
+      "border-bottom-width",
+      "border-left-width",
+      "border-top-color",
+      "border-right-color",
+      "border-bottom-color",
+      "border-left-color",
+      "border-top-left-radius",
+      "border-top-right-radius",
+      "border-bottom-right-radius",
+      "border-bottom-left-radius",
+      "padding-top",
+      "padding-right",
+      "padding-bottom",
+      "padding-left",
+      "box-shadow",
+      "text-transform",
+      "text-decoration",
+      "cursor"
+    ];
 
-  function removeDk1Badges() {
-    const headerPrice = document.getElementById("elHeaderPrice");
-    const roots = [
-      headerPrice?.parentElement?.parentElement,
-      headerPrice?.parentElement,
-      document.getElementById("panel"),
-      document.getElementById("powerBox")
-    ].filter(Boolean);
-
-    const seen = new Set();
-    for (const root of roots) {
-      if (seen.has(root)) continue;
-      seen.add(root);
-
-      const candidates = root.querySelectorAll("span, div, small, strong, badge, button");
-      for (const el of candidates) {
-        if (el.id === "samlOpenCalcBtn" || el.id === "elHeaderPrice") continue;
-        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === "DK1") {
-          el.remove();
-        }
+    btn.removeAttribute("style");
+    for (const prop of props) {
+      const val = cs.getPropertyValue(prop);
+      if (val) {
+        btn.style.setProperty(prop, val);
       }
     }
+    btn.style.setProperty("margin-right", "6px");
+    btn.style.setProperty("white-space", "nowrap");
+    btn.style.setProperty("flex-shrink", "0");
   }
 
-  function ensureHeaderCalcButton(tier = "mid") {
-    removeDk1Badges();
+  function ensureCalcButtonNextToOpen() {
+    const openBtn = document.getElementById("openBtn");
+    if (!openBtn || !openBtn.parentElement) return;
 
     let btn = document.getElementById("samlOpenCalcBtn");
     if (!btn) {
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlOpenCalcBtn";
-      btn.textContent = "Beregning ↗";
+      btn.textContent = "Beregning";
       btn.title = "Se hvordan elprisen beregnes";
       btn.addEventListener("click", openCalcModal);
     }
 
-    const headerPrice = document.getElementById("elHeaderPrice");
-    if (headerPrice && headerPrice.parentElement) {
-      if (btn.parentElement !== headerPrice.parentElement || btn.previousElementSibling !== headerPrice) {
-        headerPrice.insertAdjacentElement("afterend", btn);
-      }
+    if (btn.parentElement !== openBtn.parentElement || btn.nextElementSibling !== openBtn) {
+      openBtn.parentElement.insertBefore(btn, openBtn);
     }
 
-    const palette = getTierPalette(tier);
-    btn.style.cssText =
-      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};box-shadow:${palette.shadow};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;flex-shrink:0;`;
+    matchOpenButtonDesign(btn, openBtn);
   }
 
   function applyRatesCollapseState() {
@@ -643,6 +646,7 @@
     if (!box || !btn) return;
     const isOpen = box.classList.toggle("is-open");
     btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
+    ensureCalcButtonNextToOpen();
     if (window.samlSelectBox) window.samlSelectBox(box);
   };
 
@@ -658,6 +662,7 @@
   window.samlLoadPrices = async function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     ensureRateControls();
+    ensureCalcButtonNextToOpen();
 
     const now = new Date();
     lastHourKey = currentHourKey(now);
@@ -668,7 +673,6 @@
     const initialToday = annotate(fallbackRows(now));
     const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
     updateHeaderPriceBadge(initialCur);
-    ensureHeaderCalcButton(initialCur?.tier || "mid");
     if (initialCur && typeof initialCur.spot === "number") {
       lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
     }
@@ -695,7 +699,7 @@
     if (tierBadge) {
       tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
     }
-    ensureHeaderCalcButton(cur.tier);
+    ensureCalcButtonNextToOpen();
 
     const cheapCard = document.getElementById("cheapCard");
     const midCard = document.getElementById("midCard");
