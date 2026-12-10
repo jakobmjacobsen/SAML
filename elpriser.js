@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem til venstre, ingen tal-pile, tallene pænt under hinanden)
+// elpriser.js — SAML (Gem til venstre, ingen tal-pile, tallene pænt under hinanden + knap til alle priser)
 (() => {
   "use strict";
 
@@ -58,6 +58,7 @@
     todayKey: "",
     tomorrowKey: "",
     modalOpen: false,
+    showAllPricesInModal: false,
     editingElafgift: false,
     elafgiftDraft: "",
     lastMinuteKey: "",
@@ -227,6 +228,28 @@
     };
   }
 
+  function tierTheme(tier) {
+    if (tier === "cheap") {
+      return {
+        color: "#00f5d4",
+        bg: "rgba(0, 245, 212, 0.12)",
+        border: "rgba(0, 245, 212, 0.34)"
+      };
+    }
+    if (tier === "high") {
+      return {
+        color: "#ff6b8b",
+        bg: "rgba(255, 107, 139, 0.14)",
+        border: "rgba(255, 107, 139, 0.36)"
+      };
+    }
+    return {
+      color: "#fbbf24",
+      bg: "rgba(251, 191, 36, 0.13)",
+      border: "rgba(251, 191, 36, 0.34)"
+    };
+  }
+
   function rangeText(list) {
     if (!Array.isArray(list) || !list.length) return "--";
     const vals = list.map((x) => x.dkk);
@@ -339,12 +362,12 @@
     ].join(";");
 
     backdrop.innerHTML = `
-      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:380px;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);">
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:400px;max-height:85vh;display:flex;flex-direction:column;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);flex-shrink:0;">
           <h3 id="samlCalcModalTitle" style="margin:0;font-size:15px;font-weight:700;color:#eef4ff;">Elpris-beregning</h3>
           <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#eef4ff;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
         </div>
-        <div id="samlCalcModalBody" style="padding:16px;"></div>
+        <div id="samlCalcModalBody" style="padding:16px;overflow-y:auto;"></div>
       </div>
     `;
     document.body.appendChild(backdrop);
@@ -372,9 +395,11 @@
   function buildElafgiftRowHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-        <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button type="button" id="samlElafgiftSaveBtn" style="appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Gem</button>
+          <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
+        </div>
         <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
           <input
             id="samlElafgiftInput"
@@ -390,24 +415,62 @@
     `;
   }
 
-  function buildBreakdownHtml(row, now = new Date()) {
+  function buildAllPricesListHtml(items, now = new Date()) {
+    if (!Array.isArray(items) || !items.length) {
+      return `<div style="font-size:12px;color:rgba(238,244,255,0.7);">Ingen timepriser tilgængelige.</div>`;
+    }
+
+    return `
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;">
+        ${items
+          .map((item) => {
+            const isNow = now >= item.start && now < item.end;
+            const theme = tierTheme(item.tier);
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:9px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};${isNow ? "box-shadow:0 0 0 1px rgba(238,244,255,0.45);" : ""}">
+                <span style="font-size:11.5px;font-weight:${isNow ? "700" : "600"};white-space:nowrap;">${fmtTimeOnly(item.start)}${isNow ? " · Nu" : ""}</span>
+                <strong style="font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtKr(item.dkk, 2)}</strong>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function buildBreakdownHtml(row, allItems = [], now = new Date()) {
     const elafgiftVal = Number(activeRates.elafgift) || 0;
+    const toggleBtnHtml = `
+      <button
+        type="button"
+        id="samlToggleAllPricesBtn"
+        style="appearance:none;width:100%;margin-top:4px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
+      >
+        <span>Alle priser i dag</span>
+        <span>${state.showAllPricesInModal ? "Skjul ▴" : "Vis ▾"}</span>
+      </button>
+    `;
+    const allPricesHtml = state.showAllPricesInModal ? buildAllPricesListHtml(allItems, now) : "";
+
     if (!row) {
       return `
         <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
           <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
           ${buildElafgiftRowHtml(elafgiftVal)}
           <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
+          ${toggleBtnHtml}
+          ${allPricesHtml}
         </div>
       `;
     }
 
     const c = calculateBreakdown(row.spot, now);
+    const theme = tierTheme(row.tier);
 
     return `
       <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:rgba(238,244,255,0.72);">
-          <span>Lige nu (${fmtTimeOnly(now)})</span>
+          <span>Aktuel time (${fmtTimeOnly(row.start)}–${fmtTimeOnly(row.end)})</span>
           <span>kr./kWh</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
@@ -415,11 +478,13 @@
           <strong style="font-variant-numeric:tabular-nums;">${fmtRateKr(c.spot)}</strong>
         </div>
         ${buildElafgiftRowHtml(c.elafgift)}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(0,245,212,0.10);border:1px solid rgba(0,245,212,0.30);color:#00f5d4;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
           <span style="font-weight:700;">Inkl. 25 % moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
         <span id="samlElafgiftStatus" style="font-size:11px;color:#00f5d4;min-height:14px;"></span>
+        ${toggleBtnHtml}
+        ${allPricesHtml}
       </div>
     `;
   }
@@ -435,10 +500,11 @@
     const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
     if (bodyEl) {
-      bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
+      bodyEl.innerHTML = buildBreakdownHtml(currentRow, todayAnnotated.items, now);
       const inputEl = bodyEl.querySelector("#samlElafgiftInput");
       const saveBtn = bodyEl.querySelector("#samlElafgiftSaveBtn");
       const statusEl = bodyEl.querySelector("#samlElafgiftStatus");
+      const toggleAllBtn = bodyEl.querySelector("#samlToggleAllPricesBtn");
 
       inputEl?.addEventListener("focus", () => {
         state.editingElafgift = true;
@@ -481,6 +547,12 @@
           ev.preventDefault();
           applyElafgift(ev);
         }
+      });
+
+      toggleAllBtn?.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.showAllPricesInModal = !state.showAllPricesInModal;
+        renderModal();
       });
     }
   }
