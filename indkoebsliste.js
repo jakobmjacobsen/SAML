@@ -22,9 +22,8 @@
   let memoryHistory = {};
   let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
-  let unsubscribeFirestore = null;
-  let unsubscribeAuth = null;
-  let firestoreHydratedOnce = false;
+  let unsubscribeRemote = null;
+  let isApplyingRemote = false;
 
   function checkStorage() {
     try {
@@ -32,7 +31,7 @@
       window.localStorage.setItem(testKey, "1");
       window.localStorage.removeItem(testKey);
       storageAvailable = true;
-    } catch {
+    } catch (err) {
       storageAvailable = false;
     }
     return storageAvailable;
@@ -46,34 +45,34 @@
       .replace(/"/g, "&quot;");
   }
 
-  function getCurrentUserInfo() {
-    const user =
-      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
-        ? window.samlAuth.getCurrentUser()
-        : null;
-    if (!user) return { key: "mine", label: "" };
-
-    const email = String(user.email || "").trim().toLowerCase();
-    const displayName = String(user.displayName || "").trim();
-
-    if (email.includes("heidi") || displayName.toLowerCase().includes("heidi")) {
-      return { key: "heidi", label: "Heidi" };
+  function getActiveUser() {
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
+      return window.samlAuth.getCurrentUser();
     }
-
-    const shortLabel = displayName || (email ? email.split("@")[0] : "Dig");
-    return { key: "mine", label: shortLabel };
+    return null;
   }
 
-  function resolveItemOwnerRole(item) {
-    const rawRole = String(item?.addedBy || item?.owner || "").trim().toLowerCase();
-    if (rawRole === "heidi") return "heidi";
-    if (rawRole === "mine") return "mine";
+  function getActiveUserMeta() {
+    const user = getActiveUser();
+    if (!user) {
+      return {
+        ownerKey: "",
+        ownerEmail: "",
+        ownerName: ""
+      };
+    }
+    const email = String(user.email || "").trim().toLowerCase();
+    const uid = String(user.uid || "").trim();
+    const ownerKey = email || uid;
+    const ownerName = window.samlUserTheme && typeof window.samlUserTheme.formatUserName === "function"
+      ? window.samlUserTheme.formatUserName(user)
+      : (email ? email.split("@")[0] : "Bruger");
 
-    const email = String(item?.addedByEmail || "").trim().toLowerCase();
-    if (email.includes("heidi")) return "heidi";
-    if (email) return "mine";
-
-    return "mine";
+    return {
+      ownerKey,
+      ownerEmail: email,
+      ownerName
+    };
   }
 
   function parseQtyAndText(rawInput) {
@@ -89,15 +88,20 @@
 
   function normalizeItem(item) {
     const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
-    const addedBy = resolveItemOwnerRole(item);
-    const addedByEmail = item && typeof item.addedByEmail === "string" ? item.addedByEmail : "";
+    const ownerKey = item && item.ownerKey
+      ? String(item.ownerKey).trim().toLowerCase()
+      : (item && item.addedByEmail ? String(item.addedByEmail).trim().toLowerCase() : "");
+    const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
+
     return {
-      id: item && item.id ? String(item.id) : String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      id: item && item.id
+        ? String(item.id)
+        : String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
       text: item && item.text ? String(item.text) : "",
       qty,
       done: Boolean(item && item.done),
-      addedBy,
-      addedByEmail
+      ownerKey,
+      ownerName
     };
   }
 
@@ -109,39 +113,43 @@
             const raw = window.localStorage.getItem(STORAGE_KEY);
             const parsed = raw ? JSON.parse(raw) : [];
             return Array.isArray(parsed) ? parsed : [];
-          } catch {
+          } catch (err) {
             storageAvailable = false;
             return memoryFallback;
           }
         })();
-    return (Array.isArray(source) ? source : []).map(normalizeItem).filter((x) => x.text);
+
+    return (Array.isArray(source) ? source : [])
+      .map(normalizeItem)
+      .filter((x) => x.text);
   }
 
-  function syncPatchToFirestore(patch) {
-    if (!window.samlFirestore || typeof window.samlFirestore.saveSharedPatch !== "function") return;
-    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function" && !window.samlAuth.getCurrentUser()) {
-      return;
+  function syncRemoteState(patch) {
+    if (isApplyingRemote) return;
+    if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
+      window.samlFirestore.saveSharedPatch(patch).catch(() => {});
     }
-    window.samlFirestore.saveSharedPatch(patch).catch(() => {});
   }
 
   function saveItems(items, options = {}) {
-    const normalized = (Array.isArray(items) ? items : []).map(normalizeItem).filter((x) => x.text);
+    const normalized = (Array.isArray(items) ? items : []).map(normalizeItem);
     memoryFallback = normalized.slice();
-    let ok = false;
+
+    let savedLocal = false;
     if (storageAvailable) {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-        ok = true;
-      } catch {
+        savedLocal = true;
+      } catch (err) {
         storageAvailable = false;
-        ok = false;
       }
     }
-    if (!options.skipFirestore) {
-      syncPatchToFirestore({ shoppingItems: normalized });
+
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingItems: normalized });
     }
-    return ok || !storageAvailable;
+
+    return savedLocal || !storageAvailable;
   }
 
   function loadHistory() {
@@ -150,7 +158,7 @@
       const raw = window.localStorage.getItem(HISTORY_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
+    } catch (err) {
       return { ...memoryHistory };
     }
   }
@@ -159,13 +167,11 @@
     memoryHistory = { ...historyObj };
     if (storageAvailable) {
       try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(historyObj));
-      } catch {
-        // Ignorer fejl ved lokal lagring
-      }
+        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memoryHistory));
+      } catch (err) {}
     }
-    if (!options.skipFirestore) {
-      syncPatchToFirestore({ shoppingHistory: memoryHistory });
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingHistory: memoryHistory });
     }
   }
 
@@ -189,114 +195,58 @@
       const raw = window.localStorage.getItem(PREFS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
-        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean" ? parsed.suggestionsOpen : true
+        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean"
+          ? parsed.suggestionsOpen
+          : true
       };
-    } catch {
+    } catch (err) {
       return { ...memoryPrefs };
     }
   }
 
   function savePrefs(prefs, options = {}) {
-    memoryPrefs = { ...prefs };
+    memoryPrefs = {
+      suggestionsOpen: Boolean(prefs && typeof prefs.suggestionsOpen === "boolean" ? prefs.suggestionsOpen : true)
+    };
     if (storageAvailable) {
       try {
         window.localStorage.setItem(PREFS_KEY, JSON.stringify(memoryPrefs));
-      } catch {
-        // Ignorer fejl ved lokal lagring
-      }
+      } catch (err) {}
     }
-    if (!options.skipFirestore) {
-      syncPatchToFirestore({ shoppingPrefs: memoryPrefs });
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingPrefs: memoryPrefs });
     }
   }
 
   function getCandidateSuggestions(currentItems, limit = 12) {
     const activeNames = new Set(
-      (currentItems || []).filter((x) => !x.done).map((x) => x.text.trim().toLowerCase())
+      (currentItems || [])
+        .filter((x) => !x.done)
+        .map((x) => x.text.trim().toLowerCase())
     );
     const hist = loadHistory();
-    const histEntries = Object.values(hist || {})
-      .filter((entry) => entry && entry.label)
-      .sort((a, b) => (b.count || 0) - (a.count || 0) || (b.lastUsed || 0) - (a.lastUsed || 0));
+    const scored = new Map();
 
-    const result = [];
-    const seen = new Set();
-
-    for (const entry of histEntries) {
+    Object.values(hist).forEach((entry) => {
+      if (!entry || !entry.label) return;
       const label = String(entry.label).trim();
-      const lower = label.toLowerCase();
-      if (!lower || activeNames.has(lower) || seen.has(lower)) continue;
-      seen.add(lower);
-      result.push(label);
-      if (result.length >= limit) return result;
-    }
+      const key = label.toLowerCase();
+      if (!key || activeNames.has(key)) return;
+      const score = (entry.count || 1) * 1000000 + (entry.lastUsed || 0);
+      scored.set(key, { label, score });
+    });
 
-    for (const starter of STARTER_SUGGESTIONS) {
-      const lower = starter.toLowerCase();
-      if (activeNames.has(lower) || seen.has(lower)) continue;
-      seen.add(lower);
-      result.push(starter);
-      if (result.length >= limit) return result;
-    }
-
-    return result;
-  }
-
-  function encodeListPayload(items) {
-    const compact = (items || []).map((x) => ({
-      t: x.text,
-      q: x.qty,
-      d: x.done ? 1 : 0,
-      o: x.addedBy === "heidi" ? "h" : "m"
-    }));
-    return PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
-  }
-
-  function decodeListPayload(rawText) {
-    const text = String(rawText || "").trim();
-    if (!text.startsWith(PREFIX)) return null;
-    try {
-      const jsonStr = decodeURIComponent(escape(atob(text.slice(PREFIX.length))));
-      const arr = JSON.parse(jsonStr);
-      if (!Array.isArray(arr)) return null;
-      return arr
-        .map((x) =>
-          normalizeItem({
-            text: x.t ?? x.text,
-            qty: x.q ?? x.qty,
-            done: Boolean(x.d ?? x.done),
-            addedBy: x.o === "h" ? "heidi" : "mine"
-          })
-        )
-        .filter((x) => x.text);
-    } catch {
-      return null;
-    }
-  }
-
-  function mergeImportedItems(existingItems, importedItems) {
-    const current = (existingItems || []).map(normalizeItem);
-    for (const inc of importedItems || []) {
-      const match = current.find(
-        (x) => !x.done && x.text.trim().toLowerCase() === inc.text.trim().toLowerCase()
-      );
-      if (match) {
-        match.qty += inc.qty;
-      } else {
-        current.unshift(normalizeItem(inc));
+    STARTER_SUGGESTIONS.forEach((starter, idx) => {
+      const key = starter.toLowerCase();
+      if (!activeNames.has(key) && !scored.has(key)) {
+        scored.set(key, { label: starter, score: 100 - idx });
       }
-    }
-    return current;
-  }
+    });
 
-  function toggleImportBox(forceOpen) {
-    const box = document.getElementById("shopImportBox");
-    if (!box) return;
-    if (typeof forceOpen === "boolean") {
-      box.classList.toggle("is-hidden", !forceOpen);
-    } else {
-      box.classList.toggle("is-hidden");
-    }
+    return Array.from(scored.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((x) => x.label);
   }
 
   function renderSuggestions(items) {
@@ -365,6 +315,99 @@
     }
   }
 
+  function encodeListPayload(items) {
+    const slim = (items || []).map((x) => ({
+      t: x.text,
+      q: x.qty,
+      d: x.done ? 1 : 0,
+      o: x.ownerKey || "",
+      n: x.ownerName || ""
+    }));
+    const jsonStr = JSON.stringify(slim);
+    const bytes = new TextEncoder().encode(jsonStr);
+    let binary = "";
+    bytes.forEach((b) => {
+      binary += String.fromCharCode(b);
+    });
+    return PREFIX + btoa(binary);
+  }
+
+  function decodeListPayload(rawText) {
+    const clean = String(rawText || "").trim();
+    if (!clean.startsWith(PREFIX)) return null;
+    const base64 = clean.slice(PREFIX.length).trim();
+    if (!base64) return null;
+
+    try {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      const parsed = JSON.parse(jsonStr);
+      if (!Array.isArray(parsed)) return null;
+
+      return parsed
+        .map((x) =>
+          normalizeItem({
+            text: x.t ?? x.text,
+            qty: x.q ?? x.qty,
+            done: Boolean(x.d ?? x.done),
+            ownerKey: x.o ?? x.ownerKey ?? "",
+            ownerName: x.n ?? x.ownerName ?? ""
+          })
+        )
+        .filter((x) => x.text);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function mergeImportedItems(existingItems, importedItems) {
+    const current = (existingItems || []).map(normalizeItem);
+    const byName = new Map();
+    current.forEach((item) => {
+      byName.set(item.text.trim().toLowerCase(), item);
+    });
+
+    (importedItems || []).forEach((imp) => {
+      const key = imp.text.trim().toLowerCase();
+      if (!key) return;
+      const existing = byName.get(key);
+      if (existing) {
+        existing.qty = Math.max(existing.qty, imp.qty);
+        existing.done = existing.done && imp.done;
+      } else {
+        const added = normalizeItem(imp);
+        current.unshift(added);
+        byName.set(key, added);
+      }
+    });
+
+    return current;
+  }
+
+  function toggleImportBox(forceOpen) {
+    const box = document.getElementById("shopImportBox");
+    if (!box) return;
+    if (typeof forceOpen === "boolean") {
+      box.classList.toggle("is-hidden", !forceOpen);
+    } else {
+      box.classList.toggle("is-hidden");
+    }
+  }
+
+  function getItemColorStyle(item) {
+    if (!item || !item.ownerKey || !window.samlUserTheme) return null;
+    const colorId = typeof window.samlUserTheme.getUserColorId === "function"
+      ? window.samlUserTheme.getUserColorId(item.ownerKey)
+      : "blue";
+    return typeof window.samlUserTheme.getPaletteEntry === "function"
+      ? window.samlUserTheme.getPaletteEntry(colorId)
+      : null;
+  }
+
   function render(extraStatus) {
     const listEl = document.getElementById("shopList");
     const subEl = document.getElementById("shopCountSub");
@@ -420,157 +463,96 @@
 
     listEl.innerHTML = ordered
       .map((item) => {
-        const ownerClass = item.addedBy === "heidi" ? "is-user-heidi" : "is-user-mine";
-        const ownerTagText = item.addedBy === "heidi" ? "Heidi" : "Dig";
+        const palette = getItemColorStyle(item);
+        const hasColorClass = palette ? " has-user-color" : "";
+        const styleAttr = palette
+          ? ` style="--item-user-border: ${palette.border}; --item-user-bg: ${palette.itemBg}; --item-user-text: ${palette.qty};"`
+          : "";
+        const ownerTagHtml = item.ownerName
+          ? `<span class="shop-owner-tag">${escapeHtml(item.ownerName)}</span>`
+          : "";
+
         return `
-      <div class="shop-item ${ownerClass}${item.done ? " is-done" : ""}">
-        <label class="shop-check-label">
-          <input
-            type="checkbox"
-            class="shop-checkbox"
-            ${item.done ? "checked" : ""}
-            onchange="samlToggleShopItem('${item.id}')"
-          />
-          <span class="shop-text">${escapeHtml(item.text)}</span>
-          <span class="shop-owner-tag">${ownerTagText}</span>
-        </label>
-        <div class="shop-qty-box">
-          <button
-            type="button"
-            class="shop-qty-btn"
-            title="Mindsk antal"
-            aria-label="Mindsk antal"
-            onclick="samlChangeShopQty('${item.id}', -1)"
-          >−</button>
-          <span class="shop-qty-val">${item.qty} stk</span>
-          <button
-            type="button"
-            class="shop-qty-btn"
-            title="Øg antal"
-            aria-label="Øg antal"
-            onclick="samlChangeShopQty('${item.id}', 1)"
-          >+</button>
-        </div>
-        <button
-          type="button"
-          class="shop-del-btn"
-          title="Fjern vare"
-          aria-label="Fjern vare"
-          onclick="samlDeleteShopItem('${item.id}')"
-        >×</button>
-      </div>
-    `;
+          <div class="shop-item${item.done ? " is-done" : ""}${hasColorClass}"${styleAttr}>
+            <label class="shop-check-label">
+              <input
+                type="checkbox"
+                class="shop-checkbox"
+                ${item.done ? "checked" : ""}
+                onchange="samlToggleShopItem('${item.id}')"
+              />
+              <span class="shop-text">${escapeHtml(item.text)}</span>
+              ${ownerTagHtml}
+            </label>
+            <div class="shop-qty-box">
+              <button
+                type="button"
+                class="shop-qty-btn"
+                title="Mindsk antal"
+                aria-label="Mindsk antal"
+                onclick="samlChangeShopQty('${item.id}', -1)"
+              >−</button>
+              <span class="shop-qty-val">${item.qty} stk</span>
+              <button
+                type="button"
+                class="shop-qty-btn"
+                title="Øg antal"
+                aria-label="Øg antal"
+                onclick="samlChangeShopQty('${item.id}', 1)"
+              >+</button>
+            </div>
+            <button
+              type="button"
+              class="shop-del-btn"
+              title="Fjern vare"
+              aria-label="Fjern vare"
+              onclick="samlDeleteShopItem('${item.id}')"
+            >×</button>
+          </div>
+        `;
       })
       .join("");
   }
 
-  function applyFirestoreSnapshot(data) {
+  function applyRemoteSharedState(data) {
     if (!data || typeof data !== "object") return;
-
-    let changed = false;
-
-    if (Array.isArray(data.shoppingItems)) {
-      const remoteItems = data.shoppingItems.map(normalizeItem).filter((x) => x.text);
-      if (JSON.stringify(remoteItems) !== JSON.stringify(loadItems())) {
-        saveItems(remoteItems, { skipFirestore: true });
-        changed = true;
+    isApplyingRemote = true;
+    try {
+      if (Array.isArray(data.shoppingItems)) {
+        saveItems(data.shoppingItems, { skipRemote: true });
       }
-    } else if (!firestoreHydratedOnce) {
-      const localItems = loadItems();
-      if (localItems.length) syncPatchToFirestore({ shoppingItems: localItems });
-    }
-
-    if (data.shoppingHistory && typeof data.shoppingHistory === "object") {
-      if (JSON.stringify(data.shoppingHistory) !== JSON.stringify(loadHistory())) {
-        saveHistory(data.shoppingHistory, { skipFirestore: true });
-        changed = true;
+      if (data.shoppingHistory && typeof data.shoppingHistory === "object") {
+        saveHistory(data.shoppingHistory, { skipRemote: true });
       }
-    }
-
-    if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
-      const nextPrefs = {
-        suggestionsOpen:
-          typeof data.shoppingPrefs.suggestionsOpen === "boolean"
-            ? data.shoppingPrefs.suggestionsOpen
-            : loadPrefs().suggestionsOpen
-      };
-      if (JSON.stringify(nextPrefs) !== JSON.stringify(loadPrefs())) {
-        savePrefs(nextPrefs, { skipFirestore: true });
-        changed = true;
+      if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
+        savePrefs(data.shoppingPrefs, { skipRemote: true });
       }
+      render();
+    } finally {
+      isApplyingRemote = false;
     }
-
-    firestoreHydratedOnce = true;
-    if (changed) render();
   }
 
-  function bindFirestoreSync() {
-    if (unsubscribeFirestore) {
-      unsubscribeFirestore();
-      unsubscribeFirestore = null;
+  async function bindFirestoreSync(user) {
+    if (unsubscribeRemote) {
+      unsubscribeRemote();
+      unsubscribeRemote = null;
     }
 
-    const user =
-      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
-        ? window.samlAuth.getCurrentUser()
-        : null;
+    if (!user || !window.samlFirestore) return;
 
-    if (!user || !window.samlFirestore) {
-      firestoreHydratedOnce = false;
-      render();
-      return;
-    }
-
-    if (typeof window.samlFirestore.getSharedState === "function") {
-      window.samlFirestore
-        .getSharedState()
-        .then((data) => {
-          if (data) applyFirestoreSnapshot(data);
-          else firestoreHydratedOnce = true;
-        })
-        .catch(() => {});
-    }
+    try {
+      const initial = await window.samlFirestore.getSharedState();
+      if (initial) {
+        applyRemoteSharedState(initial);
+      }
+    } catch {}
 
     if (typeof window.samlFirestore.subscribeSharedState === "function") {
-      unsubscribeFirestore = window.samlFirestore.subscribeSharedState((data) => {
-        applyFirestoreSnapshot(data);
+      unsubscribeRemote = window.samlFirestore.subscribeSharedState((data) => {
+        applyRemoteSharedState(data);
       });
     }
-
-    render();
-  }
-
-  function initFirestoreIntegration() {
-    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
-      if (unsubscribeAuth) unsubscribeAuth();
-      unsubscribeAuth = window.samlAuth.onAuthChange(() => {
-        bindFirestoreSync();
-      });
-    } else {
-      window.addEventListener("load", () => {
-        if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
-          unsubscribeAuth = window.samlAuth.onAuthChange(() => {
-            bindFirestoreSync();
-          });
-        }
-      });
-    }
-  }
-
-  function createNewItem(text, qty) {
-    const user =
-      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
-        ? window.samlAuth.getCurrentUser()
-        : null;
-    const ownerInfo = getCurrentUserInfo();
-    return normalizeItem({
-      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
-      text,
-      qty,
-      done: false,
-      addedBy: ownerInfo.key,
-      addedByEmail: user && user.email ? String(user.email) : ""
-    });
   }
 
   window.samlToggleSuggestions = function (ev) {
@@ -585,8 +567,16 @@
     const clean = String(label || "").trim();
     if (!clean) return;
     recordHistory(clean);
+    const meta = getActiveUserMeta();
     const items = loadItems();
-    items.unshift(createNewItem(clean, 1));
+    items.unshift({
+      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      text: clean,
+      qty: 1,
+      done: false,
+      ownerKey: meta.ownerKey,
+      ownerName: meta.ownerName
+    });
     saveItems(items);
     render(`Tilføjet fra forslag: "${clean}"`);
   };
@@ -608,9 +598,7 @@
         render("Liste kopieret — klar til besked");
         return;
       }
-    } catch {
-      // Falder tilbage til prompt
-    }
+    } catch (err) {}
 
     window.prompt("Kopiér listen og send den i f.eks. Messenger:", payload);
     render("Liste klar til at sende");
@@ -619,6 +607,7 @@
   window.samlFetchShopList = async function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
+
     const input = document.getElementById("shopImportInput");
     const box = document.getElementById("shopImportBox");
 
@@ -648,9 +637,7 @@
           return;
         }
       }
-    } catch {
-      // Ignorer hvis udklipsholder ikke er tilgængelig
-    }
+    } catch (err) {}
 
     if (box && box.classList.contains("is-hidden")) {
       toggleImportBox(true);
@@ -663,6 +650,7 @@
   window.samlAddShopItem = function (ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     if (ev && ev.stopPropagation) ev.stopPropagation();
+
     const input = document.getElementById("shopInput");
     if (!input) return;
 
@@ -671,8 +659,16 @@
 
     const parsed = parseQtyAndText(raw);
     recordHistory(parsed.text);
+    const meta = getActiveUserMeta();
     const items = loadItems();
-    items.unshift(createNewItem(parsed.text, parsed.qty));
+    items.unshift({
+      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      text: parsed.text,
+      qty: parsed.qty,
+      done: false,
+      ownerKey: meta.ownerKey,
+      ownerName: meta.ownerName
+    });
 
     const ok = saveItems(items);
     input.value = "";
@@ -712,7 +708,19 @@
     renderSuggestions(loadItems());
   });
 
+  if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+    window.samlUserTheme.onUserColorsChange(() => {
+      render();
+    });
+  }
+
+  if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+    window.samlAuth.onAuthChange((user) => {
+      bindFirestoreSync(user);
+      render();
+    });
+  }
+
   checkStorage();
-  initFirestoreIntegration();
   render();
 })();
