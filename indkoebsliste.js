@@ -2,7 +2,6 @@
   const STORAGE_KEY = "saml_shopping_list_v1";
   const HISTORY_KEY = "saml_shopping_history_v1";
   const PREFS_KEY = "saml_shopping_prefs_v1";
-  const PREFIX = "SAML_LISTE:";
   const STARTER_SUGGESTIONS = [
     "Mælk",
     "Rugbrød",
@@ -57,21 +56,24 @@
     if (!user) {
       return {
         ownerKey: "",
-        ownerEmail: "",
         ownerName: ""
       };
     }
+
     const email = String(user.email || "").trim().toLowerCase();
     const uid = String(user.uid || "").trim();
-    const ownerKey = email || uid;
-    const ownerName = window.samlUserTheme && typeof window.samlUserTheme.formatUserName === "function"
-      ? window.samlUserTheme.formatUserName(user)
-      : (email ? email.split("@")[0] : "Bruger");
+    const ownerKey =
+      window.samlUserTheme && typeof window.samlUserTheme.getUserKey === "function"
+        ? window.samlUserTheme.getUserKey(user)
+        : (email || uid);
+    const ownerName =
+      window.samlUserTheme && typeof window.samlUserTheme.formatUserName === "function"
+        ? window.samlUserTheme.formatUserName(user)
+        : (email ? email.split("@")[0] : "Bruger");
 
     return {
-      ownerKey,
-      ownerEmail: email,
-      ownerName
+      ownerKey: String(ownerKey || "").trim().toLowerCase(),
+      ownerName: String(ownerName || "").trim()
     };
   }
 
@@ -315,89 +317,6 @@
     }
   }
 
-  function encodeListPayload(items) {
-    const slim = (items || []).map((x) => ({
-      t: x.text,
-      q: x.qty,
-      d: x.done ? 1 : 0,
-      o: x.ownerKey || "",
-      n: x.ownerName || ""
-    }));
-    const jsonStr = JSON.stringify(slim);
-    const bytes = new TextEncoder().encode(jsonStr);
-    let binary = "";
-    bytes.forEach((b) => {
-      binary += String.fromCharCode(b);
-    });
-    return PREFIX + btoa(binary);
-  }
-
-  function decodeListPayload(rawText) {
-    const clean = String(rawText || "").trim();
-    if (!clean.startsWith(PREFIX)) return null;
-    const base64 = clean.slice(PREFIX.length).trim();
-    if (!base64) return null;
-
-    try {
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const jsonStr = new TextDecoder().decode(bytes);
-      const parsed = JSON.parse(jsonStr);
-      if (!Array.isArray(parsed)) return null;
-
-      return parsed
-        .map((x) =>
-          normalizeItem({
-            text: x.t ?? x.text,
-            qty: x.q ?? x.qty,
-            done: Boolean(x.d ?? x.done),
-            ownerKey: x.o ?? x.ownerKey ?? "",
-            ownerName: x.n ?? x.ownerName ?? ""
-          })
-        )
-        .filter((x) => x.text);
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function mergeImportedItems(existingItems, importedItems) {
-    const current = (existingItems || []).map(normalizeItem);
-    const byName = new Map();
-    current.forEach((item) => {
-      byName.set(item.text.trim().toLowerCase(), item);
-    });
-
-    (importedItems || []).forEach((imp) => {
-      const key = imp.text.trim().toLowerCase();
-      if (!key) return;
-      const existing = byName.get(key);
-      if (existing) {
-        existing.qty = Math.max(existing.qty, imp.qty);
-        existing.done = existing.done && imp.done;
-      } else {
-        const added = normalizeItem(imp);
-        current.unshift(added);
-        byName.set(key, added);
-      }
-    });
-
-    return current;
-  }
-
-  function toggleImportBox(forceOpen) {
-    const box = document.getElementById("shopImportBox");
-    if (!box) return;
-    if (typeof forceOpen === "boolean") {
-      box.classList.toggle("is-hidden", !forceOpen);
-    } else {
-      box.classList.toggle("is-hidden");
-    }
-  }
-
   function getItemColorStyle(item) {
     if (!window.samlUserTheme) return null;
     const activeUser = getActiveUser();
@@ -586,72 +505,6 @@
     });
     saveItems(items);
     render(`Tilføjet fra forslag: "${clean}"`);
-  };
-
-  window.samlSendShopList = async function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const items = loadItems();
-    if (!items.length) {
-      render("Ingen varer at sende");
-      return;
-    }
-
-    const payload = encodeListPayload(items);
-
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(payload);
-        render("Liste kopieret — klar til besked");
-        return;
-      }
-    } catch (err) {}
-
-    window.prompt("Kopiér listen og send den i f.eks. Messenger:", payload);
-    render("Liste klar til at sende");
-  };
-
-  window.samlFetchShopList = async function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-
-    const input = document.getElementById("shopImportInput");
-    const box = document.getElementById("shopImportBox");
-
-    if (input && input.value.trim()) {
-      const imported = decodeListPayload(input.value.trim());
-      if (imported && imported.length) {
-        const merged = mergeImportedItems(loadItems(), imported);
-        saveItems(merged);
-        input.value = "";
-        toggleImportBox(false);
-        render(`Indlæst ${imported.length} varer`);
-        return;
-      }
-      render("Ugyldig liste-kode");
-      return;
-    }
-
-    try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        const clipText = await navigator.clipboard.readText();
-        const imported = decodeListPayload(clipText);
-        if (imported && imported.length) {
-          const merged = mergeImportedItems(loadItems(), imported);
-          saveItems(merged);
-          toggleImportBox(false);
-          render(`Indlæst ${imported.length} varer`);
-          return;
-        }
-      }
-    } catch (err) {}
-
-    if (box && box.classList.contains("is-hidden")) {
-      toggleImportBox(true);
-      render("Indsæt den modtagne liste herunder");
-    } else {
-      render("Ingen gyldig liste fundet");
-    }
   };
 
   window.samlAddShopItem = function (ev) {
