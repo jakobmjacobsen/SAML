@@ -7,6 +7,14 @@
   <title>SAML</title>
   <link rel="stylesheet" href="styles.css?v=26" />
   <style>
+    :root {
+      --saml-hover-border: rgba(0, 245, 212, 0.35);
+      --saml-hover-glow: rgba(0, 245, 212, 0.14);
+    }
+    .neon-selectable:hover {
+      border-color: var(--saml-hover-border, rgba(0, 245, 212, 0.35));
+      box-shadow: 0 0 12px var(--saml-hover-glow, rgba(0, 245, 212, 0.14));
+    }
     .auth-gate {
       min-height: 75vh;
       display: flex;
@@ -382,55 +390,65 @@
         label: "Blå",
         swatch: "#56b2ff",
         border: "rgba(86, 178, 255, 0.44)",
+        hoverBorder: "rgba(86, 178, 255, 0.48)",
         bg: "rgba(86, 178, 255, 0.14)",
         itemBg: "rgba(86, 178, 255, 0.13)",
         text: "#8ccbff",
         qty: "#7cc4ff",
-        glow: "rgba(86, 178, 255, 0.28)"
+        glow: "rgba(86, 178, 255, 0.28)",
+        hoverGlow: "rgba(86, 178, 255, 0.16)"
       },
       {
         id: "red",
         label: "Rød / Rosa",
         swatch: "#ff6b8a",
         border: "rgba(255, 107, 138, 0.44)",
+        hoverBorder: "rgba(255, 107, 138, 0.48)",
         bg: "rgba(255, 107, 138, 0.14)",
         itemBg: "rgba(255, 107, 138, 0.13)",
         text: "#ffa3b7",
         qty: "#ff94ab",
-        glow: "rgba(255, 107, 138, 0.28)"
+        glow: "rgba(255, 107, 138, 0.28)",
+        hoverGlow: "rgba(255, 107, 138, 0.16)"
       },
       {
         id: "green",
         label: "Grøn",
         swatch: "#2ee59d",
         border: "rgba(46, 229, 157, 0.44)",
+        hoverBorder: "rgba(46, 229, 157, 0.48)",
         bg: "rgba(46, 229, 157, 0.14)",
         itemBg: "rgba(46, 229, 157, 0.13)",
         text: "#7ef2c4",
         qty: "#63eab5",
-        glow: "rgba(46, 229, 157, 0.28)"
+        glow: "rgba(46, 229, 157, 0.28)",
+        hoverGlow: "rgba(46, 229, 157, 0.16)"
       },
       {
         id: "purple",
         label: "Lilla",
         swatch: "#b388ff",
         border: "rgba(179, 136, 255, 0.44)",
+        hoverBorder: "rgba(179, 136, 255, 0.48)",
         bg: "rgba(179, 136, 255, 0.14)",
         itemBg: "rgba(179, 136, 255, 0.13)",
         text: "#d2b8ff",
         qty: "#c4a3ff",
-        glow: "rgba(179, 136, 255, 0.28)"
+        glow: "rgba(179, 136, 255, 0.28)",
+        hoverGlow: "rgba(179, 136, 255, 0.16)"
       },
       {
         id: "amber",
         label: "Rav / Guld",
         swatch: "#ffd166",
         border: "rgba(255, 209, 102, 0.44)",
+        hoverBorder: "rgba(255, 209, 102, 0.48)",
         bg: "rgba(255, 209, 102, 0.14)",
         itemBg: "rgba(255, 209, 102, 0.13)",
         text: "#ffe099",
         qty: "#ffd87d",
-        glow: "rgba(255, 209, 102, 0.28)"
+        glow: "rgba(255, 209, 102, 0.28)",
+        hoverGlow: "rgba(255, 209, 102, 0.16)"
       }
     ];
 
@@ -499,6 +517,19 @@
       return USER_COLOR_PALETTE.some((x) => x.id === chosen) ? chosen : "blue";
     }
 
+    function applyHoverColorForUser(user) {
+      const rootStyle = document.documentElement.style;
+      if (!user) {
+        rootStyle.setProperty("--saml-hover-border", "rgba(0, 245, 212, 0.35)");
+        rootStyle.setProperty("--saml-hover-glow", "rgba(0, 245, 212, 0.14)");
+        return;
+      }
+      const activeColorId = getUserColorId(user);
+      const palette = getPaletteEntry(activeColorId);
+      rootStyle.setProperty("--saml-hover-border", palette.hoverBorder || palette.border);
+      rootStyle.setProperty("--saml-hover-glow", palette.hoverGlow || palette.glow);
+    }
+
     function renderUserHeaderUi() {
       const badgeEl = document.getElementById("currentUserBadge");
       const popoverEl = document.getElementById("userColorPopover");
@@ -507,6 +538,8 @@
       const user = window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
         ? window.samlAuth.getCurrentUser()
         : null;
+
+      applyHoverColorForUser(user);
 
       if (!badgeEl) return;
 
