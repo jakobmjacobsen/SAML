@@ -101,10 +101,6 @@
     return { rate: season.high, label: `N1 ${seasonName} Høj` };
   }
 
-  function getN1TariffExclVat(dateObj) {
-    return getN1PeriodInfo(dateObj).rate;
-  }
-
   function calculateConsumerBreakdown(spot, dateObj = new Date()) {
     const spotNum = Number(spot);
     const elafgift = Number(activeRates.elafgift);
@@ -240,12 +236,8 @@
     const headerPrice = document.getElementById("elHeaderPrice");
     if (headerPrice) {
       let cur = headerPrice.parentElement;
-      for (let i = 0; i < 4 && cur; i++) {
-        const txt = cur.textContent || "";
-        if (txt.includes("Elpriser") || cur.querySelector("button")) {
-          if (i >= 1 && cur.parentElement && (cur.parentElement.textContent || "").includes("Elpriser")) {
-            return cur.parentElement;
-          }
+      for (let i = 0; i < 5 && cur; i++) {
+        if (cur.querySelector("button")) {
           return cur;
         }
         cur = cur.parentElement;
@@ -253,19 +245,17 @@
       return headerPrice.parentElement;
     }
 
-    const all = document.querySelectorAll("header, div, section");
-    for (const el of all) {
-      if (el.id === "samlCalcModalBackdrop" || el.id === "samlRatePanel") continue;
-      if ((el.textContent || "").includes("Elpriser") && el.querySelector("button")) {
-        return el;
-      }
+    const openBtn = document.getElementById("openBtn");
+    if (openBtn && openBtn.parentElement) {
+      return openBtn.parentElement;
     }
+
     return null;
   }
 
   function removeTopDk1Badge() {
     const header = getHeaderContainer();
-    const roots = [header, header?.parentElement, document.body].filter(Boolean);
+    const roots = [header, header?.parentElement].filter(Boolean);
 
     for (const root of roots) {
       const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
@@ -275,11 +265,13 @@
           el.remove();
         }
       }
-      if (root === header) break;
     }
   }
 
   function findHeaderOpenButton() {
+    const directOpenBtn = document.getElementById("openBtn");
+    if (directOpenBtn) return directOpenBtn;
+
     const header = getHeaderContainer();
     if (!header) return null;
 
@@ -290,21 +282,14 @@
     });
     if (openOrCloseBtn) return openOrCloseBtn;
 
-    const arrowOnly = new Set(["↑", "↓", "←", "→", "▲", "▼", "▴", "▾"]);
-    const textButtons = buttons.filter((b) => !arrowOnly.has((b.textContent || "").trim()));
-    return textButtons[textButtons.length - 1] || buttons[buttons.length - 1] || null;
+    return buttons[buttons.length - 1] || null;
   }
 
   function matchOpenButtonDesign(btn, openBtn) {
     if (!btn || !openBtn) return;
-    if (openBtn.className) {
-      btn.className = openBtn.className;
-    }
-    if (openBtn.getAttribute("style")) {
-      btn.setAttribute("style", openBtn.getAttribute("style"));
-    } else {
-      btn.removeAttribute("style");
-    }
+
+    btn.className = openBtn.className || "";
+    btn.removeAttribute("style");
 
     const cs = window.getComputedStyle(openBtn);
     const props = [
@@ -317,16 +302,28 @@
       "letter-spacing",
       "line-height",
       "color",
-      "background",
       "background-color",
       "background-image",
-      "border",
-      "border-top",
-      "border-right",
-      "border-bottom",
-      "border-left",
-      "border-radius",
-      "padding",
+      "border-top-width",
+      "border-right-width",
+      "border-bottom-width",
+      "border-left-width",
+      "border-top-style",
+      "border-right-style",
+      "border-bottom-style",
+      "border-left-style",
+      "border-top-color",
+      "border-right-color",
+      "border-bottom-color",
+      "border-left-color",
+      "border-top-left-radius",
+      "border-top-right-radius",
+      "border-bottom-right-radius",
+      "border-bottom-left-radius",
+      "padding-top",
+      "padding-right",
+      "padding-bottom",
+      "padding-left",
       "box-shadow",
       "text-transform",
       "text-decoration",
@@ -339,7 +336,12 @@
         btn.style.setProperty(prop, val);
       }
     }
-    btn.style.setProperty("margin-right", "6px");
+
+    const parentCs = openBtn.parentElement ? window.getComputedStyle(openBtn.parentElement) : null;
+    const hasGap = parentCs && parentCs.gap && parentCs.gap !== "normal" && parentCs.gap !== "0px";
+    if (!hasGap) {
+      btn.style.setProperty("margin-right", "6px");
+    }
     btn.style.setProperty("white-space", "nowrap");
     btn.style.setProperty("flex-shrink", "0");
   }
@@ -697,118 +699,4 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const box = document.getElementById("powerBox");
     const btn = document.getElementById("openBtn");
-    if (!box || !btn) return;
-    const isOpen = box.classList.toggle("is-open");
-    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    ensureCalcButtonInHeader();
-    if (window.samlSelectBox) window.samlSelectBox(box);
-  };
-
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = async function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    ensureRateControls();
-    ensureCalcButtonInHeader();
-
-    const now = new Date();
-    lastHourKey = currentHourKey(now);
-    startAutoRefreshWatcher();
-
-    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-    const initialToday = annotate(fallbackRows(now));
-    const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
-    updateHeaderPriceBadge(initialCur);
-    if (initialCur && typeof initialCur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
-    }
-
-    const [todayRows, tomorrowRows] = await Promise.all([fetchDay(now), fetchDay(tomorrow)]);
-
-    const rows = todayRows || fallbackRows(now);
-    const source = todayRows ? "elprisenligenu.dk · N1 DK1" : "lokal backup-profil · N1 DK1";
-    const today = annotate(rows);
-    const cur = today.items.find((r) => now >= r.start && now < r.end) || today.items[0];
-
-    updateHeaderPriceBadge(cur);
-    if (cur && typeof cur.spot === "number") {
-      lastCalcSummary = calculateConsumerBreakdown(cur.spot, now);
-    }
-
-    const nowCard = document.getElementById("nowCard");
-    if (nowCard) {
-      nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      nowCard.classList.add("tier-" + cur.tier);
-    }
-
-    const tierBadge = document.getElementById("nowTierBadge");
-    if (tierBadge) {
-      tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
-    }
-    ensureCalcButtonInHeader();
-
-    const cheapCard = document.getElementById("cheapCard");
-    const midCard = document.getElementById("midCard");
-    const highCard = document.getElementById("highCard");
-    if (cheapCard) cheapCard.classList.toggle("is-current-tier", cur.tier === "cheap");
-    if (midCard) midCard.classList.toggle("is-current-tier", cur.tier === "mid");
-    if (highCard) highCard.classList.toggle("is-current-tier", cur.tier === "high");
-
-    const nowVal = document.getElementById("nowVal");
-    const nowSlot = document.getElementById("nowSlot");
-    if (nowVal) nowVal.textContent = fmtKr(cur.dkk);
-    if (nowSlot) nowSlot.textContent = fmtTime(cur.start) + "–" + fmtTime(cur.end);
-
-    const cheapVal = document.getElementById("cheapVal");
-    const cheapSlot = document.getElementById("cheapSlot");
-    if (cheapVal) cheapVal.textContent = rangeText(today.cheap);
-    if (cheapSlot) cheapSlot.textContent = intervalsText(today.cheap);
-
-    const midVal = document.getElementById("midVal");
-    const midSlot = document.getElementById("midSlot");
-    if (midVal) midVal.textContent = rangeText(today.mid);
-    if (midSlot) midSlot.textContent = intervalsText(today.mid);
-
-    const highVal = document.getElementById("highVal");
-    const highSlot = document.getElementById("highSlot");
-    if (highVal) highVal.textContent = rangeText(today.high);
-    if (highSlot) highSlot.textContent = intervalsText(today.high);
-
-    renderTodayLists(today);
-
-    const tmBanner = document.getElementById("tomorrowOverview");
-    const tmGrid = document.getElementById("tomorrowHoursList");
-
-    if (tmBanner && tmGrid) {
-      if (tomorrowRows && tomorrowRows.length) {
-        const tm = annotate(tomorrowRows);
-        tmBanner.innerHTML =
-          `<div class="tomorrow-title">I morgen</div>` +
-          `<div class="tomorrow-tiers">` +
-          `<div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tm.cheap)} (${intervalsText(tm.cheap)})</div>` +
-          `<div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tm.mid)} (${intervalsText(tm.mid)})</div>` +
-          `<div class="tm-tier high"><span class="tm-lbl">Dyrest:</span> ${rangeText(tm.high)} (${intervalsText(tm.high)})</div>` +
-          `</div>`;
-        renderTomorrowList(tmGrid, tm);
-      } else {
-        tmBanner.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu</div>`;
-        tmGrid.innerHTML = "";
-      }
-    }
-
-    const statusMsg = document.getElementById("statusMsg");
-    if (statusMsg) {
-      statusMsg.textContent = "Opdateret " + fmtTime(new Date()) + " · " + source;
-    }
-  };
-
-  window.samlLoadPrices();
-})();
+    if (!box || !btn) return
