@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Gem-knap centreret i midten på Elafgift-linjen)
+// elpriser.js — SAML (stabil prisvisning + Gem i midten + ingen tal-pile)
 (() => {
   "use strict";
 
@@ -143,20 +143,20 @@
       return fallbackRowsForDate(fallbackDate);
     }
     const rows = rawList
-      .map((item) => {
-        const startRaw = item?.time_start || item?.HourDK || item?.hour_dk;
-        const endRaw = item?.time_end;
-        const start = startRaw ? new Date(startRaw) : null;
-        const end = endRaw ? new Date(endRaw) : null;
-        const spotRaw = item?.DKK_per_kWh ?? item?.SpotPriceDKK;
-        const spot = typeof spotRaw === "number" ? spotRaw : Number(spotRaw);
-        if (!start || Number.isNaN(start.getTime()) || !Number.isFinite(spot)) return null;
-        const safeEnd = end && !Number.isNaN(end.getTime()) ? end : new Date(start.getTime() + 60 * 60 * 1000);
+      .map((x) => {
+        const start = new Date(x?.time_start);
+        const end = x?.time_end ? new Date(x.time_end) : new Date(start.getTime() + 60 * 60 * 1000);
+        const spot = Number(x?.DKK_per_kWh);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || !Number.isFinite(spot)) {
+          return null;
+        }
+        const dkk = toConsumer(spot, start);
+        if (!Number.isFinite(dkk)) return null;
         return {
           start,
-          end: safeEnd,
+          end,
           spot,
-          dkk: toConsumer(spot, start),
+          dkk,
           isFallback: false
         };
       })
@@ -172,13 +172,16 @@
     const d = pad2(dateObj.getDate());
     const url = `https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_${AREA}.json`;
     try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) {
-        if (res.status === 404) return { rows: [], missing: true };
-        throw new Error(`HTTP ${res.status}`);
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) {
+        if (r.status === 404) return { rows: [], missing: true };
+        throw new Error(`HTTP ${r.status}`);
       }
-      const json = await res.json();
-      return { rows: normalizeApiRows(json, dateObj), missing: false };
+      const arr = await r.json();
+      if (!Array.isArray(arr) || !arr.length) {
+        return { rows: fallbackRowsForDate(dateObj), missing: false };
+      }
+      return { rows: normalizeApiRows(arr, dateObj), missing: false };
     } catch (err) {
       return {
         rows: fallbackRowsForDate(dateObj),
@@ -507,4 +510,122 @@
     const nowCardEl = document.getElementById("nowCard");
     if (nowCardEl) {
       nowCardEl.classList.remove("tier-cheap", "tier-mid", "tier-high");
-      if (currentRow?.tier)
+      if (currentRow?.tier) nowCardEl.classList.add(`tier-${currentRow.tier}`);
+    }
+
+    const nowValEl = document.getElementById("nowVal");
+    const nowSlotEl = document.getElementById("nowSlot");
+    const nowTierBadgeEl = document.getElementById("nowTierBadge");
+    if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
+    if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
+    if (nowTierBadgeEl) {
+      nowTierBadgeEl.textContent = "";
+      nowTierBadgeEl.style.display = "none";
+    }
+
+    const cheapCardEl = document.getElementById("cheapCard");
+    const midCardEl = document.getElementById("midCard");
+    const highCardEl = document.getElementById("highCard");
+    if (cheapCardEl) cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
+    if (midCardEl) midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
+    if (highCardEl) highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
+
+    const cheapValEl = document.getElementById("cheapVal");
+    const cheapSlotEl = document.getElementById("cheapSlot");
+    if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
+    if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
+
+    const midValEl = document.getElementById("midVal");
+    const midSlotEl = document.getElementById("midSlot");
+    if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
+    if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
+
+    const highValEl = document.getElementById("highVal");
+    const highSlotEl = document.getElementById("highSlot");
+    if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
+    if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
+
+    const pastItems = [];
+    const activeItems = [];
+    todayAnnotated.items.forEach((r) => {
+      const isNow = now >= r.start && now < r.end;
+      const isPast = !isNow && now >= r.end;
+      if (isPast) pastItems.push(r);
+      else activeItems.push({ row: r, isNow });
+    });
+
+    const pastSection = document.getElementById("pastSection");
+    const pastList = document.getElementById("pastHoursList");
+    const pastLabel = document.getElementById("pastLabel");
+    if (pastSection && pastList && pastLabel) {
+      if (pastItems.length > 0) {
+        pastSection.style.display = "block";
+        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
+        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
+      } else {
+        pastSection.style.display = "none";
+        pastList.innerHTML = "";
+      }
+    }
+
+    const hoursListEl = document.getElementById("hoursList");
+    if (hoursListEl) {
+      hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
+    }
+
+    const tmOverviewEl = document.getElementById("tomorrowOverview");
+    const tmListEl = document.getElementById("tomorrowHoursList");
+    if (state.tomorrowRows.length > 0) {
+      const tmAnnotated = annotate(state.tomorrowRows);
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `
+          <div class="tomorrow-title">I morgen</div>
+          <div class="tomorrow-tiers">
+            <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
+            <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
+            <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
+          </div>
+        `;
+      }
+      if (tmListEl) {
+        tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
+      }
+    } else {
+      if (tmOverviewEl) {
+        tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
+      }
+      if (tmListEl) tmListEl.innerHTML = "";
+    }
+
+    const statusEl = document.getElementById("statusMsg");
+    if (statusEl) {
+      const baseText = state.loading
+        ? "Henter priser..."
+        : `Elafgift: ${fmtRateKr(activeRates.elafgift)} · Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
+      statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
+    }
+
+    if (state.modalOpen && !state.editingElafgift) {
+      renderModal();
+    }
+  }
+
+  async function loadPrices(force = false) {
+    const now = new Date();
+    const todayKey = toDayKey(now);
+    const tomorrowDate = addDays(now, 1);
+    const tomorrowKey = toDayKey(tomorrowDate);
+
+    if (!force && state.todayKey === todayKey && state.todayRows.length && state.tomorrowKey === tomorrowKey) {
+      renderCard();
+      return;
+    }
+
+    state.loading = true;
+    state.lastError = "";
+    renderCard();
+
+    const [todayRes, tomorrowRes] = await Promise.all([
+      fetchDay(now),
+      fetchDay(tomorrowDate)
+    ]);
