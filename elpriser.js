@@ -2,18 +2,18 @@
   const STORAGE_KEY = "saml_n1_rates_v2";
 
   const DEFAULT_RATES_EXCL_VAT = {
-    elafgift: 0.008, // 0,8 øre/kWh ekskl. moms (2026-sats)
-    energinet: 0.132, // Energinet transmission + systemtarif (ca. 13,2 øre/kWh ekskl. moms)
-    supplierMarkup: 0.0, // Vindstød via Elforbundet (0 kr./kWh)
+    elafgift: 0.008, // 0,8 øre/kWh ekskl. moms
+    energinet: 0.132,
+    supplierMarkup: 0.0,
     summer: {
-      low: 0.1098,  // 00-06
-      high: 0.1647, // 06-17 og 21-24
-      peak: 0.4283  // 17-21
+      low: 0.1098,
+      high: 0.1647,
+      peak: 0.4283
     },
     winter: {
-      low: 0.1098,  // 00-06
-      high: 0.3295, // 06-17 og 21-24
-      peak: 0.9884  // 17-21
+      low: 0.1098,
+      high: 0.3295,
+      peak: 0.9884
     }
   };
 
@@ -49,6 +49,7 @@
   function parseDanishNumber(val, fallback) {
     if (typeof val === "number") return isFinite(val) ? val : fallback;
     const cleaned = String(val || "").trim().replace(/\s+/g, "").replace(",", ".");
+    if (cleaned === "") return fallback;
     const num = parseFloat(cleaned);
     return isFinite(num) && num >= 0 ? num : fallback;
   }
@@ -58,7 +59,7 @@
   }
 
   function isSummerMonth(dateObj) {
-    const m = dateObj.getMonth() + 1; // 1-12
+    const m = dateObj.getMonth() + 1;
     return m >= 4 && m <= 9; // apr-sep
   }
 
@@ -66,13 +67,9 @@
     const hour = dateObj.getHours();
     const season = isSummerMonth(dateObj) ? rates.summer : rates.winter;
 
-    if (hour >= 0 && hour < 6) {
-      return season.low;
-    }
-    if (hour >= 17 && hour < 21) {
-      return season.peak;
-    }
-    return season.high; // 06-17 og 21-24
+    if (hour >= 0 && hour < 6) return season.low;
+    if (hour >= 17 && hour < 21) return season.peak;
+    return season.high; // 06-17, 21-24
   }
 
   function calculateTotalInclVat(spotExclVat, dateObj, rates) {
@@ -84,7 +81,7 @@
       (rates.energinet || 0) +
       (rates.supplierMarkup || 0);
 
-    return subtotalExclVat * 1.25; // +25 % moms
+    return subtotalExclVat * 1.25;
   }
 
   function formatDatePath(dateObj) {
@@ -169,67 +166,59 @@
     if (!container) return;
 
     container.innerHTML = `
-      <div class="saml-rates-accordion" style="margin-top: 12px; border: 1px solid rgba(0, 255, 170, 0.25); border-radius: 12px; background: rgba(10, 18, 28, 0.85); overflow: hidden;">
-        <button type="button" id="samlToggleRatesBtn" style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: transparent; border: none; color: #e6f4f1; font-weight: 600; font-size: 0.92rem; cursor: pointer; text-align: left;">
+      <div class="rates-box">
+        <button type="button" id="samlToggleRatesBtn" class="rates-toggle-btn">
           <span>Satser (kr./kWh ekskl. moms)</span>
-          <span id="samlRatesChevron" style="color: #00f5a0; font-size: 0.85rem;">${ratesPanelOpen ? "Skjul ▲" : "Ret satser ▼"}</span>
+          <span id="samlRatesChevron">${ratesPanelOpen ? "Skjul ▲" : "Ret satser ▼"}</span>
         </button>
 
-        <div id="samlRatesBody" style="display: ${ratesPanelOpen ? "block" : "none"}; padding: 0 14px 14px 14px; border-top: 1px solid rgba(255,255,255,0.08);">
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0;">
-            <button type="button" id="samlSaveRatesBtn" style="padding: 8px 14px; border-radius: 8px; border: 1px solid #00f5a0; background: rgba(0, 245, 160, 0.14); color: #00f5a0; font-weight: 700; cursor: pointer; font-size: 0.9rem;">
-              Opdater nettarif og afgift
-            </button>
-            <span id="samlRatesStatus" style="font-size: 0.82rem; color: #00f5a0;"></span>
+        <div id="samlRatesBody" class="rates-panel${ratesPanelOpen ? " is-open" : ""}">
+          <div class="rates-title">Opdater satser</div>
+
+          <div class="rate-field">
+            <label for="rateElafgift">Elafgift (ekskl. moms · standard 0,008)</label>
+            <input id="rateElafgift" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.elafgift, 4)}" />
           </div>
 
-          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); margin-bottom: 10px;">
-            <div style="font-weight: 700; color: #ffffff; font-size: 0.92rem;">Elafgift</div>
-            <div style="font-size: 0.78rem; color: #9fb3c8; margin-bottom: 6px;">Statslig afgift pr. kWh (ekskl. moms)</div>
-            <input id="rateElafgift" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.elafgift, 4)}"
-              style="width: 120px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.4); background: #071019; color: #fff; font-weight: 700; font-size: 0.95rem;" />
-          </div>
-
-          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); margin-bottom: 10px;">
-            <div style="font-weight: 700; color: #00f5a0; font-size: 0.88rem; letter-spacing: 0.03em; margin-bottom: 8px;">N1 SOMMER (apr–sep)</div>
-            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
-              <div>
-                <label for="rateSummerLow" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Lav (00–06)</label>
-                <input id="rateSummerLow" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.low, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+          <div class="rates-group">
+            <div class="rates-group-title">N1 SOMMER (apr–sep)</div>
+            <div class="rates-grid">
+              <div class="rate-field">
+                <label for="rateSummerLow">Lav (00–06)</label>
+                <input id="rateSummerLow" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.low, 4)}" />
               </div>
-              <div>
-                <label for="rateSummerHigh" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Høj (06–17, 21–24)</label>
-                <input id="rateSummerHigh" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.high, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              <div class="rate-field">
+                <label for="rateSummerHigh">Høj (06–17, 21–24)</label>
+                <input id="rateSummerHigh" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.high, 4)}" />
               </div>
-              <div>
-                <label for="rateSummerPeak" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Spids (17–21)</label>
-                <input id="rateSummerPeak" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.peak, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              <div class="rate-field">
+                <label for="rateSummerPeak">Spids (17–21)</label>
+                <input id="rateSummerPeak" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.summer.peak, 4)}" />
               </div>
             </div>
           </div>
 
-          <div style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02);">
-            <div style="font-weight: 700; color: #00f5a0; font-size: 0.88rem; letter-spacing: 0.03em; margin-bottom: 8px;">N1 VINTER (okt–mar)</div>
-            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
-              <div>
-                <label for="rateWinterLow" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Lav (00–06)</label>
-                <input id="rateWinterLow" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.low, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+          <div class="rates-group">
+            <div class="rates-group-title">N1 VINTER (okt–mar)</div>
+            <div class="rates-grid">
+              <div class="rate-field">
+                <label for="rateWinterLow">Lav (00–06)</label>
+                <input id="rateWinterLow" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.low, 4)}" />
               </div>
-              <div>
-                <label for="rateWinterHigh" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Høj (06–17, 21–24)</label>
-                <input id="rateWinterHigh" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.high, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              <div class="rate-field">
+                <label for="rateWinterHigh">Høj (06–17, 21–24)</label>
+                <input id="rateWinterHigh" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.high, 4)}" />
               </div>
-              <div>
-                <label for="rateWinterPeak" style="display: block; font-size: 0.74rem; color: #9fb3c8; margin-bottom: 4px;">Spids (17–21)</label>
-                <input id="rateWinterPeak" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.peak, 4)}"
-                  style="width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.35); background: #071019; color: #fff; font-weight: 700;" />
+              <div class="rate-field">
+                <label for="rateWinterPeak">Spids (17–21)</label>
+                <input id="rateWinterPeak" class="rate-input" type="text" inputmode="decimal" value="${formatDanishNumber(currentRates.winter.peak, 4)}" />
               </div>
             </div>
+          </div>
+
+          <div class="rates-actions">
+            <button type="button" id="samlSaveRatesBtn" class="rates-save-btn">Opdater nettarif og afgift</button>
+            <span id="samlRatesStatus" class="rates-msg"></span>
           </div>
         </div>
       </div>
@@ -242,7 +231,7 @@
     if (toggleBtn && bodyEl && chevronEl) {
       toggleBtn.addEventListener("click", function () {
         ratesPanelOpen = !ratesPanelOpen;
-        bodyEl.style.display = ratesPanelOpen ? "block" : "none";
+        bodyEl.classList.toggle("is-open", ratesPanelOpen);
         chevronEl.textContent = ratesPanelOpen ? "Skjul ▲" : "Ret satser ▼";
       });
     }
@@ -250,18 +239,19 @@
     const saveBtn = document.getElementById("samlSaveRatesBtn");
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
+        ratesPanelOpen = true;
         const updatedRates = {
           ...currentRates,
-          elafgift: parseDanishNumber(document.getElementById("rateElafgift")?.value, currentRates.elafgift),
+          elafgift: parseDanishNumber(document.getElementById("rateElafgift")?.value, DEFAULT_RATES_EXCL_VAT.elafgift),
           summer: {
-            low: parseDanishNumber(document.getElementById("rateSummerLow")?.value, currentRates.summer.low),
-            high: parseDanishNumber(document.getElementById("rateSummerHigh")?.value, currentRates.summer.high),
-            peak: parseDanishNumber(document.getElementById("rateSummerPeak")?.value, currentRates.summer.peak)
+            low: parseDanishNumber(document.getElementById("rateSummerLow")?.value, DEFAULT_RATES_EXCL_VAT.summer.low),
+            high: parseDanishNumber(document.getElementById("rateSummerHigh")?.value, DEFAULT_RATES_EXCL_VAT.summer.high),
+            peak: parseDanishNumber(document.getElementById("rateSummerPeak")?.value, DEFAULT_RATES_EXCL_VAT.summer.peak)
           },
           winter: {
-            low: parseDanishNumber(document.getElementById("rateWinterLow")?.value, currentRates.winter.low),
-            high: parseDanishNumber(document.getElementById("rateWinterHigh")?.value, currentRates.winter.high),
-            peak: parseDanishNumber(document.getElementById("rateWinterPeak")?.value, currentRates.winter.peak)
+            low: parseDanishNumber(document.getElementById("rateWinterLow")?.value, DEFAULT_RATES_EXCL_VAT.winter.low),
+            high: parseDanishNumber(document.getElementById("rateWinterHigh")?.value, DEFAULT_RATES_EXCL_VAT.winter.high),
+            peak: parseDanishNumber(document.getElementById("rateWinterPeak")?.value, DEFAULT_RATES_EXCL_VAT.winter.peak)
           }
         };
 
@@ -270,9 +260,10 @@
 
         const statusEl = document.getElementById("samlRatesStatus");
         if (statusEl) {
-          statusEl.textContent = "Satser gemt og priser opdateret ✓";
+          statusEl.textContent = "Satser gemt og priser opdateret";
           setTimeout(() => {
-            if (statusEl) statusEl.textContent = "";
+            const el = document.getElementById("samlRatesStatus");
+            if (el) el.textContent = "";
           }, 3000);
         }
       });
@@ -281,8 +272,6 @@
 
   function renderAll() {
     const todayHours = buildProcessedHours(cachedRawPrices.today);
-    const tomorrowHours = buildProcessedHours(cachedRawPrices.tomorrow);
-
     const nowHour = new Date().getHours();
     const currentHourObj = todayHours.find((h) => h.hour === nowHour);
 
@@ -312,18 +301,18 @@
 
       if (summaryEl) {
         summaryEl.innerHTML = `
-          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px;">
-            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0,245,160,0.4); background: rgba(0,245,160,0.08);">
-              <div style="font-size: 0.72rem; color: #00f5a0; font-weight: 700;">Billigst</div>
-              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(lowH)}</div>
+          <div class="summary-grid">
+            <div class="stat-card cheap-card">
+              <div class="stat-label">Billigst</div>
+              <div class="stat-slots">${groupHourRanges(lowH)}</div>
             </div>
-            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,209,102,0.4); background: rgba(255,209,102,0.08);">
-              <div style="font-size: 0.72rem; color: #ffd166; font-weight: 700;">Mellem</div>
-              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(midH)}</div>
+            <div class="stat-card mid-card">
+              <div class="stat-label">Mellem</div>
+              <div class="stat-slots">${groupHourRanges(midH)}</div>
             </div>
-            <div style="padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,107,107,0.4); background: rgba(255,107,107,0.08);">
-              <div style="font-size: 0.72rem; color: #ff6b6b; font-weight: 700;">Høj</div>
-              <div style="font-size: 0.8rem; color: #fff; font-weight: 600;">${groupHourRanges(highH)}</div>
+            <div class="stat-card exp-card">
+              <div class="stat-label">Høj</div>
+              <div class="stat-slots">${groupHourRanges(highH)}</div>
             </div>
           </div>
         `;
@@ -335,16 +324,10 @@
             const tier = getPriceTier(h.totalDkk, minP, maxP);
             const isPast = h.hour < nowHour;
             const isNow = h.hour === nowHour;
-            const borderColor = isPast
-              ? "rgba(255,255,255,0.12)"
-              : tier === "low"
-              ? "rgba(0,245,160,0.5)"
-              : tier === "mid"
-              ? "rgba(255,209,102,0.5)"
-              : "rgba(255,107,107,0.5)";
+            const tierClass = tier === "low" ? "tier-cheap" : tier === "mid" ? "tier-mid" : "tier-high";
 
             return `
-              <div style="padding: 5px 7px; border-radius: 8px; border: 1px solid ${borderColor}; opacity: ${isPast ? "0.45" : "1"}; background: ${isNow ? "rgba(0,245,160,0.14)" : "rgba(255,255,255,0.03)"}; display: flex; justify-content: space-between; font-size: 0.82rem;">
+              <div class="hour-item ${tierClass}${isPast ? " is-past" : ""}${isNow ? " is-now" : ""}">
                 <span>${String(h.hour).padStart(2, "0")}:00${isNow ? " (Nu)" : ""}</span>
                 <strong>${formatDanishNumber(h.totalDkk, 2)} kr.</strong>
               </div>
@@ -353,7 +336,7 @@
           .join("");
 
         detailsEl.innerHTML = `
-          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px;">
+          <div class="hours-list">
             ${cardsHtml}
           </div>
           <div id="samlRatesContainer"></div>
