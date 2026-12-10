@@ -22,6 +22,9 @@
   let memoryHistory = {};
   let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
+  let unsubscribeFirestore = null;
+  let unsubscribeAuth = null;
+  let firestoreHydratedOnce = false;
 
   function checkStorage() {
     try {
@@ -64,6 +67,29 @@
     };
   }
 
+  function normalizeHistory(rawHist) {
+    if (!rawHist || typeof rawHist !== "object" || Array.isArray(rawHist)) return {};
+    const cleanHist = {};
+    Object.entries(rawHist).forEach(([key, entry]) => {
+      if (!entry || typeof entry !== "object") return;
+      const label = String(entry.label || key || "").trim();
+      if (!label) return;
+      cleanHist[String(key).toLowerCase()] = {
+        label,
+        count: Math.max(0, parseInt(entry.count, 10) || 0),
+        lastUsed: Math.max(0, Number(entry.lastUsed) || 0)
+      };
+    });
+    return cleanHist;
+  }
+
+  function normalizePrefs(rawPrefs) {
+    return {
+      suggestionsOpen:
+        rawPrefs && typeof rawPrefs.suggestionsOpen === "boolean" ? rawPrefs.suggestionsOpen : true
+    };
+  }
+
   function loadItems() {
     const source = !storageAvailable
       ? memoryFallback
@@ -80,36 +106,55 @@
     return (Array.isArray(source) ? source : []).map(normalizeItem).filter((x) => x.text);
   }
 
-  function saveItems(items) {
-    const normalized = (Array.isArray(items) ? items : []).map(normalizeItem);
-    memoryFallback = normalized.slice();
-    if (!storageAvailable) return false;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-      return true;
-    } catch (err) {
-      storageAvailable = false;
-      return false;
+  function syncPatchToFirestore(patch) {
+    if (!window.samlFirestore || typeof window.samlFirestore.saveSharedPatch !== "function") return;
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function" && !window.samlAuth.getCurrentUser()) {
+      return;
     }
+    window.samlFirestore.saveSharedPatch(patch).catch(() => {});
+  }
+
+  function saveItems(items, options = {}) {
+    const normalized = (Array.isArray(items) ? items : []).map(normalizeItem).filter((x) => x.text);
+    memoryFallback = normalized.slice();
+    let localOk = false;
+    if (storageAvailable) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        localOk = true;
+      } catch (err) {
+        storageAvailable = false;
+        localOk = false;
+      }
+    }
+    if (!options.skipFirestore) {
+      syncPatchToFirestore({ shoppingItems: normalized });
+    }
+    return localOk || Boolean(window.samlFirestore);
   }
 
   function loadHistory() {
-    if (!storageAvailable) return { ...memoryHistory };
+    if (!storageAvailable) return normalizeHistory(memoryHistory);
     try {
       const raw = window.localStorage.getItem(HISTORY_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return normalizeHistory(parsed);
     } catch (err) {
-      return { ...memoryHistory };
+      return normalizeHistory(memoryHistory);
     }
   }
 
-  function saveHistory(historyObj) {
-    memoryHistory = { ...historyObj };
-    if (!storageAvailable) return;
-    try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(historyObj));
-    } catch (err) {}
+  function saveHistory(historyObj, options = {}) {
+    const normalized = normalizeHistory(historyObj);
+    memoryHistory = { ...normalized };
+    if (storageAvailable) {
+      try {
+        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(normalized));
+      } catch (err) {}
+    }
+    if (!options.skipFirestore) {
+      syncPatchToFirestore({ shoppingHistory: normalized });
+    }
   }
 
   function recordHistory(text) {
@@ -127,24 +172,27 @@
   }
 
   function loadPrefs() {
-    if (!storageAvailable) return { ...memoryPrefs };
+    if (!storageAvailable) return normalizePrefs(memoryPrefs);
     try {
       const raw = window.localStorage.getItem(PREFS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean" ? parsed.suggestionsOpen : true
-      };
+      return normalizePrefs(parsed);
     } catch (err) {
-      return { ...memoryPrefs };
+      return normalizePrefs(memoryPrefs);
     }
   }
 
-  function savePrefs(prefs) {
-    memoryPrefs = { ...prefs };
-    if (!storageAvailable) return;
-    try {
-      window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-    } catch (err) {}
+  function savePrefs(prefs, options = {}) {
+    const normalized = normalizePrefs(prefs);
+    memoryPrefs = { ...normalized };
+    if (storageAvailable) {
+      try {
+        window.localStorage.setItem(PREFS_KEY, JSON.stringify(normalized));
+      } catch (err) {}
+    }
+    if (!options.skipFirestore) {
+      syncPatchToFirestore({ shoppingPrefs: normalized });
+    }
   }
 
   function getCandidateSuggestions(currentItems, limit = 12) {
@@ -329,6 +377,9 @@
     const remainingCount = remainingItems.length;
     const remainingUnits = remainingItems.reduce((sum, x) => sum + x.qty, 0);
     const doneCount = items.filter((x) => x.done).length;
+    const isSignedIn = Boolean(
+      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function" && window.samlAuth.getCurrentUser()
+    );
 
     const summaryText =
       remainingCount === 0
@@ -351,9 +402,11 @@
       } else if (!storageAvailable) {
         statusEl.textContent = "Kun midlertidigt";
       } else if (items.length) {
-        statusEl.textContent = `Gemt (${items.length} varer)`;
+        statusEl.textContent = isSignedIn
+          ? `Synkroniseret (${items.length} varer)`
+          : `Gemt lokalt (${items.length} varer)`;
       } else {
-        statusEl.textContent = "";
+        statusEl.textContent = isSignedIn ? "Klar til synkronisering" : "";
       }
     }
 
@@ -410,6 +463,107 @@
         `
       )
       .join("");
+  }
+
+  function applyFirestoreSnapshot(data) {
+    if (!data || typeof data !== "object") return;
+    let changed = false;
+
+    if (Array.isArray(data.shoppingItems)) {
+      const remoteItems = data.shoppingItems.map(normalizeItem).filter((x) => x.text);
+      const localItems = loadItems();
+      if (JSON.stringify(remoteItems) !== JSON.stringify(localItems)) {
+        saveItems(remoteItems, { skipFirestore: true });
+        changed = true;
+      }
+    } else if (!firestoreHydratedOnce) {
+      const localItems = loadItems();
+      if (localItems.length > 0) {
+        syncPatchToFirestore({ shoppingItems: localItems });
+      }
+    }
+
+    if (data.shoppingHistory && typeof data.shoppingHistory === "object" && !Array.isArray(data.shoppingHistory)) {
+      const remoteHist = normalizeHistory(data.shoppingHistory);
+      const localHist = loadHistory();
+      if (JSON.stringify(remoteHist) !== JSON.stringify(localHist)) {
+        saveHistory(remoteHist, { skipFirestore: true });
+        changed = true;
+      }
+    } else if (!firestoreHydratedOnce) {
+      const localHist = loadHistory();
+      if (Object.keys(localHist).length > 0) {
+        syncPatchToFirestore({ shoppingHistory: localHist });
+      }
+    }
+
+    if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
+      const remotePrefs = normalizePrefs(data.shoppingPrefs);
+      const localPrefs = loadPrefs();
+      if (JSON.stringify(remotePrefs) !== JSON.stringify(localPrefs)) {
+        savePrefs(remotePrefs, { skipFirestore: true });
+        changed = true;
+      }
+    }
+
+    firestoreHydratedOnce = true;
+    if (changed) {
+      render();
+    }
+  }
+
+  function bindFirestoreSync() {
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+
+    const user =
+      window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+        ? window.samlAuth.getCurrentUser()
+        : null;
+
+    if (!user || !window.samlFirestore) {
+      firestoreHydratedOnce = false;
+      render();
+      return;
+    }
+
+    if (typeof window.samlFirestore.getSharedState === "function") {
+      window.samlFirestore
+        .getSharedState()
+        .then((data) => {
+          if (data) applyFirestoreSnapshot(data);
+          else firestoreHydratedOnce = true;
+          render();
+        })
+        .catch(() => {
+          render();
+        });
+    }
+
+    if (typeof window.samlFirestore.subscribeSharedState === "function") {
+      unsubscribeFirestore = window.samlFirestore.subscribeSharedState((data) => {
+        applyFirestoreSnapshot(data);
+      });
+    }
+  }
+
+  function initFirestoreIntegration() {
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+      if (unsubscribeAuth) unsubscribeAuth();
+      unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+        bindFirestoreSync();
+      });
+    } else {
+      window.addEventListener("load", () => {
+        if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+          unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+            bindFirestoreSync();
+          });
+        }
+      });
+    }
   }
 
   window.samlToggleSuggestions = function (ev) {
@@ -562,4 +716,5 @@
 
   checkStorage();
   render();
+  initFirestoreIntegration();
 })();
