@@ -236,7 +236,29 @@
     }
   }
 
-  function ensureNowCalcButton() {
+  function getTierPalette(tier) {
+    if (tier === "cheap") {
+      return {
+        color: "#00f5d4",
+        bg: "rgba(0, 245, 212, 0.14)",
+        border: "rgba(0, 245, 212, 0.42)"
+      };
+    }
+    if (tier === "high") {
+      return {
+        color: "#ff6b8b",
+        bg: "rgba(255, 107, 139, 0.16)",
+        border: "rgba(255, 107, 139, 0.44)"
+      };
+    }
+    return {
+      color: "#ffd166",
+      bg: "rgba(255, 209, 102, 0.16)",
+      border: "rgba(255, 209, 102, 0.44)"
+    };
+  }
+
+  function ensureNowCalcButton(tier = "mid") {
     const nowCard = document.getElementById("nowCard");
     if (!nowCard) return;
 
@@ -245,12 +267,31 @@
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlOpenCalcBtn";
-      btn.textContent = "Se beregning";
-      btn.style.cssText =
-        "margin-top:8px;appearance:none;border:1px solid rgba(0,245,212,0.36);background:rgba(0,245,212,0.12);color:#00f5d4;padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;align-self:flex-start;";
+      btn.textContent = "Beregning";
       btn.addEventListener("click", openCalcModal);
+    }
+
+    const tierBadge = document.getElementById("nowTierBadge");
+    if (tierBadge && tierBadge.parentElement) {
+      let badgeStack = document.getElementById("samlTierCalcStack");
+      if (!badgeStack) {
+        badgeStack = document.createElement("div");
+        badgeStack.id = "samlTierCalcStack";
+        badgeStack.style.cssText =
+          "display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;";
+        tierBadge.parentElement.insertBefore(badgeStack, tierBadge);
+        badgeStack.appendChild(tierBadge);
+      }
+      if (btn.parentElement !== badgeStack) {
+        badgeStack.appendChild(btn);
+      }
+    } else if (btn.parentElement !== nowCard) {
       nowCard.appendChild(btn);
     }
+
+    const palette = getTierPalette(tier);
+    btn.style.cssText =
+      `appearance:none;border:1px solid ${palette.border};background:${palette.bg};color:${palette.color};padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;line-height:1.25;cursor:pointer;white-space:nowrap;`;
   }
 
   function applyRatesCollapseState() {
@@ -601,7 +642,6 @@
   window.samlLoadPrices = async function (ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     ensureRateControls();
-    ensureNowCalcButton();
 
     const now = new Date();
     lastHourKey = currentHourKey(now);
@@ -612,6 +652,7 @@
     const initialToday = annotate(fallbackRows(now));
     const initialCur = initialToday.items.find((r) => now >= r.start && now < r.end) || initialToday.items[0];
     updateHeaderPriceBadge(initialCur);
+    ensureNowCalcButton(initialCur?.tier || "mid");
     if (initialCur && typeof initialCur.spot === "number") {
       lastCalcSummary = calculateConsumerBreakdown(initialCur.spot, now);
     }
@@ -632,13 +673,13 @@
     if (nowCard) {
       nowCard.classList.remove("tier-cheap", "tier-mid", "tier-high");
       nowCard.classList.add("tier-" + cur.tier);
-      ensureNowCalcButton();
     }
 
     const tierBadge = document.getElementById("nowTierBadge");
     if (tierBadge) {
       tierBadge.textContent = cur.tier === "cheap" ? "Billigst" : cur.tier === "high" ? "Høj" : "Mellem";
     }
+    ensureNowCalcButton(cur.tier);
 
     const cheapCard = document.getElementById("cheapCard");
     const midCard = document.getElementById("midCard");
