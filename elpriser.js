@@ -2,6 +2,7 @@
   let lastHourKey = null;
   let timerStarted = false;
   let visibilityBound = false;
+  let ratesOpen = false;
 
   const STORAGE_KEY = "saml_elpriser_rates_v1";
 
@@ -100,8 +101,22 @@
     return exclVat * activeRates.vatMultiplier;
   }
 
+  function applyRatesCollapseState() {
+    const body = document.getElementById("samlRateBody");
+    const btn = document.getElementById("samlToggleRatesBtn");
+    if (body) {
+      body.style.display = ratesOpen ? "block" : "none";
+    }
+    if (btn) {
+      btn.textContent = ratesOpen ? "Skjul ▴" : "Ret satser ▾";
+    }
+  }
+
   function ensureRateControls() {
-    if (document.getElementById("samlRatePanel")) return;
+    if (document.getElementById("samlRatePanel")) {
+      applyRatesCollapseState();
+      return;
+    }
 
     const host =
       document.getElementById("panel") ||
@@ -128,64 +143,79 @@
       "width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:7px;border:1px solid rgba(0,245,212,0.26);background:rgba(5,8,18,0.85);color:#f3f7ff;font-size:12px;font-weight:600;outline:none;";
     const btnStyle =
       "appearance:none;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;padding:6px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;";
+    const toggleBtnStyle =
+      "appearance:none;border:1px solid rgba(0,245,212,0.34);background:rgba(0,245,212,0.09);color:#00f5d4;padding:5px 10px;border-radius:9px;font-size:11.5px;font-weight:700;cursor:pointer;";
 
     panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <span style="font-weight:700;color:#eef4ff;">Satser (kr./kWh ekskl. moms · +25 % moms)</span>
-        <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
+        <button type="button" id="samlToggleRatesBtn" style="${toggleBtnStyle}">Ret satser ▾</button>
       </div>
 
-      <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div style="display:flex;flex-direction:column;gap:2px;">
-          <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
-          <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
-        </div>
-        <div style="width:135px;max-width:100%;">
-          <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
-        <div style="${seasonBoxStyle}">
-          <div style="${seasonTitleStyle}">N1 Sommer</div>
-          <div style="${threeColsStyle}">
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Lav (00–06)</span>
-              <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Høj</span>
-              <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Spids (17–21)</span>
-              <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
+      <div id="samlRateBody" style="display:none;margin-top:10px;">
+        <div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <span style="font-size:12px;font-weight:700;color:#eef4ff;">Elafgift</span>
+            <span style="font-size:10.5px;color:rgba(235,242,255,0.68);">Statslig afgift pr. kWh (ekskl. moms)</span>
+          </div>
+          <div style="width:135px;max-width:100%;">
+            <input id="rateElafgift" type="number" step="0.0001" style="${inputStyle}" />
           </div>
         </div>
 
-        <div style="${seasonBoxStyle}">
-          <div style="${seasonTitleStyle}">N1 Vinter</div>
-          <div style="${threeColsStyle}">
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Lav (00–06)</span>
-              <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Høj</span>
-              <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
-            <label style="${fieldStyle}">
-              <span style="${labelTextStyle}">Spids (17–21)</span>
-              <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
-            </label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+          <div style="${seasonBoxStyle}">
+            <div style="${seasonTitleStyle}">N1 Sommer</div>
+            <div style="${threeColsStyle}">
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Lav (00–06)</span>
+                <input id="rateSumLow" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Høj</span>
+                <input id="rateSumHigh" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Spids (17–21)</span>
+                <input id="rateSumPeak" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+            </div>
           </div>
+
+          <div style="${seasonBoxStyle}">
+            <div style="${seasonTitleStyle}">N1 Vinter</div>
+            <div style="${threeColsStyle}">
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Lav (00–06)</span>
+                <input id="rateWinLow" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Høj</span>
+                <input id="rateWinHigh" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+              <label style="${fieldStyle}">
+                <span style="${labelTextStyle}">Spids (17–21)</span>
+                <input id="rateWinPeak" type="number" step="0.0001" style="${inputStyle}" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+          <button type="button" id="samlSaveRatesBtn" style="${btnStyle}">Opdater nettarif og afgift</button>
         </div>
       </div>
     `;
 
     host.appendChild(panel);
     syncInputsFromRates(activeRates);
+    applyRatesCollapseState();
+
+    document.getElementById("samlToggleRatesBtn")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ratesOpen = !ratesOpen;
+      applyRatesCollapseState();
+    });
 
     document.getElementById("samlSaveRatesBtn")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
