@@ -535,8 +535,10 @@
   }
 
   async function bindFirestoreSync(user) {
-    const nextKey = getUserIdentityKey(user);
-    if (!user || !window.samlFirestore) {
+    const activeUser = user || getActiveUser();
+    const nextKey = getUserIdentityKey(activeUser);
+
+    if (!activeUser || !window.samlFirestore) {
       boundAuthUserKey = "";
       if (unsubscribeRemote) {
         unsubscribeRemote();
@@ -567,6 +569,25 @@
         applyRemoteSharedState(data);
       });
     }
+  }
+
+  function hookAuthAndTheme() {
+    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+      window.samlUserTheme.onUserColorsChange(() => {
+        syncItemsWithLiveProfile();
+        render();
+      });
+    }
+
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+      window.samlAuth.onAuthChange((user) => {
+        bindFirestoreSync(user);
+        syncItemsWithLiveProfile({ skipRemote: true });
+        render();
+      });
+      return true;
+    }
+    return false;
   }
 
   window.samlToggleSuggestions = function (ev) {
@@ -656,19 +677,13 @@
     renderSuggestions(loadItems());
   });
 
-  if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
-    window.samlUserTheme.onUserColorsChange(() => {
-      syncItemsWithLiveProfile();
-      render();
-    });
-  }
-
-  if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
-    window.samlAuth.onAuthChange((user) => {
-      bindFirestoreSync(user);
-      syncItemsWithLiveProfile({ skipRemote: true });
-      render();
-    });
+  if (!hookAuthAndTheme()) {
+    const retryTimer = window.setInterval(() => {
+      if (hookAuthAndTheme()) {
+        window.clearInterval(retryTimer);
+      }
+    }, 150);
+    window.setTimeout(() => window.clearInterval(retryTimer), 6000);
   }
 
   checkStorage();
