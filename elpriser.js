@@ -101,6 +101,10 @@
     return { rate: season.high, label: `N1 ${seasonName} Høj` };
   }
 
+  function getN1TariffExclVat(dateObj) {
+    return getN1PeriodInfo(dateObj).rate;
+  }
+
   function calculateConsumerBreakdown(spot, dateObj = new Date()) {
     const spotNum = Number(spot);
     const elafgift = Number(activeRates.elafgift);
@@ -236,8 +240,12 @@
     const headerPrice = document.getElementById("elHeaderPrice");
     if (headerPrice) {
       let cur = headerPrice.parentElement;
-      for (let i = 0; i < 5 && cur; i++) {
-        if (cur.querySelector("button")) {
+      for (let i = 0; i < 4 && cur; i++) {
+        const txt = cur.textContent || "";
+        if (txt.includes("Elpriser") || cur.querySelector("button")) {
+          if (i >= 1 && cur.parentElement && (cur.parentElement.textContent || "").includes("Elpriser")) {
+            return cur.parentElement;
+          }
           return cur;
         }
         cur = cur.parentElement;
@@ -245,17 +253,19 @@
       return headerPrice.parentElement;
     }
 
-    const openBtn = document.getElementById("openBtn");
-    if (openBtn && openBtn.parentElement) {
-      return openBtn.parentElement;
+    const all = document.querySelectorAll("header, div, section");
+    for (const el of all) {
+      if (el.id === "samlCalcModalBackdrop" || el.id === "samlRatePanel") continue;
+      if ((el.textContent || "").includes("Elpriser") && el.querySelector("button")) {
+        return el;
+      }
     }
-
     return null;
   }
 
   function removeTopDk1Badge() {
     const header = getHeaderContainer();
-    const roots = [header, header?.parentElement].filter(Boolean);
+    const roots = [header, header?.parentElement, document.body].filter(Boolean);
 
     for (const root of roots) {
       const nodes = root.querySelectorAll("span, div, small, strong, badge, button, a");
@@ -265,12 +275,24 @@
           el.remove();
         }
       }
+      if (root === header) break;
     }
   }
 
   function findHeaderOpenButton() {
-    const directOpenBtn = document.getElementById("openBtn");
-    if (directOpenBtn) return directOpenBtn;
+    const headerPrice = document.getElementById("elHeaderPrice");
+    if (headerPrice) {
+      let cur = headerPrice.parentElement;
+      for (let i = 0; i < 4 && cur; i++) {
+        const buttons = Array.from(cur.querySelectorAll("button")).filter((b) => b.id !== "samlOpenCalcBtn");
+        const openOrCloseBtn = buttons.find((b) => {
+          const t = (b.textContent || "").trim();
+          return /^(åbn|luk)/i.test(t) || t.includes("▾") || t.includes("▴");
+        });
+        if (openOrCloseBtn) return openOrCloseBtn;
+        cur = cur.parentElement;
+      }
+    }
 
     const header = getHeaderContainer();
     if (!header) return null;
@@ -282,7 +304,9 @@
     });
     if (openOrCloseBtn) return openOrCloseBtn;
 
-    return buttons[buttons.length - 1] || null;
+    const arrowOnly = new Set(["↑", "↓", "←", "→", "▲", "▼", "▴", "▾"]);
+    const textButtons = buttons.filter((b) => !arrowOnly.has((b.textContent || "").trim()));
+    return textButtons[textButtons.length - 1] || buttons[buttons.length - 1] || null;
   }
 
   function matchOpenButtonDesign(btn, openBtn) {
@@ -302,28 +326,16 @@
       "letter-spacing",
       "line-height",
       "color",
+      "background",
       "background-color",
       "background-image",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-style",
-      "border-right-style",
-      "border-bottom-style",
-      "border-left-style",
-      "border-top-color",
-      "border-right-color",
-      "border-bottom-color",
-      "border-left-color",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "padding-top",
-      "padding-right",
-      "padding-bottom",
-      "padding-left",
+      "border",
+      "border-top",
+      "border-right",
+      "border-bottom",
+      "border-left",
+      "border-radius",
+      "padding",
       "box-shadow",
       "text-transform",
       "text-decoration",
@@ -584,119 +596,4 @@
     return {
       items,
       cheap: items.filter((r) => r.tier === "cheap"),
-      mid: items.filter((r) => r.tier === "mid"),
-      high: items.filter((r) => r.tier === "high")
-    };
-  }
-
-  function hourCardHtml(r, isNow, isPast) {
-    return `<div class="hour-item tier-${r.tier}${isNow ? " is-now" : ""}${isPast ? " is-past" : ""}">
-      <span>${fmtTime(r.start)}${isNow ? " · Nu" : ""}</span>
-      <span>${fmtKr(r.dkk)}</span>
-    </div>`;
-  }
-
-  function renderTodayLists(info) {
-    const now = new Date();
-    const pastItems = [];
-    const activeItems = [];
-
-    info.items.forEach((r) => {
-      const isNow = now >= r.start && now < r.end;
-      const isPast = !isNow && now >= r.end;
-      if (isPast) pastItems.push(r);
-      else activeItems.push({ row: r, isNow });
-    });
-
-    const pastSection = document.getElementById("pastSection");
-    const pastList = document.getElementById("pastHoursList");
-    const pastLabel = document.getElementById("pastLabel");
-
-    if (pastSection && pastList && pastLabel) {
-      if (pastItems.length > 0) {
-        pastSection.style.display = "block";
-        pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-        pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-      } else {
-        pastSection.style.display = "none";
-        pastList.innerHTML = "";
-      }
-    }
-
-    const hoursEl = document.getElementById("hoursList");
-    if (hoursEl) {
-      hoursEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
-    }
-  }
-
-  function renderTomorrowList(gridEl, info) {
-    if (!gridEl) return;
-    gridEl.innerHTML = info.items.map((r) => hourCardHtml(r, false, false)).join("");
-  }
-
-  function updateHeaderPriceBadge(cur) {
-    const badge = document.getElementById("elHeaderPrice");
-    if (!badge || !cur) return;
-    badge.textContent = fmtKr(cur.dkk);
-    badge.classList.remove("price-cheap", "price-mid", "price-high");
-    if (cur.tier === "cheap") badge.classList.add("price-cheap");
-    else if (cur.tier === "high") badge.classList.add("price-high");
-    else badge.classList.add("price-mid");
-  }
-
-  function currentHourKey(d) {
-    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
-  }
-
-  function checkHourlyUpdate() {
-    const now = new Date();
-    const key = currentHourKey(now);
-    if (lastHourKey && key !== lastHourKey) {
-      window.samlLoadPrices();
-    }
-  }
-
-  function startAutoRefreshWatcher() {
-    if (!timerStarted) {
-      timerStarted = true;
-      setInterval(checkHourlyUpdate, 30000);
-    }
-    if (!visibilityBound) {
-      visibilityBound = true;
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkHourlyUpdate();
-      });
-    }
-  }
-
-  async function fetchDay(dateObj) {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-    const d = String(dateObj.getDate()).padStart(2, "0");
-
-    try {
-      const r = await fetch(`https://www.elprisenligenu.dk/api/v1/prices/${y}/${m}-${d}_DK1.json`, { cache: "no-store" });
-      if (!r.ok) return null;
-      const arr = await r.json();
-      if (!Array.isArray(arr) || !arr.length) return null;
-
-      const rows = arr
-        .map((x) => {
-          const start = new Date(x.time_start);
-          const end = new Date(x.time_end);
-          const spot = Number(x.DKK_per_kWh);
-          return { start, end, spot, dkk: toConsumer(spot, start) };
-        })
-        .filter((x) => !isNaN(x.start) && !isNaN(x.end) && !isNaN(x.spot) && !isNaN(x.dkk));
-
-      return rows.length ? rows : null;
-    } catch {
-      return null;
-    }
-  }
-
-  window.samlTogglePower = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const box = document.getElementById("powerBox");
-    const btn = document.getElementById("openBtn");
-    if (!box || !btn) return
+      mid: items.filter((r
