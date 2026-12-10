@@ -399,9 +399,16 @@
   }
 
   function getItemColorStyle(item) {
-    if (!item || !item.ownerKey || !window.samlUserTheme) return null;
+    if (!window.samlUserTheme) return null;
+    const activeUser = getActiveUser();
+    const activeKey = window.samlUserTheme.getUserKey
+      ? window.samlUserTheme.getUserKey(activeUser)
+      : "";
+    const target = (item && item.ownerKey) || activeKey || activeUser;
+    if (!target) return null;
+
     const colorId = typeof window.samlUserTheme.getUserColorId === "function"
-      ? window.samlUserTheme.getUserColorId(item.ownerKey)
+      ? window.samlUserTheme.getUserColorId(target)
       : "blue";
     return typeof window.samlUserTheme.getPaletteEntry === "function"
       ? window.samlUserTheme.getPaletteEntry(colorId)
