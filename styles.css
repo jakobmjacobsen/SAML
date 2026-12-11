@@ -971,7 +971,7 @@ body {
 
 .meal-day-row {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
@@ -979,12 +979,7 @@ body {
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.09);
   min-width: 0;
-}
-
-.meal-day-row.is-today {
-  border: 1.5px solid rgba(0, 245, 212, 0.65);
-  background: rgba(0, 245, 212, 0.07);
-  box-shadow: 0 0 12px rgba(0, 245, 212, 0.16), inset 0 0 0 1px rgba(0, 245, 212, 0.14);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .meal-day-row.has-user-color {
@@ -992,8 +987,16 @@ body {
   background: var(--item-user-bg);
 }
 
+.meal-day-row.is-today {
+  border: 2px solid var(--neon-1);
+  background: rgba(0, 245, 212, 0.11);
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.36), inset 0 0 8px rgba(0, 245, 212, 0.14);
+}
+
 .meal-day-row.is-today.has-user-color {
-  box-shadow: 0 0 12px rgba(0, 245, 212, 0.18);
+  border: 2px solid var(--item-user-border);
+  background: var(--item-user-bg);
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.32), inset 0 0 8px rgba(0, 245, 212, 0.12);
 }
 
 .meal-day-row.is-eating-out {
@@ -1007,27 +1010,14 @@ body {
   min-width: 0;
 }
 
-.meal-day-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .meal-day-name {
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--text);
 }
 
-.meal-today-tag {
-  font-size: 0.6rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(0, 245, 212, 0.2);
-  border: 1px solid rgba(0, 245, 212, 0.5);
+.meal-day-row.is-today .meal-day-name {
   color: var(--neon-1);
-  line-height: 1.2;
 }
 
 .meal-day-date {
