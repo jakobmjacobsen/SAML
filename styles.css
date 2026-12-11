@@ -1028,6 +1028,22 @@ body {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
+/* Tomme dage: "Vælg ret" og "Spiser ude" på samme linje, hvor "Vælg ret" er klart størst */
+.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-areas: "day content actions";
+}
+
+.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) .meal-day-col {
+  align-self: center;
+}
+
+.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) .meal-day-actions {
+  width: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
 .meal-day-row.has-user-color {
   border-color: var(--item-user-border);
   background: var(--item-user-bg);
@@ -1112,7 +1128,8 @@ body {
 .meal-fill-btn {
   width: 100%;
   text-align: left;
-  padding: 6px 10px;
+  padding: 7px 10px;
+  font-size: 0.74rem;
 }
 
 .meal-out-badge {
@@ -1254,12 +1271,17 @@ body {
     padding: 7px 8px;
   }
 
+  .meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    grid-template-areas: "day content actions";
+  }
+
   .meal-mini-btn {
     padding: 5px 8px;
     font-size: 0.68rem;
   }
 
   .meal-fill-btn {
-    padding: 5px 8px;
+    padding: 6px 8px;
   }
 }
