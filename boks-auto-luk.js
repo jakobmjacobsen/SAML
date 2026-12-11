@@ -1,13 +1,11 @@
-// boks-auto-luk.js — Lukker andre åbne bokse, når en boks åbnes
+// boks-auto-luk.js — Lukker andre åbne bokse i #boxesGrid, når en boks åbnes
 (function () {
   "use strict";
 
-  function getAllBoxes() {
+  function getGridBoxes() {
     const grid = document.getElementById("boxesGrid");
-    if (grid) {
-      return Array.from(grid.querySelectorAll(":scope > .module"));
-    }
-    return Array.from(document.querySelectorAll(".module"));
+    if (!grid) return [];
+    return Array.from(grid.querySelectorAll(":scope > .module"));
   }
 
   function syncBoxButtonText(box, isCollapsed) {
@@ -22,21 +20,12 @@
   }
 
   function closeOtherBoxes(activeBox) {
-    const boxes = getAllBoxes();
+    const boxes = getGridBoxes();
     for (const box of boxes) {
       if (!box || box === activeBox) continue;
-
       if (!box.classList.contains("is-collapsed")) {
         box.classList.add("is-collapsed");
         syncBoxButtonText(box, true);
-      }
-
-      if (box.classList.contains("is-open")) {
-        box.classList.remove("is-open");
-        const openBtn = box.querySelector("#openBtn");
-        if (openBtn) {
-          openBtn.textContent = "Åbn ▾";
-        }
       }
     }
   }
@@ -75,7 +64,6 @@
   function init() {
     if (attachAutoClose()) return;
 
-    // Hvis samlToggleCollapse indlæses efter dette script, prøver vi kort igen
     let tries = 0;
     const timer = window.setInterval(() => {
       tries += 1;
