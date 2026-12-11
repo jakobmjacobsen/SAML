@@ -768,6 +768,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .shop-item {
