@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter, op til 200 retter & Inspiration-popup)
+// madplan.js — SAML Madplan (rullende 10 dage, central brugerfarve, "Spiser ude", touch-drag for retter, op til 200 retter & Inspiration-popup)
 (function () {
   "use strict";
 
@@ -168,12 +168,33 @@
     return entry && entry.ownerName ? String(entry.ownerName).trim() : "";
   }
 
+  function getFallbackUserPalette() {
+    const theme = window.samlUserTheme;
+    if (theme && typeof theme.getFallbackPalette === "function") {
+      return theme.getFallbackPalette();
+    }
+    if (theme && typeof theme.getPaletteEntry === "function") {
+      return theme.getPaletteEntry("blue");
+    }
+    return null;
+  }
+
   function getUserColorStyle(entry) {
     const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "";
     if (!key) return null;
 
     const theme = window.samlUserTheme;
-    if (!theme) return null;
+    const basePalette = getFallbackUserPalette();
+
+    if (!theme) {
+      return basePalette
+        ? {
+            border: basePalette.border,
+            itemBg: basePalette.itemBg,
+            text: basePalette.qty || basePalette.badgeText || basePalette.swatch
+          }
+        : null;
+    }
 
     let pal = null;
     if (typeof theme.getUserPalette === "function") {
@@ -184,17 +205,19 @@
       pal = theme.getPaletteEntry(theme.getUserColorId(key));
     }
 
-    if (!pal || typeof pal !== "object") return null;
+    const merged = {
+      ...(basePalette || {}),
+      ...(pal && typeof pal === "object" ? pal : {})
+    };
 
-    const border = pal.border || "";
-    const itemBg = pal.itemBg || pal.badgeBg || "";
-    const text = pal.qty || pal.text || pal.badgeText || pal.swatch || "";
-    if (!border && !itemBg && !text) return null;
+    if (!merged.border && !merged.itemBg && !merged.qty && !merged.badgeText && !merged.swatch) {
+      return null;
+    }
 
     return {
-      border: border || "rgba(0, 245, 212, 0.35)",
-      itemBg: itemBg || "rgba(0, 245, 212, 0.08)",
-      text: text || "#00f5d4"
+      border: merged.border || "",
+      itemBg: merged.itemBg || merged.badgeBg || "",
+      text: merged.qty || merged.badgeText || merged.swatch || ""
     };
   }
 
@@ -769,9 +792,14 @@
         const ownerName = hasContent ? resolveEntryOwnerName(entry) : "";
         const colorClass = palette ? " has-user-color" : "";
         const todayClass = day.isToday ? " is-today" : "";
-        const styleAttr = palette
-          ? ` style="--item-user-border: ${escapeHtml(palette.border)}; --item-user-bg: ${escapeHtml(palette.itemBg)}; --item-user-text: ${escapeHtml(palette.text)};"`
+        const cssVars = palette
+          ? [
+              palette.border ? `--item-user-border:${palette.border};` : "",
+              palette.itemBg ? `--item-user-bg:${palette.itemBg};` : "",
+              palette.text ? `--item-user-text:${palette.text};` : ""
+            ].join("")
           : "";
+        const styleAttr = cssVars ? ` style="${escapeHtml(cssVars)}"` : "";
 
         const ownerTagHtml = ownerName
           ? `<span class="meal-owner-tag">${escapeHtml(ownerName)}</span>`
