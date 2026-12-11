@@ -392,7 +392,41 @@
     if (legacyModal) legacyModal.remove();
   }
 
+  function ensureSuggestionsDom() {
+    if (document.getElementById("shopSuggestions")) return;
+    const shopBody = document.querySelector("#shopBox .module-body");
+    const shopList = document.getElementById("shopList");
+    if (!shopBody || !shopList) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "shopSuggestions";
+    wrap.className = "shop-suggestions";
+    wrap.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const box = document.getElementById("shopBox");
+      if (box && typeof window.samlSelectBox === "function") {
+        window.samlSelectBox(box);
+      }
+    });
+
+    wrap.innerHTML = `
+      <div class="shop-suggestions-head">
+        <span id="shopSuggestCount">Forslag (0)</span>
+        <button
+          type="button"
+          id="shopSuggestToggle"
+          class="shop-suggest-toggle"
+          onclick="samlToggleSuggestions(event)"
+        >Skjul</button>
+      </div>
+      <div id="shopSuggestChips" class="shop-suggest-chips"></div>
+    `;
+
+    shopBody.insertBefore(wrap, shopList);
+  }
+
   function renderSuggestions(items) {
+    ensureSuggestionsDom();
     const wrapEl = document.getElementById("shopSuggestions");
     const countEl = document.getElementById("shopSuggestCount");
     const toggleEl = document.getElementById("shopSuggestToggle");
@@ -428,6 +462,8 @@
 
   function render(statusText = "") {
     cleanupLegacyInspirationDom();
+    ensureSuggestionsDom();
+    bindListEvents();
 
     const items = loadItems();
     const headerCountEl = document.getElementById("shopHeaderCount");
@@ -701,6 +737,7 @@
   function init() {
     checkStorage();
     cleanupLegacyInspirationDom();
+    ensureSuggestionsDom();
     bindListEvents();
     render();
     ensureAuthListener();
