@@ -40,15 +40,21 @@
     };
   }
 
-  function parseRateNumber(raw, fallback) {
+  function parseDecimalString(raw) {
     if (typeof raw === "number") {
-      return Number.isFinite(raw) && raw >= 0 ? raw : fallback;
+      return Number.isFinite(raw) ? raw : NaN;
     }
-    if (typeof raw === "string" && raw.trim() !== "") {
-      const n = Number(raw.trim().replace(",", "."));
-      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    if (typeof raw === "string") {
+      const trimmed = raw.trim();
+      if (trimmed === "") return NaN;
+      return Number(trimmed.replace(",", "."));
     }
-    return fallback;
+    return NaN;
+  }
+
+  function parseRateNumber(raw, fallback) {
+    const n = parseDecimalString(raw);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
   }
 
   function normalizeRates(parsed) {
@@ -266,14 +272,16 @@
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
+  function formatEndHour(row) {
+    if (!row || !(row.start instanceof Date) || !(row.end instanceof Date)) return "";
+    return row.end.getHours() === 0 && row.end.getDate() !== row.start.getDate()
+      ? "24"
+      : pad2(row.end.getHours());
+  }
+
   function fmtHourSpan(row) {
     if (!row || !(row.start instanceof Date) || !(row.end instanceof Date)) return "";
-    const hStart = pad2(row.start.getHours());
-    const hEnd =
-      row.end.getHours() === 0 && row.end.getDate() !== row.start.getDate()
-        ? "24"
-        : pad2(row.end.getHours());
-    return `${hStart}–${hEnd}`;
+    return `${pad2(row.start.getHours())}–${formatEndHour(row)}`;
   }
 
   // N1 vinter: 1. oktober – 31. marts (måned 9–11 og 0–2) · sommer: 1. april – 30. september (måned 3–8)
@@ -399,7 +407,8 @@
   }
 
   function calculateBreakdown(spotExclVat, dateObj = new Date()) {
-    const spot = Number(spotExclVat);
+    const parsedSpot = Number(spotExclVat);
+    const spot = Number.isFinite(parsedSpot) ? parsedSpot : 0;
     const elafgift = Number(activeRates.elafgift) || 0;
     const systemTariff = Number(activeRates.energinet?.systemTariff) || 0;
     const transmissionTariff = Number(activeRates.energinet?.transmissionTariff) || 0;
@@ -557,10 +566,7 @@
     return groups
       .map((g) => {
         const hStart = pad2(g[0].start.getHours());
-        const endD = g[g.length - 1].end;
-        const hEnd = endD.getHours() === 0 && endD.getDate() !== g[0].start.getDate()
-          ? "24"
-          : pad2(endD.getHours());
+        const hEnd = formatEndHour({ start: g[0].start, end: g[g.length - 1].end });
         return hStart === hEnd ? hStart : `${hStart}–${hEnd}`;
       })
       .join(", ");
@@ -705,6 +711,31 @@
     `;
   }
 
+  function buildRateInputBoxHtml({
+    id = "",
+    className,
+    value,
+    ariaLabel,
+    widthPx,
+    dataAttrs = ""
+  }) {
+    return `
+      <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
+        <input
+          ${id ? `id="${id}"` : ""}
+          type="text"
+          inputmode="decimal"
+          class="${className}"
+          ${dataAttrs}
+          value="${value}"
+          aria-label="${ariaLabel}"
+          style="width:${widthPx}px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+        />
+        <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
+      </div>
+    `;
+  }
+
   function buildManualInputRowHtml(key, label, currentVal, isFirstRow = false, subText = "") {
     const inputVal = key in state.manualDrafts ? state.manualDrafts[key] : fmtInputValue(currentVal);
     const borderTop = isFirstRow ? "none" : "1px solid rgba(255,255,255,0.05)";
@@ -715,19 +746,14 @@
           <label for="samlManual_${key}" style="font-size:11.5px;font-weight:600;color:#f3f6ff;white-space:nowrap;cursor:pointer;">${label}</label>
           ${subText ? `<span style="font-size:10px;color:#9aa6c7;">${subText}</span>` : ""}
         </div>
-        <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
-          <input
-            id="samlManual_${key}"
-            type="text"
-            inputmode="decimal"
-            class="samlManualRateInput"
-            data-manual-key="${key}"
-            value="${inputVal}"
-            aria-label="${label} i kr. pr. kWh ekskl. moms"
-            style="width:72px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
-          />
-          <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
-        </div>
+        ${buildRateInputBoxHtml({
+          id: `samlManual_${key}`,
+          className: "samlManualRateInput",
+          value: inputVal,
+          ariaLabel: `${label} i kr. pr. kWh ekskl. moms`,
+          widthPx: 72,
+          dataAttrs: `data-manual-key="${key}"`
+        })}
       </div>
     `;
   }
@@ -754,24 +780,29 @@
                   <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};color:${isCurrent ? "#00f5d4" : "#f3f6ff"};white-space:nowrap;">${item.levelName}${isCurrent ? " · nu" : ""}</span>
                   <span style="font-size:10px;color:#9aa6c7;">${item.hoursText}</span>
                 </div>
-                <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    class="samlN1Input"
-                    data-n1-id="${item.id}"
-                    data-season="${item.seasonKey}"
-                    data-level="${item.levelKey}"
-                    value="${inputVal}"
-                    aria-label="${item.seasonName} ${item.levelName} ekskl. moms i kr."
-                    style="width:68px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
-                  />
-                  <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
-                </div>
+                ${buildRateInputBoxHtml({
+                  className: "samlN1Input",
+                  value: inputVal,
+                  ariaLabel: `${item.seasonName} ${item.levelName} ekskl. moms i kr.`,
+                  widthPx: 68,
+                  dataAttrs: `data-n1-id="${item.id}" data-season="${item.seasonKey}" data-level="${item.levelKey}"`
+                })}
               </div>
             `;
           })
           .join("")}
+      </div>
+    `;
+  }
+
+  function buildRateGroupCardHtml(title, rowsHtml) {
+    return `
+      <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+          <span style="font-size:11px;font-weight:700;color:#00f5d4;">${title}</span>
+          <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
+        </div>
+        ${rowsHtml}
       </div>
     `;
   }
@@ -781,35 +812,24 @@
     const systemVal = Number(activeRates.energinet?.systemTariff) || 0;
     const transVal = Number(activeRates.energinet?.transmissionTariff) || 0;
 
+    const n1GridHtml = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:4px;">
+        ${buildSeasonN1BlockHtml("summer", activeN1)}
+        ${buildSeasonN1BlockHtml("winter", activeN1)}
+      </div>
+    `;
+
     return `
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
-            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Elafgift</span>
-            <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
-          </div>
-          ${buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal, true)}
-        </div>
-
-        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
-            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Energinet</span>
-            <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
-          </div>
-          ${buildManualInputRowHtml("systemTariff", "Systemtarif", systemVal, true)}
-          ${buildManualInputRowHtml("transmissionTariff", "Transmissionstarif", transVal, false)}
-        </div>
-
-        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:6px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Netselskabet N1</span>
-            <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
-            ${buildSeasonN1BlockHtml("summer", activeN1)}
-            ${buildSeasonN1BlockHtml("winter", activeN1)}
-          </div>
-        </div>
+        ${buildRateGroupCardHtml(
+          "Elafgift",
+          buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal, true)
+        )}
+        ${buildRateGroupCardHtml(
+          "Energinet",
+          `${buildManualInputRowHtml("systemTariff", "Systemtarif", systemVal, true)}${buildManualInputRowHtml("transmissionTariff", "Transmissionstarif", transVal, false)}`
+        )}
+        ${buildRateGroupCardHtml("Netselskabet N1", n1GridHtml)}
       </div>
     `;
   }
@@ -902,25 +922,25 @@
       const saveAllBtn = footerEl?.querySelector("#samlSaveAllRatesBtn");
       const toggleManualBtn = bodyEl?.querySelector("#samlToggleManualRatesBtn");
 
-      bodyEl?.querySelectorAll(".samlManualRateInput").forEach((mInput) => {
-        const mKey = mInput.getAttribute("data-manual-key") || "";
-        mInput.addEventListener("focus", () => {
-          state.manualDrafts[mKey] = mInput.value;
+      const bindDraftSync = (selector, attrName, draftMap) => {
+        bodyEl?.querySelectorAll(selector).forEach((inputEl) => {
+          const draftKey = inputEl.getAttribute(attrName) || "";
+          const syncDraft = () => {
+            draftMap[draftKey] = inputEl.value;
+          };
+          inputEl.addEventListener("focus", syncDraft);
+          inputEl.addEventListener("input", syncDraft);
         });
-        mInput.addEventListener("input", () => {
-          state.manualDrafts[mKey] = mInput.value;
-        });
-      });
+      };
 
-      bodyEl?.querySelectorAll(".samlN1Input").forEach((n1Input) => {
-        const n1Id = n1Input.getAttribute("data-n1-id") || "";
-        n1Input.addEventListener("focus", () => {
-          state.n1Drafts[n1Id] = n1Input.value;
-        });
-        n1Input.addEventListener("input", () => {
-          state.n1Drafts[n1Id] = n1Input.value;
-        });
-      });
+      bindDraftSync(".samlManualRateInput", "data-manual-key", state.manualDrafts);
+      bindDraftSync(".samlN1Input", "data-n1-id", state.n1Drafts);
+
+      const showRateValidationError = (message) => {
+        state.lastRateFeedback = message;
+        state.lastRateFeedbackError = true;
+        renderModal();
+      };
 
       const applyAllRates = async (ev) => {
         if (ev) ev.stopPropagation();
@@ -932,39 +952,27 @@
           return fmtInputValue(fallbackNum);
         };
 
-        const parsedElafgift = Number(
-          String(readManualVal("elafgift", activeRates.elafgift)).trim().replace(",", ".")
+        const parsedElafgift = parseDecimalString(
+          readManualVal("elafgift", activeRates.elafgift)
         );
         if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
-          state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
-          state.lastRateFeedbackError = true;
-          renderModal();
+          showRateValidationError("Indtast en gyldig elafgift (0 eller højere).");
           return;
         }
 
-        const parsedSystem = Number(
-          String(readManualVal("systemTariff", activeRates.energinet?.systemTariff))
-            .trim()
-            .replace(",", ".")
+        const parsedSystem = parseDecimalString(
+          readManualVal("systemTariff", activeRates.energinet?.systemTariff)
         );
         if (!Number.isFinite(parsedSystem) || parsedSystem < 0) {
-          state.lastRateFeedback = "Indtast en gyldig Systemtarif (0 eller højere).";
-          state.lastRateFeedbackError = true;
-          renderModal();
+          showRateValidationError("Indtast en gyldig Systemtarif (0 eller højere).");
           return;
         }
 
-        const parsedTransmission = Number(
-          String(
-            readManualVal("transmissionTariff", activeRates.energinet?.transmissionTariff)
-          )
-            .trim()
-            .replace(",", ".")
+        const parsedTransmission = parseDecimalString(
+          readManualVal("transmissionTariff", activeRates.energinet?.transmissionTariff)
         );
         if (!Number.isFinite(parsedTransmission) || parsedTransmission < 0) {
-          state.lastRateFeedback = "Indtast en gyldig Transmissionstarif (0 eller højere).";
-          state.lastRateFeedbackError = true;
-          renderModal();
+          showRateValidationError("Indtast en gyldig Transmissionstarif (0 eller højere).");
           return;
         }
 
@@ -973,19 +981,16 @@
           winter: { ...activeRates.n1.winter }
         };
 
-        const entries = getAllSixN1Entries();
-        for (const item of entries) {
+        for (const item of getAllSixN1Entries()) {
           const domInput = bodyEl?.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
           const rawVal = domInput
             ? domInput.value
             : item.id in state.n1Drafts
             ? state.n1Drafts[item.id]
             : fmtInputValue(item.rateExclVat);
-          const parsedVal = Number(String(rawVal).trim().replace(",", "."));
+          const parsedVal = parseDecimalString(rawVal);
           if (!Number.isFinite(parsedVal) || parsedVal < 0) {
-            state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
-            state.lastRateFeedbackError = true;
-            renderModal();
+            showRateValidationError(`Ugyldig sats for ${item.seasonName} · ${item.levelName}.`);
             return;
           }
           nextN1[item.seasonKey][item.levelKey] = parsedVal;
@@ -1071,39 +1076,23 @@
         nowCardEl.style.display = "none";
       }
 
-      const cheapCardEl = document.getElementById("cheapCard");
-      const midCardEl = document.getElementById("midCard");
-      const highCardEl = document.getElementById("highCard");
-      if (cheapCardEl) {
-        const lbl = cheapCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Lav";
-        cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
-      }
-      if (midCardEl) {
-        const lbl = midCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Mellem";
-        midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
-      }
-      if (highCardEl) {
-        const lbl = highCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Høj";
-        highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
-      }
+      const tierCards = [
+        { el: document.getElementById("cheapCard"), label: "Lav", tier: "cheap", list: todayAnnotated.cheap, valId: "cheapVal", slotId: "cheapSlot" },
+        { el: document.getElementById("midCard"), label: "Mellem", tier: "mid", list: todayAnnotated.mid, valId: "midVal", slotId: "midSlot" },
+        { el: document.getElementById("highCard"), label: "Høj", tier: "high", list: todayAnnotated.high, valId: "highVal", slotId: "highSlot" }
+      ];
 
-      const cheapValEl = document.getElementById("cheapVal");
-      const cheapSlotEl = document.getElementById("cheapSlot");
-      if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
-      if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
-
-      const midValEl = document.getElementById("midVal");
-      const midSlotEl = document.getElementById("midSlot");
-      if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
-      if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
-
-      const highValEl = document.getElementById("highVal");
-      const highSlotEl = document.getElementById("highSlot");
-      if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
-      if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
+      for (const t of tierCards) {
+        if (t.el) {
+          const lbl = t.el.querySelector(".stat-label");
+          if (lbl) lbl.textContent = t.label;
+          t.el.classList.toggle("is-current-tier", currentRow?.tier === t.tier);
+        }
+        const valEl = document.getElementById(t.valId);
+        const slotEl = document.getElementById(t.slotId);
+        if (valEl) valEl.textContent = rangeText(t.list);
+        if (slotEl) slotEl.textContent = intervalsText(t.list);
+      }
 
       const pastItems = [];
       const activeItems = [];
