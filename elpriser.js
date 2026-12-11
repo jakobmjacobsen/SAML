@@ -1230,4 +1230,34 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const wrap = document.getElementById("pastHoursWrap");
     const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow
+    if (!wrap || !arrow) return;
+    const isOpen = wrap.classList.toggle("is-open");
+    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
+  };
+
+  window.samlLoadPrices = loadPrices;
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+
+    loadPrices(true);
+    initCloudSync();
+    window.addEventListener("load", initCloudSync, { once: true });
+    setInterval(tickMinute, 15 * 1000);
+    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        tickMinute();
+        loadPrices(false);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
