@@ -1,14 +1,18 @@
-// elpriser.js — SAML (N1 ekskl. moms, moms til sidst, ryddeligt beregningsvindue + sky-synk via saveSharedPatch)
+// elpriser.js — SAML (Samlet ELpris inkl. moms + Manuelle satser: Elafgift, Systemtarif, Transmissionsnettarif & N1)
 (() => {
   "use strict";
 
   const AREA = "DK1";
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
-  const STORAGE_KEY_RATES = "saml_elpriser_rates_v3";
+  const STORAGE_KEY_RATES = "saml_elpriser_rates_v4";
 
   // Alle satser herunder er angivet ekskl. moms (kr./kWh); moms (25 %) lægges på til allersidst
   const DEFAULT_RATES = {
     elafgift: 0.008,
+    energinet: {
+      systemTariff: 0.072,
+      transmissionTariff: 0.043
+    },
     n1: {
       summer: {
         low: 0.0878,
@@ -27,6 +31,7 @@
   function cloneDefaultRates() {
     return {
       elafgift: DEFAULT_RATES.elafgift,
+      energinet: { ...DEFAULT_RATES.energinet },
       n1: {
         summer: { ...DEFAULT_RATES.n1.summer },
         winter: { ...DEFAULT_RATES.n1.winter }
@@ -51,6 +56,16 @@
     if (!parsed || typeof parsed !== "object") return base;
     return {
       elafgift: parseRateNumber(parsed.elafgift, base.elafgift),
+      energinet: {
+        systemTariff: parseRateNumber(
+          parsed.energinet?.systemTariff,
+          base.energinet.systemTariff
+        ),
+        transmissionTariff: parseRateNumber(
+          parsed.energinet?.transmissionTariff,
+          base.energinet.transmissionTariff
+        )
+      },
       n1: {
         summer: {
           low: parseRateNumber(parsed.n1?.summer?.low, base.n1.summer.low),
@@ -97,8 +112,7 @@
     tomorrowKey: "",
     modalOpen: false,
     showN1ListInModal: false,
-    editingElafgift: false,
-    elafgiftDraft: "",
+    manualDrafts: {},
     n1Drafts: {},
     lastRateFeedback: "",
     lastRateFeedbackError: false,
@@ -108,6 +122,13 @@
     lastUpdatedAt: null,
     initialized: false
   };
+
+  function hasActiveDrafts() {
+    return (
+      Object.keys(state.manualDrafts).length > 0 ||
+      Object.keys(state.n1Drafts).length > 0
+    );
+  }
 
   function getActiveUser() {
     if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
@@ -155,7 +176,7 @@
         state.todayRows = recalculateRows(state.todayRows);
         state.tomorrowRows = recalculateRows(state.tomorrowRows);
         renderCard();
-        if (state.modalOpen && !state.editingElafgift && Object.keys(state.n1Drafts).length === 0) {
+        if (state.modalOpen && !hasActiveDrafts()) {
           renderModal();
         }
       }
@@ -221,10 +242,11 @@
     }
   }
 
-  async function saveAllRates(newElafgift, newN1) {
+  async function saveAllRates(newElafgift, newEnerginet, newN1) {
     activeRates = normalizeRates({
       ...activeRates,
       elafgift: newElafgift,
+      energinet: newEnerginet,
       n1: newN1
     });
     writeLocalRates(activeRates);
@@ -265,7 +287,7 @@
 
   function fmtInputValue(num) {
     const val = Number(num);
-    if (!Number.isFinite(val)) return "0,008";
+    if (!Number.isFinite(val)) return "0";
     return String(val).replace(".", ",");
   }
 
@@ -370,13 +392,19 @@
   function calculateBreakdown(spotExclVat, dateObj = new Date()) {
     const spot = Number(spotExclVat);
     const elafgift = Number(activeRates.elafgift) || 0;
+    const systemTariff = Number(activeRates.energinet?.systemTariff) || 0;
+    const transmissionTariff = Number(activeRates.energinet?.transmissionTariff) || 0;
+    const energinetTotal = systemTariff + transmissionTariff;
     const n1 = getN1PeriodInfo(dateObj);
-    const exclVat = spot + elafgift + n1.rateExclVat;
+    const exclVat = spot + elafgift + energinetTotal + n1.rateExclVat;
     const inclVat = exclVat * activeRates.vatMultiplier;
     return {
       dateObj,
       spot,
       elafgift,
+      systemTariff,
+      transmissionTariff,
+      energinetTotal,
       n1,
       exclVat,
       inclVat
@@ -555,7 +583,7 @@
   function setModalOpen(open) {
     state.modalOpen = Boolean(open);
     if (!state.modalOpen) {
-      state.editingElafgift = false;
+      state.manualDrafts = {};
       state.n1Drafts = {};
       state.lastRateFeedback = "";
       state.lastRateFeedbackError = false;
@@ -642,28 +670,14 @@
     return backdrop;
   }
 
-  function buildElafgiftCardHtml(elafgiftVal) {
-    const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
+  function buildCalcLineRowHtml(label, valueText, subText = "") {
     return `
-      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:6px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#f3f6ff;cursor:pointer;">Elafgift (redigerbar)</label>
-          <span style="font-size:10.5px;color:#9aa6c7;">ekskl. moms</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:#141b30;border:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+          <span style="color:#f3f6ff;font-weight:600;white-space:nowrap;">${label}</span>
+          ${subText ? `<span style="font-size:10.5px;color:#9aa6c7;">${subText}</span>` : ""}
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-          <span style="font-size:11px;color:#9aa6c7;">Fast sats pr. kWh</span>
-          <div style="display:inline-flex;align-items:center;border-radius:8px;border:1px solid rgba(0,245,212,0.34);background:#070911;overflow:hidden;">
-            <input
-              id="samlElafgiftInput"
-              type="text"
-              inputmode="decimal"
-              value="${draftVal}"
-              aria-label="Elafgift i kr. pr. kWh"
-              style="width:78px;padding:4px 6px;border:none;background:transparent;color:#f3f6ff;font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
-            />
-            <span style="padding:4px 7px 4px 2px;font-size:11px;font-weight:700;color:#00f5d4;background:transparent;white-space:nowrap;">kr./kWh</span>
-          </div>
-        </div>
+        <strong style="font-variant-numeric:tabular-nums;color:#f3f6ff;white-space:nowrap;">${valueText}</strong>
       </div>
     `;
   }
@@ -677,6 +691,52 @@
           <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText} · ekskl. moms</span>
         </div>
         <strong style="font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateExclVat)}</strong>
+      </div>
+    `;
+  }
+
+  function buildManualInputRowHtml(key, label, currentVal, subText = "") {
+    const inputVal = key in state.manualDrafts ? state.manualDrafts[key] : fmtInputValue(currentVal);
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,0.05);">
+        <div style="display:flex;flex-direction:column;min-width:0;">
+          <label for="samlManual_${key}" style="font-size:11.5px;font-weight:600;color:#f3f6ff;white-space:nowrap;cursor:pointer;">${label}</label>
+          ${subText ? `<span style="font-size:10px;color:#9aa6c7;">${subText}</span>` : ""}
+        </div>
+        <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
+          <input
+            id="samlManual_${key}"
+            type="text"
+            inputmode="decimal"
+            class="samlManualRateInput"
+            data-manual-key="${key}"
+            value="${inputVal}"
+            aria-label="${label} i kr. pr. kWh ekskl. moms"
+            style="width:72px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+          />
+          <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildManualRatesBoxHtml() {
+    const elafgiftVal = Number(activeRates.elafgift) || 0;
+    const systemVal = Number(activeRates.energinet?.systemTariff) || 0;
+    const transVal = Number(activeRates.energinet?.transmissionTariff) || 0;
+
+    return `
+      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+          <span style="font-size:12px;font-weight:700;color:#f3f6ff;">Manuelle satser</span>
+          <span style="font-size:10.5px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
+        </div>
+        ${buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal)}
+        <div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:11px;font-weight:700;color:#9aa6c7;margin-bottom:2px;">Energinet</div>
+          ${buildManualInputRowHtml("systemTariff", "Systemtarif", systemVal)}
+          ${buildManualInputRowHtml("transmissionTariff", "Transmissionsnettarif", transVal)}
+        </div>
       </div>
     `;
   }
@@ -747,7 +807,6 @@
   }
 
   function buildBreakdownHtml(row, now = new Date()) {
-    const elafgiftVal = Number(activeRates.elafgift) || 0;
     const n1Info = getN1PeriodInfo(now);
     const n1BtnHtml = `
       <button
@@ -766,7 +825,7 @@
         <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
           <p style="margin:0;color:#9aa6c7;">Ingen aktuel timepris fundet endnu.</p>
           ${buildCurrentN1RowHtml(n1Info)}
-          ${buildElafgiftCardHtml(elafgiftVal)}
+          ${buildManualRatesBoxHtml()}
           ${n1BtnHtml}
           ${n1ListHtml}
         </div>
@@ -781,16 +840,15 @@
           <span>Lige nu · ${fmtTimeOnly(now)}</span>
           <span>kr./kWh</span>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:#141b30;border:1px solid rgba(255,255,255,0.08);">
-          <span style="color:#9aa6c7;">Spotpris (${AREA})</span>
-          <strong style="font-variant-numeric:tabular-nums;color:#f3f6ff;">${fmtRateKr(c.spot)}</strong>
-        </div>
+        ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms")}
+        ${buildCalcLineRowHtml("Elafgift", fmtRateKr(c.elafgift), "ekskl. moms")}
+        ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionsnet ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:2px;border-radius:10px;background:rgba(0,245,212,0.1);border:1px solid rgba(0,245,212,0.34);color:#00f5d4;">
-          <span style="font-weight:700;">Samlet inkl. 25 % moms</span>
+          <span style="font-weight:700;">Samlet ELpris inkl. moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
-        ${buildElafgiftCardHtml(c.elafgift)}
+        ${buildManualRatesBoxHtml()}
         ${n1BtnHtml}
         ${n1ListHtml}
       </div>
@@ -816,18 +874,17 @@
       footerEl.innerHTML = buildFooterSaveHtml();
     }
 
-    const inputEl = bodyEl?.querySelector("#samlElafgiftInput");
     const saveAllBtn = footerEl?.querySelector("#samlSaveAllRatesBtn");
     const toggleN1Btn = bodyEl?.querySelector("#samlToggleN1ListBtn");
 
-    inputEl?.addEventListener("focus", () => {
-      state.editingElafgift = true;
-      state.elafgiftDraft = inputEl.value;
-    });
-
-    inputEl?.addEventListener("input", () => {
-      state.editingElafgift = true;
-      state.elafgiftDraft = inputEl.value;
+    bodyEl?.querySelectorAll(".samlManualRateInput").forEach((mInput) => {
+      const mKey = mInput.getAttribute("data-manual-key") || "";
+      mInput.addEventListener("focus", () => {
+        state.manualDrafts[mKey] = mInput.value;
+      });
+      mInput.addEventListener("input", () => {
+        state.manualDrafts[mKey] = mInput.value;
+      });
     });
 
     bodyEl?.querySelectorAll(".samlN1Input").forEach((n1Input) => {
@@ -843,14 +900,44 @@
     const applyAllRates = async (ev) => {
       if (ev) ev.stopPropagation();
 
-      const rawElafgift = inputEl
-        ? inputEl.value
-        : state.editingElafgift
-        ? state.elafgiftDraft
-        : fmtInputValue(activeRates.elafgift);
-      const parsedElafgift = Number(String(rawElafgift).trim().replace(",", "."));
+      const readManualVal = (key, fallbackNum) => {
+        const domInput = bodyEl?.querySelector(`.samlManualRateInput[data-manual-key="${key}"]`);
+        if (domInput) return domInput.value;
+        if (key in state.manualDrafts) return state.manualDrafts[key];
+        return fmtInputValue(fallbackNum);
+      };
+
+      const parsedElafgift = Number(
+        String(readManualVal("elafgift", activeRates.elafgift)).trim().replace(",", ".")
+      );
       if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
         state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
+        state.lastRateFeedbackError = true;
+        renderModal();
+        return;
+      }
+
+      const parsedSystem = Number(
+        String(readManualVal("systemTariff", activeRates.energinet?.systemTariff))
+          .trim()
+          .replace(",", ".")
+      );
+      if (!Number.isFinite(parsedSystem) || parsedSystem < 0) {
+        state.lastRateFeedback = "Indtast en gyldig Systemtarif (0 eller højere).";
+        state.lastRateFeedbackError = true;
+        renderModal();
+        return;
+      }
+
+      const parsedTransmission = Number(
+        String(
+          readManualVal("transmissionTariff", activeRates.energinet?.transmissionTariff)
+        )
+          .trim()
+          .replace(",", ".")
+      );
+      if (!Number.isFinite(parsedTransmission) || parsedTransmission < 0) {
+        state.lastRateFeedback = "Indtast en gyldig Transmissionsnettarif (0 eller højere).";
         state.lastRateFeedbackError = true;
         renderModal();
         return;
@@ -879,9 +966,15 @@
         nextN1[item.seasonKey][item.levelKey] = parsedVal;
       }
 
-      const res = await saveAllRates(parsedElafgift, nextN1);
-      state.editingElafgift = false;
-      state.elafgiftDraft = "";
+      const res = await saveAllRates(
+        parsedElafgift,
+        {
+          systemTariff: parsedSystem,
+          transmissionTariff: parsedTransmission
+        },
+        nextN1
+      );
+      state.manualDrafts = {};
       state.n1Drafts = {};
       state.lastRateFeedback = res.savedToCloud
         ? "Gemt i skyen for alle"
@@ -894,14 +987,8 @@
     };
 
     saveAllBtn?.addEventListener("click", applyAllRates);
-    inputEl?.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        applyAllRates(ev);
-      }
-    });
-    bodyEl?.querySelectorAll(".samlN1Input").forEach((n1Input) => {
-      n1Input.addEventListener("keydown", (ev) => {
+    bodyEl?.querySelectorAll(".samlManualRateInput, .samlN1Input").forEach((inp) => {
+      inp.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
           applyAllRates(ev);
@@ -1033,8 +1120,7 @@
       statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
     }
 
-    const isEditingAnyN1 = Object.keys(state.n1Drafts).length > 0;
-    if (state.modalOpen && !state.editingElafgift && !isEditingAnyN1) {
+    if (state.modalOpen && !hasActiveDrafts()) {
       renderModal();
     }
   }
