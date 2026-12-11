@@ -50,6 +50,7 @@ body {
 .collapse-btn,
 .toggle-btn,
 .shop-add-btn,
+.shop-suggest-toggle,
 .shop-suggest-chip,
 .shop-qty-btn,
 .shop-clear-btn,
@@ -624,13 +625,16 @@ body {
 /* Indkøbsliste-modul */
 .shop-form {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   gap: 7px;
   margin-top: 2px;
 }
 
 .shop-input {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
@@ -651,28 +655,42 @@ body {
 }
 
 .shop-add-btn {
-  width: 100%;
-  border: 1px solid rgba(0, 245, 212, 0.45);
-  background: rgba(0, 245, 212, 0.16);
+  width: auto;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 245, 212, 0.42);
+  background: rgba(0, 245, 212, 0.15);
   color: var(--neon-1);
   border-radius: 10px;
-  padding: 9px 12px;
-  font-size: 0.8rem;
+  padding: 8px 14px;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .shop-add-btn:hover,
 .shop-add-btn:active {
-  background: rgba(0, 245, 212, 0.26);
+  background: rgba(0, 245, 212, 0.25);
+  border-color: var(--neon-1);
+}
+
+@media (max-width: 460px) {
+  .shop-form {
+    flex-direction: column;
+  }
+
+  .shop-add-btn {
+    width: 100%;
+    padding: 8px 12px;
+  }
 }
 
 .shop-suggestions {
-  margin-top: 7px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .shop-suggestions-head {
@@ -680,25 +698,30 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.67rem;
+  font-size: 0.69rem;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .shop-suggest-toggle {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  background: transparent;
+  border: 1px solid rgba(0, 245, 212, 0.3);
+  background: rgba(0, 245, 212, 0.1);
   color: var(--neon-1);
+  border-radius: 7px;
   font-size: 0.67rem;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0 2px;
-  touch-action: manipulation;
+  font-weight: 800;
+  padding: 2px 8px;
+  line-height: 1.25;
+}
+
+.shop-suggest-toggle:hover,
+.shop-suggest-toggle:active {
+  background: rgba(0, 245, 212, 0.2);
+  border-color: var(--neon-1);
 }
 
 .shop-suggest-chips {
-  margin-top: 6px;
+  margin-top: 7px;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -709,13 +732,15 @@ body {
 }
 
 .shop-suggest-chip {
-  border: 1px solid rgba(0, 245, 212, 0.28);
-  background: rgba(0, 245, 212, 0.08);
+  border: 1px solid rgba(0, 245, 212, 0.26);
+  background: rgba(11, 16, 32, 0.85);
   color: var(--text);
   border-radius: 999px;
   padding: 4px 9px;
   font-size: 0.69rem;
   font-weight: 700;
+  line-height: 1.2;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .shop-suggest-chip:hover,
@@ -723,6 +748,12 @@ body {
   border-color: var(--neon-1);
   background: rgba(0, 245, 212, 0.18);
   color: var(--neon-1);
+}
+
+.shop-suggest-chip.is-added {
+  border-color: rgba(123, 97, 255, 0.42);
+  background: rgba(123, 97, 255, 0.14);
+  color: #c8bcff;
 }
 
 .shop-list {
