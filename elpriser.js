@@ -686,14 +686,20 @@
     return backdrop;
   }
 
-  function buildCalcLineRowHtml(label, valueText, subText = "") {
+  function buildCalcLineRowHtml(label, valueText, subText = "", theme = null) {
+    const bg = theme?.bg || "#141b30";
+    const border = theme?.border || "rgba(255,255,255,0.08)";
+    const accentColor = theme?.color || "#f3f6ff";
+    const subColor = theme ? accentColor : "#9aa6c7";
+    const subOpacity = theme ? "0.85" : "1";
+
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:#141b30;border:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:${bg};border:1px solid ${border};">
         <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-          <span style="color:#f3f6ff;font-weight:600;white-space:nowrap;">${label}</span>
-          ${subText ? `<span style="font-size:10.5px;color:#9aa6c7;">${subText}</span>` : ""}
+          <span style="color:${accentColor};font-weight:600;white-space:nowrap;">${label}</span>
+          ${subText ? `<span style="font-size:10.5px;color:${subColor};opacity:${subOpacity};">${subText}</span>` : ""}
         </div>
-        <strong style="font-variant-numeric:tabular-nums;color:#f3f6ff;white-space:nowrap;">${valueText}</strong>
+        <strong style="font-variant-numeric:tabular-nums;color:${accentColor};white-space:nowrap;">${valueText}</strong>
       </div>
     `;
   }
@@ -882,7 +888,7 @@
           <span>Lige nu · ${fmtTimeOnly(now)}</span>
           <span>kr./kWh</span>
         </div>
-        ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms")}
+        ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms", tierTheme)}
         ${buildCalcLineRowHtml("Elafgift", fmtRateKr(c.elafgift), "ekskl. moms")}
         ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionstarif ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
@@ -1224,34 +1230,4 @@
     if (ev && ev.stopPropagation) ev.stopPropagation();
     const wrap = document.getElementById("pastHoursWrap");
     const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = loadPrices;
-
-  function init() {
-    if (state.initialized) return;
-    state.initialized = true;
-
-    loadPrices(true);
-    initCloudSync();
-    window.addEventListener("load", initCloudSync, { once: true });
-    setInterval(tickMinute, 15 * 1000);
-    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        tickMinute();
-        loadPrices(false);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+    if (!wrap || !arrow
