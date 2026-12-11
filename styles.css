@@ -25,6 +25,13 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html,
@@ -761,10 +768,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 46vh;
-  overflow-y: auto;
-  padding-right: 2px;
-  -webkit-overflow-scrolling: touch;
 }
 
 .shop-item {
