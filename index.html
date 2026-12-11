@@ -115,9 +115,9 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid var(--user-badge-border, rgba(96, 165, 250, 0.55));
-      background: var(--user-badge-bg, rgba(96, 165, 250, 0.16));
-      color: var(--user-badge-text, #93c5fd);
+      border: 1px solid var(--user-badge-border, var(--item-user-border, rgba(96, 165, 250, 0.42)));
+      background: var(--user-badge-bg, var(--item-user-bg, rgba(96, 165, 250, 0.16)));
+      color: var(--user-badge-text, var(--item-user-text, #93c5fd));
       border-radius: 999px;
       padding: 5px 12px;
       font-size: 0.78rem;
@@ -520,6 +520,7 @@
     const USER_COLORS_KEY = "saml_user_colors_v1";
     const USER_NAMES_KEY = "saml_user_names_v1";
 
+    // Én samlet kilde til alle brugerfarver og standard-fallback
     const PALETTE_OPTIONS = [
       {
         id: "blue",
@@ -572,6 +573,9 @@
         qty: "#ff8fa3"
       }
     ];
+
+    const DEFAULT_COLOR_ID = PALETTE_OPTIONS[0].id;
+    const DEFAULT_FALLBACK_PALETTE = { ...PALETTE_OPTIONS[0] };
 
     let cachedUserColors = {};
     let cachedUserNames = {};
@@ -630,11 +634,24 @@
     function getUserColorId(userOrKey) {
       const key = normalizeUserKey(userOrKey);
       const chosen = key ? cachedUserColors[key] : "";
-      return PALETTE_OPTIONS.some((p) => p.id === chosen) ? chosen : "blue";
+      return PALETTE_OPTIONS.some((p) => p.id === chosen) ? chosen : DEFAULT_COLOR_ID;
     }
 
     function getPaletteEntry(colorId) {
-      return PALETTE_OPTIONS.find((p) => p.id === colorId) || PALETTE_OPTIONS[0];
+      const found = PALETTE_OPTIONS.find((p) => p.id === colorId) || DEFAULT_FALLBACK_PALETTE;
+      return { ...DEFAULT_FALLBACK_PALETTE, ...found };
+    }
+
+    function getUserPalette(userOrKey) {
+      return getPaletteEntry(getUserColorId(userOrKey));
+    }
+
+    function getActiveUserKey() {
+      const currentUser =
+        window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+          ? window.samlAuth.getCurrentUser()
+          : null;
+      return normalizeUserKey(currentUser);
     }
 
     function notifyThemeListeners() {
@@ -770,10 +787,12 @@
 
     window.samlUserTheme = {
       getUserKey: normalizeUserKey,
+      getActiveUserKey,
       formatUserName,
       getUserColorId,
       getPaletteEntry,
-      getUserPalette: (userOrKey) => getPaletteEntry(getUserColorId(userOrKey)),
+      getUserPalette,
+      getFallbackPalette: () => ({ ...DEFAULT_FALLBACK_PALETTE }),
       onUserColorsChange: (fn) => {
         themeListeners.add(fn);
         return () => themeListeners.delete(fn);
