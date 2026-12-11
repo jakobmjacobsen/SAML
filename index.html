@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -877,7 +877,9 @@
     function saveBoxOrder() {
       const grid = document.getElementById("boxesGrid");
       if (!grid) return;
-      const ids = Array.from(grid.querySelectorAll(".module")).map((el) => el.id);
+      const ids = Array.from(grid.querySelectorAll(":scope > .module"))
+        .map((el) => el.id)
+        .filter(Boolean);
       try {
         localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
       } catch {}
@@ -891,7 +893,7 @@
       const grid = document.getElementById("boxesGrid");
       const box = document.getElementById(boxId);
       if (!grid || !box) return;
-      const boxes = Array.from(grid.querySelectorAll(".module"));
+      const boxes = Array.from(grid.querySelectorAll(":scope > .module"));
       const idx = boxes.indexOf(box);
       const targetIdx = idx + delta;
       if (idx < 0 || targetIdx < 0 || targetIdx >= boxes.length) return;
@@ -1080,6 +1082,9 @@
             try {
               localStorage.setItem(ORDER_KEY, JSON.stringify(data.boxOrder));
             } catch {}
+            if (typeof window.samlRefreshBoxGrid === "function") {
+              window.samlRefreshBoxGrid();
+            }
           }
           if (typeof window.samlApplyRemoteUserTheme === "function") {
             window.samlApplyRemoteUserTheme(data);
@@ -1104,7 +1109,7 @@
   <script src="elpriser.js?v=28"></script>
   <script src="indkoebsliste.js?v=34"></script>
   <script src="madplan.js?v=33"></script>
-  <script src="boks-grid.js"></script>
+  <script src="boks-grid.js?v=2"></script>
   <script src="boks-auto-luk.js?v=2"></script>
 </body>
 </html>
