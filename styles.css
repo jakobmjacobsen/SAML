@@ -684,6 +684,7 @@ textarea {
   padding: 8px 10px;
   color: var(--text);
   font-size: 0.8rem;
+  font-weight: 600;
   outline: none;
 }
 
@@ -819,7 +820,8 @@ textarea {
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.78rem;
+  color: var(--text);
+  font-size: 0.8rem;
   font-weight: 700;
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
@@ -829,7 +831,7 @@ textarea {
 }
 
 .shop-item.is-done {
-  opacity: 0.58;
+  opacity: 0.65;
   border-color: rgba(46, 229, 157, 0.25);
   background: rgba(46, 229, 157, 0.05);
 }
@@ -879,8 +881,11 @@ textarea {
 }
 
 .shop-text {
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
   word-break: break-word;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .shop-item.is-done .shop-text {
@@ -889,7 +894,7 @@ textarea {
 }
 
 .shop-owner-tag {
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
@@ -932,11 +937,12 @@ textarea {
 }
 
 .shop-qty-val {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: var(--neon-1);
-  min-width: 36px;
+  min-width: 38px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .shop-item.has-user-color:not(.is-done) .shop-qty-val {
@@ -1015,6 +1021,7 @@ textarea {
   padding: 7px 10px;
   color: var(--text);
   font-size: 0.8rem;
+  font-weight: 600;
   outline: none;
 }
 
@@ -1084,7 +1091,7 @@ textarea {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.meal-day-row:has(.meal-day-actions:not([style*="display: none"])) {
+.meal-day-row:has(.meal-day-actions:not([hidden])) {
   row-gap: 6px;
 }
 
@@ -1149,13 +1156,28 @@ textarea {
   align-self: center;
 }
 
-.meal-entry-main {
+.meal-entry-main,
+.meal-empty-actions {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
+}
+
+.meal-entry-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.meal-entry-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .meal-dish-text {
@@ -1179,6 +1201,7 @@ textarea {
 
 .meal-fill-btn {
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   text-align: left;
   padding: 7px 10px;
@@ -1315,6 +1338,7 @@ textarea {
   border-radius: 6px;
   padding: 6px 8px;
   font-size: 0.76rem;
+  font-weight: 700;
   text-align: left;
   width: 100%;
 }
