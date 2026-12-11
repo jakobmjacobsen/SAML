@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude" og op til 200 gemte retter)
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve som indkøbslisten, "Spiser ude" og op til 200 retter)
 (function () {
   "use strict";
 
@@ -7,34 +7,6 @@
   const PREFS_KEY = "saml_meal_prefs_v1";
   const VISIBLE_DAYS = 10;
   const MAX_HISTORY_ITEMS = 200;
-
-  const DEFAULT_COLOR_PALETTES = {
-    blue: {
-      border: "rgba(96, 165, 250, 0.36)",
-      itemBg: "rgba(96, 165, 250, 0.08)",
-      text: "#93c5fd"
-    },
-    green: {
-      border: "rgba(46, 229, 157, 0.36)",
-      itemBg: "rgba(46, 229, 157, 0.08)",
-      text: "#2ee59d"
-    },
-    purple: {
-      border: "rgba(167, 139, 250, 0.38)",
-      itemBg: "rgba(167, 139, 250, 0.09)",
-      text: "#c4b5fd"
-    },
-    amber: {
-      border: "rgba(255, 209, 102, 0.38)",
-      itemBg: "rgba(255, 209, 102, 0.08)",
-      text: "#ffd166"
-    },
-    rose: {
-      border: "rgba(255, 92, 119, 0.38)",
-      itemBg: "rgba(255, 92, 119, 0.08)",
-      text: "#ff8fa3"
-    }
-  };
 
   const STARTER_DISHES = [
     "Lasagne",
@@ -127,7 +99,7 @@
 
     if (user) {
       const email = String(user.email || "").trim().toLowerCase();
-      const uid = String(user.uid || "").trim();
+      const uid = String(user.uid || "").trim().toLowerCase();
       ownerKey =
         theme && typeof theme.getUserKey === "function"
           ? theme.getUserKey(user)
@@ -138,12 +110,13 @@
           : email
             ? email.split("@")[0]
             : "Bruger";
-    } else if (theme && typeof theme.getActiveUserKey === "function") {
-      ownerKey = theme.getActiveUserKey();
-      ownerName =
-        typeof theme.formatUserName === "function"
-          ? theme.formatUserName(ownerKey)
-          : "";
+    } else if (theme) {
+      if (typeof theme.getActiveUserKey === "function") {
+        ownerKey = theme.getActiveUserKey();
+      }
+      if (typeof theme.formatUserName === "function") {
+        ownerName = theme.formatUserName(ownerKey);
+      }
     }
 
     return {
@@ -165,31 +138,33 @@
   }
 
   function getUserColorStyle(entry) {
+    const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "";
+    if (!key) return null;
+
     const theme = window.samlUserTheme;
-    const activeMeta = getActiveUserMeta();
-    const key =
-      (entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "") ||
-      activeMeta.ownerKey;
+    if (!theme) return null;
 
-    if (theme && typeof theme.getPaletteForUser === "function") {
-      const pal = theme.getPaletteForUser(key);
-      if (pal && (pal.border || pal.itemBg || pal.qty || pal.text)) {
-        return {
-          border: pal.border || "rgba(0, 245, 212, 0.35)",
-          itemBg: pal.itemBg || "rgba(0, 245, 212, 0.07)",
-          text: pal.qty || pal.text || "#00f5d4"
-        };
-      }
+    let pal = null;
+    if (typeof theme.getUserPalette === "function") {
+      pal = theme.getUserPalette(key);
+    } else if (typeof theme.getPaletteForUser === "function") {
+      pal = theme.getPaletteForUser(key);
+    } else if (typeof theme.getUserColorId === "function" && typeof theme.getPaletteEntry === "function") {
+      pal = theme.getPaletteEntry(theme.getUserColorId(key));
     }
 
-    if (theme && typeof theme.getColorForUser === "function") {
-      const colorName = theme.getColorForUser(key);
-      if (colorName && DEFAULT_COLOR_PALETTES[colorName]) {
-        return DEFAULT_COLOR_PALETTES[colorName];
-      }
-    }
+    if (!pal || typeof pal !== "object") return null;
 
-    return null;
+    const border = pal.border || "";
+    const itemBg = pal.itemBg || pal.badgeBg || "";
+    const text = pal.qty || pal.text || pal.badgeText || pal.swatch || "";
+    if (!border && !itemBg && !text) return null;
+
+    return {
+      border: border || "rgba(0, 245, 212, 0.35)",
+      itemBg: itemBg || "rgba(0, 245, 212, 0.08)",
+      text: text || "#00f5d4"
+    };
   }
 
   function loadPlan() {
@@ -480,7 +455,7 @@
     }
   }
 
-  function renderSuggestions(plan) {
+  function renderSuggestions() {
     const chipsEl = document.getElementById("mealSuggestChips");
     const countEl = document.getElementById("mealSuggestCount");
     const toggleBtn = document.getElementById("mealSuggestToggle");
@@ -570,7 +545,7 @@
       }
     }
 
-    renderSuggestions(plan);
+    renderSuggestions();
 
     listEl.innerHTML = days
       .map((day) => {
