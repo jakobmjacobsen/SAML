@@ -422,6 +422,7 @@ textarea {
   font-size: 0.72rem;
   font-weight: 800;
   color: var(--muted);
+  text-align: center;
 }
 
 .cheap-card .stat-label {
