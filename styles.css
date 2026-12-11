@@ -1013,10 +1013,14 @@ body {
 
 .meal-day-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(0, auto);
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-areas:
+    "day content"
+    "day actions";
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+  column-gap: 9px;
+  row-gap: 6px;
+  padding: 8px 9px;
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.09);
@@ -1046,8 +1050,10 @@ body {
 }
 
 .meal-day-col {
+  grid-area: day;
   display: flex;
   flex-direction: column;
+  align-self: start;
   gap: 2px;
   min-width: 0;
 }
@@ -1068,7 +1074,9 @@ body {
 }
 
 .meal-day-content {
+  grid-area: content;
   min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
 }
@@ -1076,17 +1084,21 @@ body {
 .meal-entry-main {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-wrap: wrap;
   min-width: 0;
   width: 100%;
 }
 
 .meal-dish-text {
-  font-size: 0.78rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.82rem;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .meal-clickable-slot {
@@ -1121,14 +1133,17 @@ body {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--item-user-text, var(--neon-1));
+  flex-shrink: 0;
 }
 
 .meal-day-actions {
-  display: inline-flex;
+  grid-area: actions;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  width: 100%;
 }
 
 .meal-mini-btn {
@@ -1233,17 +1248,10 @@ body {
 
 @media (max-width: 600px) {
   .meal-day-row {
-    grid-template-columns: 54px minmax(0, 1fr);
-    gap: 6px;
+    grid-template-columns: 52px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 6px;
     padding: 7px 8px;
-  }
-
-  .meal-day-actions {
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    padding-top: 2px;
-    gap: 5px;
   }
 
   .meal-mini-btn {
