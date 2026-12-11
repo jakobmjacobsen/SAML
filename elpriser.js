@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet ELpris inkl. moms + samlet fold-ud-område til alle Manuelle satser)
+// elpriser.js — SAML (Samlet ELpris inkl. moms + tydelig opdeling af Elafgift, Energinet og Netselskabet N1)
 (() => {
   "use strict";
 
@@ -695,10 +695,12 @@
     `;
   }
 
-  function buildManualInputRowHtml(key, label, currentVal, subText = "") {
+  function buildManualInputRowHtml(key, label, currentVal, isFirstRow = false, subText = "") {
     const inputVal = key in state.manualDrafts ? state.manualDrafts[key] : fmtInputValue(currentVal);
+    const borderTop = isFirstRow ? "none" : "1px solid rgba(255,255,255,0.05)";
+    const paddingTop = isFirstRow ? "2px" : "5px";
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,0.05);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:${paddingTop} 0 5px;border-top:${borderTop};">
         <div style="display:flex;flex-direction:column;min-width:0;">
           <label for="samlManual_${key}" style="font-size:11.5px;font-weight:600;color:#f3f6ff;white-space:nowrap;cursor:pointer;">${label}</label>
           ${subText ? `<span style="font-size:10px;color:#9aa6c7;">${subText}</span>` : ""}
@@ -724,7 +726,7 @@
     const entries = getSeasonN1Entries(seasonKey);
     const title = seasonKey === "winter" ? "Vinter (okt–mar)" : "Sommer (apr–sep)";
     return `
-      <div style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);">
+      <div style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:10px;background:#0e1322;border:1px solid rgba(255,255,255,0.08);">
         <div style="font-size:11px;font-weight:700;color:#9aa6c7;margin-bottom:1px;">${title}</div>
         ${entries
           .map((item) => {
@@ -771,18 +773,32 @@
 
     return `
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:3px;">
+        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
-            <span style="font-size:11px;font-weight:700;color:#9aa6c7;">Afgifter & Energinet</span>
+            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Elafgift</span>
             <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
           </div>
-          ${buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal)}
-          ${buildManualInputRowHtml("systemTariff", "Energinet · Systemtarif", systemVal)}
-          ${buildManualInputRowHtml("transmissionTariff", "Energinet · Transmissionsnettarif", transVal)}
+          ${buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal, true)}
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
-          ${buildSeasonN1BlockHtml("summer", activeN1)}
-          ${buildSeasonN1BlockHtml("winter", activeN1)}
+
+        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
+            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Energinet</span>
+            <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
+          </div>
+          ${buildManualInputRowHtml("systemTariff", "Systemtarif", systemVal, true)}
+          ${buildManualInputRowHtml("transmissionTariff", "Transmissionstarif", transVal, false)}
+        </div>
+
+        <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:11px;font-weight:700;color:#00f5d4;">Netselskabet N1</span>
+            <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+            ${buildSeasonN1BlockHtml("summer", activeN1)}
+            ${buildSeasonN1BlockHtml("winter", activeN1)}
+          </div>
         </div>
       </div>
     `;
@@ -837,7 +853,7 @@
         </div>
         ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms")}
         ${buildCalcLineRowHtml("Elafgift", fmtRateKr(c.elafgift), "ekskl. moms")}
-        ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionsnet ekskl. moms")}
+        ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionstarif ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:2px;border-radius:10px;background:rgba(0,245,212,0.1);border:1px solid rgba(0,245,212,0.34);color:#00f5d4;">
           <span style="font-weight:700;">Samlet ELpris inkl. moms</span>
@@ -935,7 +951,7 @@
             .replace(",", ".")
         );
         if (!Number.isFinite(parsedTransmission) || parsedTransmission < 0) {
-          state.lastRateFeedback = "Indtast en gyldig Transmissionsnettarif (0 eller højere).";
+          state.lastRateFeedback = "Indtast en gyldig Transmissionstarif (0 eller højere).";
           state.lastRateFeedbackError = true;
           renderModal();
           return;
