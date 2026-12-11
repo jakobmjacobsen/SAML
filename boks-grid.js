@@ -2,8 +2,8 @@
 (function () {
   "use strict";
 
-  const ORDER_KEY = "saml_boxes_order_v1";
-  const CLOUD_FIELD = "boxesOrder";
+  const ORDER_KEY = "saml_box_order_v1";
+  const CLOUD_FIELD = "boxOrder";
 
   let dragState = null;
   let suppressClickUntil = 0;
@@ -58,7 +58,7 @@
 
     for (const id of cleanIds) {
       const box = map.get(id);
-      if (box) {
+      if (box && box.parentElement === targetGrid) {
         const before = getCurrentOrderIds(targetGrid).join(",");
         targetGrid.appendChild(box);
         const after = getCurrentOrderIds(targetGrid).join(",");
@@ -102,12 +102,13 @@
     const user = getActiveUser();
     if (!fs || !user) return;
 
-    const payload = { [CLOUD_FIELD]: cleanIds };
     try {
-      if (typeof fs.saveSharedPatch === "function") {
-        await fs.saveSharedPatch(payload);
+      if (typeof fs.saveBoxOrder === "function") {
+        await fs.saveBoxOrder(cleanIds);
+      } else if (typeof fs.saveSharedPatch === "function") {
+        await fs.saveSharedPatch({ [CLOUD_FIELD]: cleanIds });
       } else if (typeof fs.saveSharedState === "function") {
-        await fs.saveSharedState(payload);
+        await fs.saveSharedState({ [CLOUD_FIELD]: cleanIds });
       }
     } catch {}
   }
