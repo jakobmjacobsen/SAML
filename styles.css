@@ -59,7 +59,7 @@ body {
 }
 
 .neon-selectable {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
 .neon-selectable.is-active {
@@ -136,29 +136,70 @@ body {
   display: none;
 }
 
-.order-controls {
+/* Skjul gamle pile-knapper når drag-greb bruges til bokse */
+.order-controls,
+.move-btn {
+  display: none;
+}
+
+.box-drag-handle,
+.meal-drag-handle {
+  appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-}
-
-.move-btn {
-  appearance: none;
+  justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--surface-2);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
   border-radius: 7px;
-  padding: 2px 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-  touch-action: manipulation;
+  padding: 3px 6px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
 }
 
-.move-btn:hover {
-  color: var(--text);
-  border-color: rgba(255, 255, 255, 0.28);
+.box-drag-handle:hover,
+.box-drag-handle:active,
+.meal-drag-handle:hover,
+.meal-drag-handle:active {
+  color: var(--neon-1);
+  border-color: rgba(0, 245, 212, 0.48);
+  background: rgba(0, 245, 212, 0.12);
+  cursor: grabbing;
+}
+
+.box-drag-source,
+.meal-drag-source {
+  opacity: 0.55;
+  border-style: dashed !important;
+}
+
+.box-drag-target,
+.meal-drag-target {
+  border: 2px solid var(--neon-1) !important;
+  background: rgba(0, 245, 212, 0.14) !important;
+  box-shadow: 0 0 16px rgba(0, 245, 212, 0.42), inset 0 0 10px rgba(0, 245, 212, 0.16) !important;
+}
+
+.meal-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  transform: translate(-50%, -115%);
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #0b1020;
+  border: 1.5px solid var(--neon-1);
+  color: var(--neon-1);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 245, 212, 0.35);
 }
 
 .badge {
