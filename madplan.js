@@ -985,4 +985,163 @@
       const sourceKey = pointerDragState.sourceKey;
       const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
       const targetKey =
-        (overRow ? overRow.getAttribute("data-date-row
+        (overRow ? overRow.getAttribute("data-date-row") : null) || pointerDragState.targetKey;
+
+      suppressNextClickUntil = Date.now() + 250;
+      clearDragHighlights();
+
+      if (sourceKey && targetKey && sourceKey !== targetKey) {
+        moveOrSwapDish(sourceKey, targetKey);
+      }
+    }
+
+    listEl.addEventListener("pointerup", finishPointerDrag);
+    listEl.addEventListener("pointercancel", finishPointerDrag);
+  }
+
+  window.samlOpenMealInspiration = openInspirationModal;
+  window.samlCloseMealInspiration = closeInspirationModal;
+
+  function bindEvents() {
+    if (eventsBound) return;
+    const listEl = document.getElementById("mealTenDayList");
+    if (!listEl) return;
+    eventsBound = true;
+
+    bindPointerDrag(listEl);
+
+    listEl.addEventListener("click", (ev) => {
+      if (Date.now() < suppressNextClickUntil) return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
+
+      if (target.closest("[data-drag-source]")) return;
+
+      const acBtn = target.closest("[data-ac-dish]");
+      if (acBtn) {
+        const dish = acBtn.getAttribute("data-ac-dish") || "";
+        const dateKey = acBtn.getAttribute("data-ac-date") || editingDateKey;
+        if (dish && dateKey) {
+          setDayDish(dateKey, dish);
+        }
+        return;
+      }
+
+      const actionEl = target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const action = actionEl.getAttribute("data-action");
+      const dateKey = actionEl.getAttribute("data-date");
+
+      if (action === "edit-day" && dateKey) {
+        editingDateKey = dateKey;
+        activeAcIndex = -1;
+        render();
+        focusInlineInput(dateKey);
+        return;
+      }
+      if (action === "cancel-inline") {
+        editingDateKey = null;
+        activeAcIndex = -1;
+        render();
+        return;
+      }
+      if (action === "save-inline" && dateKey) {
+        const input = listEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
+        const val = input instanceof HTMLInputElement ? input.value : "";
+        setDayDish(dateKey, val);
+        return;
+      }
+      if (action === "toggle-out" && dateKey) {
+        toggleDayEatingOut(dateKey);
+        return;
+      }
+      if (action === "clear-day" && dateKey) {
+        clearDayPlan(dateKey);
+      }
+    });
+
+    listEl.addEventListener("input", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target || !target.matches("[data-inline-input]")) return;
+      activeAcIndex = -1;
+      updateAutocompleteForInput(target);
+    });
+
+    listEl.addEventListener("keydown", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
+      const dateKey = target.getAttribute("data-inline-input");
+      const matches = getMatchingHistorySuggestions(target.value, 6);
+
+      if (ev.key === "ArrowDown" && matches.length) {
+        ev.preventDefault();
+        activeAcIndex = (activeAcIndex + 1) % matches.length;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "ArrowUp" && matches.length) {
+        ev.preventDefault();
+        activeAcIndex = activeAcIndex <= 0 ? matches.length - 1 : activeAcIndex - 1;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
+        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
+        activeAcIndex = -1;
+        if (dateKey) {
+          setDayDish(dateKey, chosen);
+        }
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        activeAcIndex = -1;
+        editingDateKey = null;
+        render();
+      }
+    });
+
+    document.addEventListener("click", (ev) => {
+      if (!editingDateKey) return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
+      if (target.closest("[data-date-row]")) return;
+      editingDateKey = null;
+      activeAcIndex = -1;
+      render();
+    });
+  }
+
+  function init() {
+    checkStorage();
+    memoryPlan = loadPlan();
+    memoryHistory = trimHistoryToLimit(loadHistory());
+    ensureInspirationUi();
+    bindEvents();
+    render();
+
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+      if (typeof unsubscribeAuth === "function") {
+        unsubscribeAuth();
+      }
+      unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
+        bindFirestoreSync(user);
+        render();
+      });
+    } else {
+      bindFirestoreSync(getActiveUser());
+    }
+
+    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+      if (typeof unsubscribeTheme === "function") {
+        unsubscribeTheme();
+      }
+      unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
+        render();
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
