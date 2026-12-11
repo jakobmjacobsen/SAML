@@ -539,10 +539,6 @@
           ? `<span class="meal-owner-tag">${escapeHtml(ownerName)}</span>`
           : "";
 
-        const todayBadgeHtml = day.isToday
-          ? `<span class="meal-today-tag">d.d.</span>`
-          : "";
-
         let contentHtml = "";
         if (isEditing) {
           contentHtml = `
@@ -595,10 +591,7 @@
             data-date-row="${escapeHtml(day.key)}"${styleAttr}
           >
             <div class="meal-day-col">
-              <div class="meal-day-top">
-                <span class="meal-day-name">${escapeHtml(day.weekday)}</span>
-                ${todayBadgeHtml}
-              </div>
+              <span class="meal-day-name">${escapeHtml(day.weekday)}</span>
               <span class="meal-day-date">${escapeHtml(day.dateShort)}</span>
             </div>
             <div class="meal-day-content">
