@@ -68,6 +68,10 @@
       .replace(/'/g, "&#39;");
   }
 
+  function escapeAttrJs(str) {
+    return escapeHtml(str).replace(/\\/g, "\\\\");
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -400,7 +404,7 @@
     chipsEl.innerHTML = entries
       .map(
         (dish) =>
-          `<button type="button" class="meal-chip" onclick="window.samlPickMealSuggestion('${escapeHtml(dish).replace(/'/g, "&#39;")}')">+ ${escapeHtml(dish)}</button>`
+          `<button type="button" class="meal-chip" onclick="window.samlPickMealSuggestion('${escapeAttrJs(dish)}')">+ ${escapeHtml(dish)}</button>`
       )
       .join("");
   }
@@ -434,15 +438,17 @@
     if (!listEl) return;
 
     listEl.innerHTML = days
-      .map((day) => {
+      .map((day, idx) => {
         const entry = plan[day.key] || null;
         const dishText = entry ? entry.dish : "";
         const ownerName = entry ? resolveEntryOwnerName(entry) : "";
         const palette = entry ? getEntryColorStyle(entry) : null;
+        const isToday = idx === 0;
         const isSelected = day.key === activeKey;
         const isEditing = editingDateKey === day.key;
 
         const rowClasses = ["meal-day-row"];
+        if (isToday) rowClasses.push("is-today");
         if (isSelected) rowClasses.push("is-selected");
         if (entry && palette) rowClasses.push("has-user-color");
 
@@ -453,11 +459,11 @@
         const ownerStyle = palette ? `color:${palette.qty};` : "";
 
         return `
-          <div class="${rowClasses.join(" ")}" style="${rowStyle}" onclick="window.samlSelectMealDay('${escapeHtml(day.key)}', event)">
-            <button type="button" class="meal-day-btn" onclick="window.samlSelectMealDay('${escapeHtml(day.key)}', event)">
+          <div class="${rowClasses.join(" ")}" style="${rowStyle}" onclick="window.samlSelectMealDay('${escapeAttrJs(day.key)}', event)">
+            <div class="meal-day-col" role="button" tabindex="0" onclick="window.samlSelectMealDay('${escapeAttrJs(day.key)}', event)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.samlSelectMealDay('${escapeAttrJs(day.key)}', event); }">
               <span class="meal-day-name">${escapeHtml(day.shortName)}</span>
               <span class="meal-day-date">${escapeHtml(day.dateText)}</span>
-            </button>
+            </div>
 
             <div class="meal-day-content">
               ${
@@ -465,24 +471,24 @@
                   ? `<div class="meal-inline-edit" onclick="event.stopPropagation()">
                       <div class="meal-inline-input-wrap">
                         <input
-                          id="mealInput_${escapeHtml(day.key)}"
+                          id="mealInput_${escapeAttrJs(day.key)}"
                           class="meal-inline-input"
                           type="text"
                           value="${escapeHtml(dishText)}"
                           placeholder="Skriv aftensmad..."
-                          onkeydown="if (event.key === 'Enter') { event.preventDefault(); window.samlSaveMealDay('${escapeHtml(day.key)}'); } else if (event.key === 'Escape') { window.samlCancelMealEdit(); }"
+                          onkeydown="if (event.key === 'Enter') { event.preventDefault(); window.samlSaveMealDay('${escapeAttrJs(day.key)}'); } else if (event.key === 'Escape') { window.samlCancelMealEdit(); }"
                         />
                       </div>
                       <div class="meal-inline-btns">
-                        <button type="button" class="meal-mini-btn meal-mini-save" onclick="window.samlSaveMealDay('${escapeHtml(day.key)}')">Gem</button>
+                        <button type="button" class="meal-mini-btn meal-mini-save" onclick="window.samlSaveMealDay('${escapeAttrJs(day.key)}')">Gem</button>
                         <button type="button" class="meal-mini-btn" onclick="window.samlCancelMealEdit()">Annullér</button>
                       </div>
                     </div>`
                   : `<div class="meal-entry-main">
                       ${
                         dishText
-                          ? `<span class="meal-dish-text">${escapeHtml(dishText)}</span>`
-                          : `<span class="meal-empty-label">Ikke planlagt</span>`
+                          ? `<span class="meal-dish-text meal-clickable-slot" onclick="event.stopPropagation(); window.samlStartMealEdit('${escapeAttrJs(day.key)}')">${escapeHtml(dishText)}</span>`
+                          : `<button type="button" class="meal-mini-btn meal-fill-btn" onclick="event.stopPropagation(); window.samlStartMealEdit('${escapeAttrJs(day.key)}')">Ikke planlagt — klik for at vælge ret</button>`
                       }
                       ${
                         ownerName
@@ -494,10 +500,10 @@
             </div>
 
             <div class="meal-day-actions" onclick="event.stopPropagation()">
-              <button type="button" class="meal-mini-btn" onclick="window.samlStartMealEdit('${escapeHtml(day.key)}')">${dishText ? "Ret" : "Planlæg"}</button>
+              <button type="button" class="meal-mini-btn" onclick="window.samlStartMealEdit('${escapeAttrJs(day.key)}')">${dishText ? "Ret" : "Planlæg"}</button>
               ${
                 dishText
-                  ? `<button type="button" class="meal-mini-btn meal-mini-del" onclick="window.samlClearSpecificMealDay('${escapeHtml(day.key)}')">×</button>`
+                  ? `<button type="button" class="meal-mini-btn meal-mini-del" onclick="window.samlClearSpecificMealDay('${escapeAttrJs(day.key)}')">×</button>`
                   : ""
               }
             </div>
