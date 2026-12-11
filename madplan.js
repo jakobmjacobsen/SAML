@@ -542,7 +542,7 @@
         let contentHtml = "";
         if (isEditing) {
           contentHtml = `
-            <div class="meal-inline-edit" onclick="event.stopPropagation()">
+            <div class="meal-inline-edit">
               <input
                 type="text"
                 class="meal-inline-input"
@@ -585,6 +585,9 @@
           ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
           : "";
 
+        const editBtnLabel = hasContent && !isEatingOut ? "Ret ret" : "Vælg ret";
+        const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
+
         return `
           <div
             class="meal-day-row${todayClass}${isEatingOut ? " is-eating-out" : ""}${colorClass}"
@@ -597,9 +600,9 @@
             <div class="meal-day-content">
               ${contentHtml}
             </div>
-            <div class="meal-day-actions" onclick="event.stopPropagation()">
-              ${!isEditing ? `<button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">${hasContent && !isEatingOut ? "Ret" : "Vælg"}</button>` : ""}
-              <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${isEatingOut ? "Hjemme" : "Ude"}</button>
+            <div class="meal-day-actions">
+              ${!isEditing ? `<button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">${editBtnLabel}</button>` : ""}
+              <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
               ${shopBtnHtml}
               ${clearBtnHtml}
             </div>
@@ -607,6 +610,25 @@
         `;
       })
       .join("");
+  }
+
+  function focusInlineInput(dateKey) {
+    if (!dateKey) return;
+    window.requestAnimationFrame(() => {
+      const boxEl = document.getElementById("mealBox");
+      if (!boxEl) return;
+      const inputs = boxEl.querySelectorAll("[data-inline-input]");
+      for (const el of inputs) {
+        if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
+          el.focus();
+          const len = el.value.length;
+          try {
+            el.setSelectionRange(len, len);
+          } catch {}
+          break;
+        }
+      }
+    });
   }
 
   function bindEvents() {
@@ -635,14 +657,15 @@
 
       const actionBtn = target.closest("[data-action]");
       if (actionBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
         const action = actionBtn.getAttribute("data-action");
         const dateKey = actionBtn.getAttribute("data-date");
 
         if (action === "edit-day" && dateKey) {
           editingDateKey = dateKey;
           render();
-          const input = boxEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-          if (input) input.focus();
+          focusInlineInput(dateKey);
           return;
         }
         if (action === "cancel-inline") {
@@ -651,8 +674,17 @@
           return;
         }
         if (action === "save-inline" && dateKey) {
-          const input = boxEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-          const val = input ? input.value : "";
+          const box = document.getElementById("mealBox");
+          let val = "";
+          if (box) {
+            const inputs = box.querySelectorAll("[data-inline-input]");
+            for (const el of inputs) {
+              if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
+                val = el.value;
+                break;
+              }
+            }
+          }
           setDayDish(dateKey, val);
           return;
         }
@@ -677,8 +709,9 @@
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target || !target.matches("[data-inline-input]")) return;
       ev.preventDefault();
+      ev.stopPropagation();
       const dateKey = target.getAttribute("data-inline-input");
-      if (dateKey) {
+      if (dateKey && target instanceof HTMLInputElement) {
         setDayDish(dateKey, target.value);
       }
     });
