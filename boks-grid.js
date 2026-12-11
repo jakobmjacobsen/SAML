@@ -3,9 +3,13 @@
   "use strict";
 
   const ORDER_KEY = "saml_boxes_order_v1";
+  const CLOUD_FIELD = "boxesOrder";
+
   let dragState = null;
   let suppressClickUntil = 0;
   let bound = false;
+  let unsubscribeFirestore = null;
+  let unsubscribeAuth = null;
 
   function getGrid() {
     return document.getElementById("boxesGrid");
@@ -23,30 +27,159 @@
     return txt || box.id || "Boks";
   }
 
-  function saveOrder(grid) {
-    const ids = getBoxes(grid)
-      .map((b) => b.id)
-      .filter(Boolean);
-    if (!ids.length) return;
+  function normalizeIds(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const raw of list) {
+      const id = String(raw || "").trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
+  }
+
+  function getCurrentOrderIds(grid = getGrid()) {
+    return normalizeIds(getBoxes(grid).map((b) => b.id));
+  }
+
+  function applyOrderIds(grid, ids) {
+    const targetGrid = grid || getGrid();
+    const cleanIds = normalizeIds(ids);
+    if (!targetGrid || !cleanIds.length) return false;
+
+    const currentBoxes = getBoxes(targetGrid);
+    if (!currentBoxes.length) return false;
+
+    const currentIds = getCurrentOrderIds(targetGrid);
+    const map = new Map(currentBoxes.map((b) => [b.id, b]));
+    let changed = false;
+
+    for (const id of cleanIds) {
+      const box = map.get(id);
+      if (box) {
+        const before = getCurrentOrderIds(targetGrid).join(",");
+        targetGrid.appendChild(box);
+        const after = getCurrentOrderIds(targetGrid).join(",");
+        if (before !== after) changed = true;
+      }
+    }
+
+    const updatedIds = getCurrentOrderIds(targetGrid);
+    return changed || JSON.stringify(currentIds) !== JSON.stringify(updatedIds);
+  }
+
+  function writeLocalOrder(ids) {
+    const cleanIds = normalizeIds(ids);
+    if (!cleanIds.length) return;
     try {
-      window.localStorage.setItem(ORDER_KEY, JSON.stringify(ids));
+      window.localStorage.setItem(ORDER_KEY, JSON.stringify(cleanIds));
     } catch {}
   }
 
-  function restoreOrder(grid) {
+  function readLocalOrder() {
     try {
       const raw = window.localStorage.getItem(ORDER_KEY);
-      if (!raw) return;
-      const savedIds = JSON.parse(raw);
-      if (!Array.isArray(savedIds) || !savedIds.length) return;
+      if (!raw) return [];
+      return normalizeIds(JSON.parse(raw));
+    } catch {
+      return [];
+    }
+  }
 
-      const currentBoxes = getBoxes(grid);
-      const map = new Map(currentBoxes.map((b) => [b.id, b]));
-      for (const id of savedIds) {
-        const box = map.get(id);
-        if (box) grid.appendChild(box);
+  function getActiveUser() {
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
+      return window.samlAuth.getCurrentUser();
+    }
+    return null;
+  }
+
+  async function syncOrderToCloud(ids) {
+    const cleanIds = normalizeIds(ids);
+    if (!cleanIds.length) return;
+    const fs = window.samlFirestore;
+    const user = getActiveUser();
+    if (!fs || !user) return;
+
+    const payload = { [CLOUD_FIELD]: cleanIds };
+    try {
+      if (typeof fs.saveSharedPatch === "function") {
+        await fs.saveSharedPatch(payload);
+      } else if (typeof fs.saveSharedState === "function") {
+        await fs.saveSharedState(payload);
       }
     } catch {}
+  }
+
+  function saveOrder(grid, options = {}) {
+    const ids = getCurrentOrderIds(grid);
+    if (!ids.length) return;
+    writeLocalOrder(ids);
+    if (!options.skipCloud) {
+      syncOrderToCloud(ids);
+    }
+  }
+
+  function restoreOrder(grid) {
+    const savedIds = readLocalOrder();
+    if (!savedIds.length) return;
+    applyOrderIds(grid, savedIds);
+  }
+
+  function applyCloudSnapshot(data) {
+    if (!data || typeof data !== "object") return;
+    const remoteIds = normalizeIds(data[CLOUD_FIELD]);
+    if (!remoteIds.length) return;
+
+    const grid = getGrid();
+    if (!grid) return;
+
+    const localIds = readLocalOrder();
+    const currentIds = getCurrentOrderIds(grid);
+    if (JSON.stringify(remoteIds) !== JSON.stringify(localIds)) {
+      writeLocalOrder(remoteIds);
+    }
+    if (JSON.stringify(remoteIds) !== JSON.stringify(currentIds)) {
+      applyOrderIds(grid, remoteIds);
+      ensureHandles(grid);
+    }
+  }
+
+  async function bindCloudSync(userOverride) {
+    if (unsubscribeFirestore) {
+      unsubscribeFirestore();
+      unsubscribeFirestore = null;
+    }
+
+    const user = userOverride !== undefined ? userOverride : getActiveUser();
+    const fs = window.samlFirestore;
+    if (!user || !fs) return;
+
+    try {
+      if (typeof fs.getSharedState === "function") {
+        const initial = await fs.getSharedState();
+        if (initial) applyCloudSnapshot(initial);
+      }
+    } catch {}
+
+    if (typeof fs.subscribeSharedState === "function") {
+      unsubscribeFirestore = fs.subscribeSharedState((data) => {
+        applyCloudSnapshot(data);
+      });
+    }
+  }
+
+  function initCloudSync() {
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+      unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
+        bindCloudSync(user);
+      });
+    }
+
+    if (window.samlFirestore && getActiveUser()) {
+      bindCloudSync();
+    }
   }
 
   function ensureHandles(grid) {
@@ -202,6 +335,7 @@
   window.samlRefreshBoxGrid = function () {
     const grid = getGrid();
     if (!grid) return;
+    restoreOrder(grid);
     ensureHandles(grid);
   };
 
@@ -211,6 +345,8 @@
     restoreOrder(grid);
     ensureHandles(grid);
     bindDrag(grid);
+    initCloudSync();
+    window.addEventListener("load", initCloudSync, { once: true });
   }
 
   if (document.readyState === "loading") {
