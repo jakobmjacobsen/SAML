@@ -734,7 +734,8 @@ body {
   gap: 5px;
 }
 
-.shop-suggestions.is-collapsed .shop-suggest-chips {
+.shop-suggestions.is-collapsed .shop-suggest-chips,
+.meal-suggestions.is-collapsed .meal-suggest-chips {
   display: none;
 }
 
