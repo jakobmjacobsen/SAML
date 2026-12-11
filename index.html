@@ -491,7 +491,7 @@
               >↓</button>
             </div>
             <h2 id="meal-title" class="module-title">Madplan</h2>
-            <span id="mealHeaderCount" class="shop-pill">0/10 dage</span>
+            <span id="mealHeaderCount" class="shop-pill">Ingen ret i dag</span>
             <p id="mealCountSub" class="module-sub collapse-hide">0/10 dage planlagt</p>
           </div>
           <div class="module-actions">
@@ -505,38 +505,6 @@
         </div>
 
         <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('mealBox'));">
-          <div class="meal-active-bar">
-            <span id="mealActiveDayLabel" class="meal-active-day">Valgt dag: --</span>
-            <div class="meal-top-actions">
-              <button
-                type="button"
-                id="mealEatOutBtn"
-                class="meal-out-toggle"
-                onclick="samlToggleMealEatOut(event)"
-              >Spiser ude</button>
-              <button
-                type="button"
-                class="meal-clear-day-btn"
-                onclick="samlClearMealDay(event)"
-              >Ryd dag</button>
-            </div>
-          </div>
-
-          <form class="meal-form" onsubmit="samlSaveMealDay(event)">
-            <input
-              id="mealInput"
-              class="meal-input"
-              type="text"
-              maxlength="120"
-              placeholder="Skriv dagens ret (f.eks. Pasta bolognese)..."
-              autocomplete="off"
-            />
-            <div class="meal-form-btns">
-              <button type="submit" class="meal-save-btn">Gem ret</button>
-              <button type="button" class="meal-shop-btn" onclick="samlSendMealToShop(event)">Til indkøb</button>
-            </div>
-          </form>
-
           <div id="mealSuggestions" class="meal-suggestions">
             <div class="meal-suggestions-head">
               <span id="mealSuggestCount">Historik-forslag (0/200)</span>
