@@ -613,14 +613,18 @@
       btn = document.createElement("button");
       btn.type = "button";
       btn.id = "samlCalcBtn";
-      btn.className = "collapse-btn";
-      btn.style.touchAction = "manipulation";
-      btn.textContent = "Beregning";
+      btn.className = "calc-btn";
+      btn.style.cssText =
+        "appearance:none;border:1px solid rgba(123,97,255,0.45);background:rgba(123,97,255,0.16);color:#d8ceff;border-radius:8px;padding:3px 9px;font-size:0.7rem;font-weight:700;white-space:nowrap;cursor:pointer;touch-action:manipulation;";
       btn.addEventListener("click", (ev) => {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         setModalOpen(true);
       });
+    } else {
+      btn.classList.remove("collapse-btn");
+      btn.classList.add("calc-btn");
     }
+    btn.textContent = "Beregning";
 
     const actions = card.querySelector(".module-actions");
     if (actions) {
