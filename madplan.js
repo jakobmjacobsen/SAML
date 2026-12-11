@@ -58,27 +58,7 @@
   }
 
   function toDateKey(dateObj) {
-    return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
-  }
-
-  function getRollingTenDays() {
-    const now = new Date();
-    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const days = [];
-    for (let i = 0; i < VISIBLE_DAYS; i++) {
-      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-      const key = toDateKey(d);
-      const wd = WEEKDAYS_SHORT[d.getDay()];
-      const dayMonth = `${d.getDate()}/${d.getMonth() + 1}`;
-      let relLabel = "";
-      if (i === 0) relLabel = " · I dag";
-      else if (i === 1) relLabel = " · I morgen";
-      days.push({
-        index: i,
-        key,
-        weekday: wd,
-        dateShort: dayMonth,
-        fullLabel: `${wd} ${dayMonth}${relLabel}`
+    return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`; }  function getRollingTenDays() { const now = new Date(); const base = new Date(now.getFullYear(), now.getMonth(), now.getDate()); const days = []; for (let i = 0; i < VISIBLE_DAYS; i++) { const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i); const key = toDateKey(d); const wd = WEEKDAYS_SHORT[d.getDay()]; const dayMonth = `${d.getDate()}/${d.getMonth() + 1}`; let relLabel = ""; if (i === 0) relLabel = " · I dag"; else if (i === 1) relLabel = " · I morgen"; days.push({ index: i, key, weekday: wd, dateShort: dayMonth, fullLabel: `${wd} ${dayMonth}${relLabel}`
       });
     }
     return days;
@@ -372,7 +352,7 @@
     if (!clean) {
       delete plan[targetKey];
       if (editingDateKey === targetKey) editingDateKey = null;
-      savePlan(plan, "Dag ryddet");
+      savePlan(plan, "");
       return;
     }
 
@@ -386,7 +366,7 @@
     };
     recordDishInHistory(clean);
     editingDateKey = null;
-    savePlan(plan, `Gemt: ${clean}`);
+    savePlan(plan, "");
   }
 
   function toggleDayEatingOut(dateKey) {
@@ -400,7 +380,7 @@
     if (current && current.eatingOut) {
       delete plan[targetKey];
       if (editingDateKey === targetKey) editingDateKey = null;
-      savePlan(plan, "Spiser ude fjernet");
+      savePlan(plan, "");
       return;
     }
 
@@ -413,7 +393,7 @@
       updatedAt: Date.now()
     };
     if (editingDateKey === targetKey) editingDateKey = null;
-    savePlan(plan, "Markeret som spiser ude");
+    savePlan(plan, "");
   }
 
   function clearDayPlan(dateKey) {
@@ -423,7 +403,7 @@
     const plan = loadPlan();
     delete plan[targetKey];
     if (editingDateKey === targetKey) editingDateKey = null;
-    savePlan(plan, "Dag tømt");
+    savePlan(plan, "");
   }
 
   function sendDishToShoppingList(dishName) {
@@ -431,7 +411,7 @@
     if (!clean) return;
     if (typeof window.samlAddSuggestion === "function") {
       window.samlAddSuggestion(clean);
-      render(`Sendt til indkøbsliste: ${clean}`);
+      render("");
       return;
     }
     try {
@@ -449,9 +429,9 @@
       });
       window.localStorage.setItem(shopKey, JSON.stringify(list));
       window.dispatchEvent(new CustomEvent("samlShoppingListUpdated", { detail: { item: clean } }));
-      render(`Sendt til indkøbsliste: ${clean}`);
+      render("");
     } catch {
-      render("Kunne ikke sende til indkøbsliste");
+      render("");
     }
   }
 
@@ -487,88 +467,14 @@
     chipsEl.innerHTML = suggestions
       .map(
         (dish) =>
-          `<button type="button" class="meal-chip" data-suggest-dish="${escapeHtml(dish)}">+ ${escapeHtml(dish)}</button>`
-      )
-      .join("");
-  }
-
-  function render(extraStatus) {
-    const listEl = document.getElementById("mealTenDayList");
-    const subEl = document.getElementById("mealCountSub");
-    const headerPill = document.getElementById("mealHeaderCount");
-    const statusEl = document.getElementById("mealStatus");
-    const activeDayLabelEl = document.getElementById("mealActiveDayLabel");
-    const inputEl = document.getElementById("mealInput");
-    const outBtn = document.getElementById("mealEatOutBtn");
-
-    if (!listEl) return;
-
-    const days = getRollingTenDays();
-    const activeKey = ensureSelectedDay(days);
-    const activeDayObj = days.find((d) => d.key === activeKey) || days[0];
-    const plan = loadPlan();
-
-    const todayObj = days[0];
-    const todayEntry = todayObj ? plan[todayObj.key] : null;
-    const todayDishText = todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish || "").trim() : "";
-    const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut);
-    const headerDishLabel = todayIsOut
-      ? "Spiser ude"
-      : todayDishText || "Ingen ret i dag";
-
-    const plannedCount = days.reduce((acc, d) => {
-      const entry = plan[d.key];
-      return acc + (entry && (entry.eatingOut || String(entry.dish || "").trim()) ? 1 : 0);
-    }, 0);
-
-    if (subEl) {
-      subEl.textContent = `${plannedCount}/10 dage planlagt`;
+          `<button type="button" class="meal-chip" data-suggest-dish="${escapeHtml(dish)}">+ ${escapeHtml(dish)}</button>` ) .join(""); }  function render(extraStatus) { const listEl = document.getElementById("mealTenDayList"); const subEl = document.getElementById("mealCountSub"); const headerPill = document.getElementById("mealHeaderCount"); const statusEl = document.getElementById("mealStatus"); const activeDayLabelEl = document.getElementById("mealActiveDayLabel"); const inputEl = document.getElementById("mealInput"); const outBtn = document.getElementById("mealEatOutBtn");  if (!listEl) return;  const days = getRollingTenDays(); const activeKey = ensureSelectedDay(days); const activeDayObj = days.find((d) => d.key === activeKey) \vert{}\vert{} days[0]; const plan = loadPlan();  const todayObj = days[0]; const todayEntry = todayObj ? plan[todayObj.key] : null; const todayDishText = todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish \vert{}\vert{} "").trim() : ""; const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut); const headerDishLabel = todayIsOut ? "Spiser ude" : todayDishText \vert{}\vert{} "Ingen ret i dag";  const plannedCount = days.reduce((acc, d) => { const entry = plan[d.key]; return acc + (entry && (entry.eatingOut \vert{}\vert{} String(entry.dish \vert{}\vert{} "").trim()) ? 1 : 0); }, 0);  if (subEl) { subEl.textContent = `${plannedCount}/10 dage planlagt`;
     }
     if (headerPill) {
       headerPill.textContent = headerDishLabel;
       headerPill.classList.toggle("has-items", Boolean(todayDishText || todayIsOut));
     }
     if (activeDayLabelEl && activeDayObj) {
-      activeDayLabelEl.textContent = `Valgt dag: ${activeDayObj.fullLabel}`;
-    }
-
-    const activeEntry = activeKey ? plan[activeKey] : null;
-    if (inputEl && document.activeElement !== inputEl) {
-      inputEl.value = activeEntry && !activeEntry.eatingOut && activeEntry.dish ? activeEntry.dish : "";
-    }
-    if (outBtn) {
-      const isOut = Boolean(activeEntry && activeEntry.eatingOut);
-      outBtn.classList.toggle("is-active", isOut);
-      outBtn.textContent = isOut ? "Spiser ude (aktiv)" : "Spiser ude";
-    }
-
-    if (statusEl) {
-      if (extraStatus) {
-        statusEl.textContent = extraStatus;
-      } else if (!storageAvailable) {
-        statusEl.textContent = "Kun midlertidigt i denne fane";
-      } else {
-        const histCount = Object.keys(loadHistory()).length;
-        statusEl.textContent = `Rullende 10 dage · ${histCount}/${MAX_HISTORY_ITEMS} retter i historik`;
-      }
-    }
-
-    renderSuggestions();
-
-    listEl.innerHTML = days
-      .map((day) => {
-        const entry = plan[day.key] || null;
-        const isSelected = day.key === activeKey;
-        const isEditing = editingDateKey === day.key;
-        const isEatingOut = Boolean(entry && entry.eatingOut);
-        const dishText = entry && !entry.eatingOut ? String(entry.dish || "").trim() : "";
-        const hasContent = isEatingOut || Boolean(dishText);
-
-        const palette = hasContent ? getUserColorStyle(entry) : null;
-        const ownerName = hasContent ? resolveEntryOwnerName(entry) : "";
-        const colorClass = palette ? " has-user-color" : "";
-        const styleAttr = palette
-          ? ` style="--item-user-border: ${escapeHtml(palette.border)}; --item-user-bg: ${escapeHtml(palette.itemBg)}; --item-user-text: ${escapeHtml(palette.text)};"`
+      activeDayLabelEl.textContent = `Valgt dag: ${activeDayObj.fullLabel}`; }  const activeEntry = activeKey ? plan[activeKey] : null; if (inputEl && document.activeElement !== inputEl) { inputEl.value = activeEntry && !activeEntry.eatingOut && activeEntry.dish ? activeEntry.dish : ""; } if (outBtn) { const isOut = Boolean(activeEntry && activeEntry.eatingOut); outBtn.classList.toggle("is-active", isOut); outBtn.textContent = isOut ? "Spiser ude (aktiv)" : "Spiser ude"; }  if (statusEl) { if (extraStatus) { statusEl.textContent = extraStatus; } else if (!storageAvailable) { statusEl.textContent = "Kun midlertidigt i denne fane"; } else { statusEl.textContent = ""; } }  renderSuggestions();  listEl.innerHTML = days .map((day) => { const entry = plan[day.key] \vert{}\vert{} null; const isSelected = day.key === activeKey; const isEditing = editingDateKey === day.key; const isEatingOut = Boolean(entry && entry.eatingOut); const dishText = entry && !entry.eatingOut ? String(entry.dish \vert{}\vert{} "").trim() : ""; const hasContent = isEatingOut \vert{}\vert{} Boolean(dishText);  const palette = hasContent ? getUserColorStyle(entry) : null; const ownerName = hasContent ? resolveEntryOwnerName(entry) : ""; const colorClass = palette ? " has-user-color" : ""; const styleAttr = palette ? ` style="--item-user-border: ${escapeHtml(palette.border)}; --item-user-bg: ${escapeHtml(palette.itemBg)}; --item-user-text:${escapeHtml(palette.text)};"`
           : "";
 
         const ownerTagHtml = ownerName
@@ -601,8 +507,7 @@
         } else if (dishText) {
           contentHtml = `
             <div class="meal-entry-main">
-              <span class="meal-dish-text">${escapeHtml(dishText)}</span>
-              ${ownerTagHtml}
+              <span class="meal-dish-text">${escapeHtml(dishText)}</span>${ownerTagHtml}
             </div>
           `;
         } else {
@@ -626,200 +531,4 @@
             class="meal-day-row${isSelected ? " is-selected" : ""}${isEatingOut ? " is-eating-out" : ""}${colorClass}"
             data-date-row="${escapeHtml(day.key)}"${styleAttr}
           >
-            <button type="button" class="meal-day-btn" data-action="select-day" data-date="${escapeHtml(day.key)}">
-              <span class="meal-day-name">${escapeHtml(day.weekday)}</span>
-              <span class="meal-day-date">${escapeHtml(day.dateShort)}${day.index === 0 ? " · Nu" : ""}</span>
-            </button>
-            <div class="meal-day-content">
-              ${contentHtml}
-            </div>
-            <div class="meal-day-actions" onclick="event.stopPropagation()">
-              ${!isEditing ? `<button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">${hasContent && !isEatingOut ? "Ret" : "Vælg"}</button>` : ""}
-              <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${isEatingOut ? "Hjemme" : "Ude"}</button>
-              ${shopBtnHtml}
-              ${clearBtnHtml}
-            </div>
-          </div>
-        `;
-      })
-      .join("");
-  }
-
-  function bindEvents() {
-    if (eventsBound) return;
-    eventsBound = true;
-
-    const boxEl = document.getElementById("mealBox");
-    if (!boxEl) return;
-
-    boxEl.addEventListener("click", (ev) => {
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
-
-      const suggestBtn = target.closest("[data-suggest-dish]");
-      if (suggestBtn) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const dish = suggestBtn.getAttribute("data-suggest-dish") || "";
-        const days = getRollingTenDays();
-        const activeKey = ensureSelectedDay(days);
-        if (dish && activeKey) {
-          setDayDish(activeKey, dish);
-        }
-        return;
-      }
-
-      const actionBtn = target.closest("[data-action]");
-      if (actionBtn) {
-        const action = actionBtn.getAttribute("data-action");
-        const dateKey = actionBtn.getAttribute("data-date") || selectedDateKey;
-
-        if (action === "select-day") {
-          selectedDateKey = dateKey;
-          render();
-          return;
-        }
-        if (action === "edit-day") {
-          selectedDateKey = dateKey;
-          editingDateKey = dateKey;
-          render();
-          const input = boxEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-          if (input) input.focus();
-          return;
-        }
-        if (action === "cancel-inline") {
-          editingDateKey = null;
-          render();
-          return;
-        }
-        if (action === "save-inline") {
-          const input = boxEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-          const val = input ? input.value : "";
-          setDayDish(dateKey, val);
-          return;
-        }
-        if (action === "toggle-out") {
-          selectedDateKey = dateKey;
-          toggleDayEatingOut(dateKey);
-          return;
-        }
-        if (action === "clear-day") {
-          clearDayPlan(dateKey);
-          return;
-        }
-        if (action === "to-shop") {
-          const dish = actionBtn.getAttribute("data-dish") || "";
-          sendDishToShoppingList(dish);
-          return;
-        }
-      }
-
-      const row = target.closest("[data-date-row]");
-      if (row) {
-        const dk = row.getAttribute("data-date-row");
-        if (dk && dk !== selectedDateKey) {
-          selectedDateKey = dk;
-          render();
-        }
-      }
-    });
-
-    boxEl.addEventListener("keydown", (ev) => {
-      if (ev.key !== "Enter") return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target || !target.matches("[data-inline-input]")) return;
-      ev.preventDefault();
-      const dateKey = target.getAttribute("data-inline-input");
-      if (dateKey) {
-        setDayDish(dateKey, target.value);
-      }
-    });
-  }
-
-  window.samlSaveMealDay = function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const input = document.getElementById("mealInput");
-    const days = getRollingTenDays();
-    const activeKey = ensureSelectedDay(days);
-    if (!input || !activeKey) return;
-    setDayDish(activeKey, input.value);
-  };
-
-  window.samlToggleMealEatOut = function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const days = getRollingTenDays();
-    const activeKey = ensureSelectedDay(days);
-    if (activeKey) {
-      toggleDayEatingOut(activeKey);
-    }
-  };
-
-  window.samlClearMealDay = function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const days = getRollingTenDays();
-    const activeKey = ensureSelectedDay(days);
-    if (activeKey) {
-      clearDayPlan(activeKey);
-    }
-  };
-
-  window.samlToggleMealSuggestions = function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const prefs = loadPrefs();
-    savePrefs({ suggestionsOpen: !prefs.suggestionsOpen });
-    render();
-  };
-
-  window.samlSendMealToShop = function (ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const input = document.getElementById("mealInput");
-    const days = getRollingTenDays();
-    const activeKey = ensureSelectedDay(days);
-    const plan = loadPlan();
-    const entry = activeKey ? plan[activeKey] : null;
-    const dish =
-      (input && input.value.trim()) ||
-      (entry && !entry.eatingOut ? String(entry.dish || "").trim() : "");
-    if (!dish) {
-      render("Vælg eller skriv en ret først");
-      return;
-    }
-    sendDishToShoppingList(dish);
-  };
-
-  if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
-    window.samlUserTheme.onUserColorsChange(() => {
-      render();
-    });
-  }
-
-  if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
-    unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
-      bindFirestoreSync(user);
-      render();
-    });
-  }
-
-  function init() {
-    checkStorage();
-    const days = getRollingTenDays();
-    ensureSelectedDay(days);
-    bindEvents();
-    render();
-    const user = getActiveUser();
-    if (user && window.samlFirestore) {
-      bindFirestoreSync(user);
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+            <button type="button
