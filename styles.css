@@ -12,6 +12,13 @@
   --good: #2ee59d;
   --mid: #ffd166;
   --high: #ff5c77;
+
+  --cheap-bg: rgba(46, 229, 157, 0.08);
+  --cheap-border: rgba(46, 229, 157, 0.36);
+  --mid-bg: rgba(255, 209, 102, 0.08);
+  --mid-border: rgba(255, 209, 102, 0.38);
+  --high-bg: rgba(255, 92, 119, 0.08);
+  --high-border: rgba(255, 92, 119, 0.38);
 }
 
 *,
@@ -37,6 +44,23 @@ body {
   max-width: 920px;
   margin: 0 auto;
   padding: 14px 14px 28px;
+}
+
+/* Fælles knap- og interaktionsbasis */
+.collapse-btn,
+.toggle-btn,
+.shop-add-btn,
+.shop-suggest-chip,
+.shop-qty-btn,
+.shop-clear-btn,
+.meal-chip,
+.meal-fill-btn,
+.meal-mini-btn,
+.meal-ac-item {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  cursor: pointer;
 }
 
 /* Header og neon-ramme */
@@ -130,20 +154,16 @@ body {
   margin-top: 10px;
 }
 
-.module.is-collapsed .module-body {
-  display: none;
-}
-
-.module.is-collapsed .collapse-hide {
-  display: none;
-}
-
-/* Skjul gamle pile-knapper når drag-greb bruges til bokse */
+.module.is-collapsed .module-body,
+.module.is-collapsed .collapse-hide,
 .order-controls,
-.move-btn {
+.move-btn,
+#powerBox .module-heading-inline .badge,
+#powerBox #nowCard {
   display: none;
 }
 
+/* Træk-og-slip */
 .box-drag-handle,
 .meal-drag-handle {
   appearance: none;
@@ -204,6 +224,7 @@ body {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7), 0 0 14px rgba(0, 245, 212, 0.35);
 }
 
+/* Badges og status-piller */
 .badge {
   font-size: 0.65rem;
   font-weight: 700;
@@ -260,33 +281,35 @@ body {
   border-color: rgba(123, 97, 255, 0.45);
 }
 
-.collapse-btn {
-  appearance: none;
+.collapse-btn,
+.toggle-btn {
   border: 1px solid rgba(0, 245, 212, 0.35);
   background: rgba(0, 245, 212, 0.12);
   color: var(--neon-1);
-  padding: 3px 9px;
   border-radius: 8px;
-  font-size: 0.7rem;
   font-weight: 700;
-  cursor: pointer;
   white-space: nowrap;
-  touch-action: manipulation;
+}
+
+.collapse-btn {
+  padding: 3px 9px;
+  font-size: 0.7rem;
 }
 
 .collapse-btn:hover {
   background: rgba(0, 245, 212, 0.22);
 }
 
+.toggle-btn {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+}
+
+.toggle-btn:hover {
+  background: rgba(0, 245, 212, 0.2);
+}
+
 /* Elpriser-modul (#powerBox) — 3 sideordnede kort: Lav · Mellem · Høj */
-#powerBox .module-heading-inline .badge {
-  display: none;
-}
-
-#powerBox #nowCard {
-  display: none;
-}
-
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -306,18 +329,18 @@ body {
 }
 
 .stat-card.cheap-card {
-  border-color: rgba(46, 229, 157, 0.42);
-  background: rgba(46, 229, 157, 0.07);
+  border-color: var(--cheap-border);
+  background: var(--cheap-bg);
 }
 
 .stat-card.mid-card {
-  border-color: rgba(255, 209, 102, 0.44);
-  background: rgba(255, 209, 102, 0.07);
+  border-color: var(--mid-border);
+  background: var(--mid-bg);
 }
 
 .stat-card.exp-card {
-  border-color: rgba(255, 92, 119, 0.42);
-  background: rgba(255, 92, 119, 0.07);
+  border-color: var(--high-border);
+  background: var(--high-bg);
 }
 
 .stat-card.is-current-tier.cheap-card {
@@ -429,8 +452,8 @@ body {
 }
 
 .tm-tier.cheap {
-  border-color: rgba(46, 229, 157, 0.36);
-  background: rgba(46, 229, 157, 0.09);
+  border-color: var(--cheap-border);
+  background: var(--cheap-bg);
 }
 
 .tm-tier.cheap .tm-lbl {
@@ -439,8 +462,8 @@ body {
 }
 
 .tm-tier.mid {
-  border-color: rgba(255, 209, 102, 0.38);
-  background: rgba(255, 209, 102, 0.09);
+  border-color: var(--mid-border);
+  background: var(--mid-bg);
 }
 
 .tm-tier.mid .tm-lbl {
@@ -449,8 +472,8 @@ body {
 }
 
 .tm-tier.high {
-  border-color: rgba(255, 92, 119, 0.38);
-  background: rgba(255, 92, 119, 0.09);
+  border-color: var(--high-border);
+  background: var(--high-bg);
 }
 
 .tm-tier.high .tm-lbl {
@@ -466,23 +489,6 @@ body {
   gap: 8px;
   font-size: 0.7rem;
   color: var(--muted);
-}
-
-.toggle-btn {
-  appearance: none;
-  border: 1px solid rgba(0, 245, 212, 0.35);
-  background: rgba(0, 245, 212, 0.12);
-  color: var(--neon-1);
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.toggle-btn:hover {
-  background: rgba(0, 245, 212, 0.2);
 }
 
 .details-panel {
@@ -569,18 +575,18 @@ body {
 }
 
 .hour-item.tier-cheap {
-  border-color: rgba(46, 229, 157, 0.36);
-  background: rgba(46, 229, 157, 0.08);
+  border-color: var(--cheap-border);
+  background: var(--cheap-bg);
 }
 
 .hour-item.tier-mid {
-  border-color: rgba(255, 209, 102, 0.34);
-  background: rgba(255, 209, 102, 0.07);
+  border-color: var(--mid-border);
+  background: var(--mid-bg);
 }
 
 .hour-item.tier-high {
-  border-color: rgba(255, 92, 119, 0.36);
-  background: rgba(255, 92, 119, 0.08);
+  border-color: var(--high-border);
+  background: var(--high-bg);
 }
 
 .hour-item.is-now.tier-cheap {
@@ -643,7 +649,6 @@ body {
 }
 
 .shop-add-btn {
-  appearance: none;
   width: 100%;
   border: 1px solid rgba(0, 245, 212, 0.45);
   background: rgba(0, 245, 212, 0.16);
@@ -653,8 +658,6 @@ body {
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .shop-add-btn:hover,
@@ -698,12 +701,12 @@ body {
   gap: 5px;
 }
 
-.shop-suggestions.is-collapsed .shop-suggest-chips {
+.shop-suggestions.is-collapsed .shop-suggest-chips,
+.meal-suggestions.is-collapsed .meal-suggest-chips {
   display: none;
 }
 
 .shop-suggest-chip {
-  appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.28);
   background: rgba(0, 245, 212, 0.08);
   color: var(--text);
@@ -711,8 +714,6 @@ body {
   padding: 4px 9px;
   font-size: 0.69rem;
   font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .shop-suggest-chip:hover,
@@ -832,7 +833,6 @@ body {
 }
 
 .shop-qty-btn {
-  appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.28);
   background: rgba(0, 245, 212, 0.09);
   color: var(--text);
@@ -843,8 +843,6 @@ body {
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .shop-qty-btn:hover,
@@ -899,7 +897,6 @@ body {
 }
 
 .shop-clear-btn {
-  appearance: none;
   border: 1px solid rgba(255, 92, 119, 0.35);
   background: rgba(255, 92, 119, 0.12);
   color: #ff99aa;
@@ -907,8 +904,6 @@ body {
   padding: 5px 9px;
   font-size: 0.7rem;
   font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .shop-clear-btn:hover:not(:disabled) {
@@ -985,13 +980,7 @@ body {
   gap: 5px;
 }
 
-.meal-suggestions.is-collapsed .meal-suggest-chips {
-  display: none;
-}
-
 .meal-chip {
-  appearance: none;
-  -webkit-appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.28);
   background: rgba(0, 245, 212, 0.08);
   color: var(--text);
@@ -999,8 +988,6 @@ body {
   padding: 4px 9px;
   font-size: 0.7rem;
   font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .meal-chip:hover {
@@ -1125,10 +1112,7 @@ body {
   color: var(--neon-1);
 }
 
-.meal-fill-btn,
-#mealBox .meal-fill-btn {
-  appearance: none;
-  -webkit-appearance: none;
+.meal-fill-btn {
   flex: 1 1 auto;
   min-width: 0;
   text-align: left;
@@ -1139,14 +1123,10 @@ body {
   border: 1px dashed rgba(0, 245, 212, 0.32);
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .meal-fill-btn:hover,
-.meal-fill-btn:active,
-#mealBox .meal-fill-btn:hover,
-#mealBox .meal-fill-btn:active {
+.meal-fill-btn:active {
   border-color: var(--neon-1);
   background: rgba(0, 245, 212, 0.1);
   color: var(--text);
@@ -1183,10 +1163,7 @@ body {
   width: 100%;
 }
 
-.meal-mini-btn,
-#mealBox .meal-mini-btn {
-  appearance: none;
-  -webkit-appearance: none;
+.meal-mini-btn {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
@@ -1195,45 +1172,36 @@ body {
   font-size: 0.69rem;
   font-weight: 700;
   line-height: 1.15;
-  cursor: pointer;
-  touch-action: manipulation;
   white-space: nowrap;
 }
 
 .meal-mini-btn:hover,
-.meal-mini-btn:active,
-#mealBox .meal-mini-btn:hover,
-#mealBox .meal-mini-btn:active {
+.meal-mini-btn:active {
   border-color: rgba(0, 245, 212, 0.45);
   background: rgba(0, 245, 212, 0.12);
   color: var(--neon-1);
 }
 
-.meal-mini-btn.is-on,
-#mealBox .meal-mini-btn.is-on {
+.meal-mini-btn.is-on {
   border-color: rgba(255, 209, 102, 0.45);
   background: rgba(255, 209, 102, 0.12);
   color: var(--mid);
 }
 
-.meal-mini-save,
-#mealBox .meal-mini-save {
+.meal-mini-save {
   border-color: rgba(0, 245, 212, 0.45);
   background: rgba(0, 245, 212, 0.14);
   color: var(--neon-1);
 }
 
-.meal-mini-del,
-#mealBox .meal-mini-del {
+.meal-mini-del {
   border-color: rgba(255, 92, 119, 0.35);
   background: rgba(255, 92, 119, 0.1);
   color: #ff99aa;
 }
 
 .meal-mini-del:hover,
-.meal-mini-del:active,
-#mealBox .meal-mini-del:hover,
-#mealBox .meal-mini-del:active {
+.meal-mini-del:active {
   border-color: var(--high);
   background: rgba(255, 92, 119, 0.2);
   color: var(--high);
@@ -1275,8 +1243,6 @@ body {
 }
 
 .meal-ac-item {
-  appearance: none;
-  -webkit-appearance: none;
   border: none;
   background: transparent;
   color: var(--text);
@@ -1284,8 +1250,6 @@ body {
   padding: 6px 8px;
   font-size: 0.74rem;
   text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
   width: 100%;
 }
 
