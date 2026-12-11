@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -440,19 +440,6 @@
             <button type="submit" class="shop-add-btn">Tilføj</button>
           </form>
 
-          <div id="shopSuggestions" class="shop-suggestions" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
-            <div class="shop-suggestions-head">
-              <span id="shopSuggestCount">Forslag (0)</span>
-              <button
-                type="button"
-                id="shopSuggestToggle"
-                class="shop-suggest-toggle"
-                onclick="samlToggleSuggestions(event)"
-              >Skjul</button>
-            </div>
-            <div id="shopSuggestChips" class="shop-suggest-chips"></div>
-          </div>
-
           <div id="shopList" class="shop-list" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));"></div>
 
           <div class="shop-footer" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('shopBox'));">
@@ -505,19 +492,6 @@
         </div>
 
         <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('mealBox'));">
-          <div id="mealSuggestions" class="meal-suggestions">
-            <div class="meal-suggestions-head">
-              <span id="mealSuggestCount">Historik-forslag (0/200)</span>
-              <button
-                type="button"
-                id="mealSuggestToggle"
-                class="meal-suggest-toggle"
-                onclick="samlToggleMealSuggestions(event)"
-              >Skjul</button>
-            </div>
-            <div id="mealSuggestChips" class="meal-suggest-chips"></div>
-          </div>
-
           <div id="mealTenDayList" class="meal-ten-day-list"></div>
 
           <div class="meal-footer">
