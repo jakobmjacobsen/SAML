@@ -547,7 +547,15 @@
     const vals = list.map((x) => x.dkk);
     const lo = Math.min(...vals);
     const hi = Math.max(...vals);
-    return lo === hi ? fmtKr(lo) : `${fmtKr(lo)}–${fmtKr(hi)}`;
+    if (typeof lo !== "number" || Number.isNaN(lo) || typeof hi !== "number" || Number.isNaN(hi)) {
+      return "--";
+    }
+    const loStr = lo.toFixed(2).replace(".", ",");
+    if (lo === hi) {
+      return `${loStr} <span class="kr-unit">kr.</span>`;
+    }
+    const hiStr = hi.toFixed(2).replace(".", ",");
+    return `${loStr}–${hiStr} <span class="kr-unit">kr.</span>`;
   }
 
   function intervalsText(items) {
@@ -1104,7 +1112,7 @@
         }
         const valEl = document.getElementById(t.valId);
         const slotEl = document.getElementById(t.slotId);
-        if (valEl) valEl.textContent = rangeText(t.list);
+        if (valEl) valEl.innerHTML = rangeText(t.list);
         if (slotEl) slotEl.textContent = intervalsText(t.list);
       }
 
@@ -1269,3 +1277,4 @@
     init();
   }
 })();
+```[cite: 2]
