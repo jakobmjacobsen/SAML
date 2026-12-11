@@ -671,12 +671,11 @@
         } else if (isEatingOut) {
           contentHtml = `
             <div class="meal-entry-main">
-              <span class="meal-out-badge">Spiser ude</span>
+              <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
               ${ownerTagHtml}
             </div>
           `;
           actionsHtml = `
-            <button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
             <button type="button" class="meal-mini-btn is-on" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Hjemme</button>
             <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
           `;
@@ -689,7 +688,6 @@
             </div>
           `;
           actionsHtml = `
-            <button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ret ret</button>
             <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
             <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
           `;
