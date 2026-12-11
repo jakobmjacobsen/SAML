@@ -442,7 +442,12 @@ textarea {
   line-height: 1.2;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.kr-unit {
+  white-space: nowrap;
 }
 
 .stat-slots {
