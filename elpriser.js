@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet ELpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
