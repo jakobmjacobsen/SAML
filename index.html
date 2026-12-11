@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -74,6 +74,9 @@
       color: #ff6b9d;
       min-height: 1.2em;
     }
+    .header {
+      overflow: visible;
+    }
     .header-row {
       display: flex;
       align-items: center;
@@ -89,17 +92,17 @@
       flex-wrap: wrap;
       min-width: 0;
     }
-    .saml-logo-title {
+    .brand h1.saml-logo-title {
       margin: 0;
-      font-size: 1.28rem;
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      line-height: 1;
-      background: linear-gradient(90deg, #00f5d4 0%, #7b61ff 55%, #ff4ecd 100%);
+      font-size: 1.16rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      line-height: 1.1;
+      background: linear-gradient(90deg, #ffffff 0%, #00f5d4 65%, #7b61ff 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 0 10px rgba(0, 245, 212, 0.28));
+      -webkit-text-fill-color: transparent;
     }
     .header-actions {
       display: inline-flex;
@@ -116,7 +119,7 @@
       background: var(--user-badge-bg, rgba(96, 165, 250, 0.16));
       color: var(--user-badge-text, #93c5fd);
       border-radius: 999px;
-      padding: 5px 11px;
+      padding: 5px 12px;
       font-size: 0.78rem;
       font-weight: 800;
       cursor: pointer;
@@ -132,7 +135,7 @@
       flex-shrink: 0;
     }
     .user-badge-btn:hover {
-      filter: brightness(1.1);
+      filter: brightness(1.12);
     }
     .logout-btn {
       padding: 6px 12px;
@@ -148,22 +151,22 @@
     }
     .user-popover {
       position: absolute;
-      top: calc(100% + 8px);
+      top: calc(100% + 10px);
       left: 0;
-      width: min(300px, 92vw);
+      width: min(310px, 92vw);
       background: #0e1322;
-      border: 1px solid rgba(0, 245, 212, 0.28);
+      border: 1px solid rgba(0, 245, 212, 0.35);
       border-radius: 14px;
       padding: 12px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
-      z-index: 200;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+      z-index: 300;
       display: none;
     }
     .user-popover.is-open {
       display: block;
     }
     .user-popover-title {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 800;
       color: #9aa6c7;
       margin-bottom: 8px;
@@ -205,25 +208,25 @@
     }
     .color-option-btn {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       background: #141b30;
       color: #f3f6ff;
       border-radius: 9px;
-      padding: 6px 8px;
-      font-size: 0.74rem;
+      padding: 7px 9px;
+      font-size: 0.75rem;
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       cursor: pointer;
       text-align: left;
     }
     .color-option-btn:hover {
-      border-color: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.34);
     }
     .color-option-btn.is-selected {
       border-color: #00f5d4;
-      background: rgba(0, 245, 212, 0.12);
+      background: rgba(0, 245, 212, 0.14);
     }
     .color-swatch {
       width: 12px;
@@ -604,7 +607,7 @@
           ? window.samlAuth.getCurrentUser()
           : null;
       const key = normalizeUserKey(currentUser);
-      const activeName = formatUserName(currentUser || key);
+      const activeName = currentUser ? formatUserName(currentUser) : "Bruger";
       const activeColorId = getUserColorId(key);
       const palette = getPaletteEntry(activeColorId);
 
@@ -620,7 +623,7 @@
       }
 
       if (nickInputEl && document.activeElement !== nickInputEl) {
-        nickInputEl.value = key && cachedUserNames[key] ? cachedUserNames[key] : activeName;
+        nickInputEl.value = key && cachedUserNames[key] ? cachedUserNames[key] : (currentUser ? activeName : "");
       }
 
       if (colorOptionsEl) {
@@ -642,6 +645,14 @@
 
     window.samlToggleUserPopover = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
+      const currentUser =
+        window.samlAuth && typeof window.samlAuth.getCurrentUser === "function"
+          ? window.samlAuth.getCurrentUser()
+          : null;
+      if (!currentUser) {
+        renderUserHeaderUi();
+        return;
+      }
       userThemePopoverOpen = !userThemePopoverOpen;
       renderUserHeaderUi();
     };
@@ -943,6 +954,9 @@
       } else {
         if (appEl) appEl.style.display = "none";
         if (gateEl) gateEl.style.display = "flex";
+        if (typeof window.samlRenderUserHeader === "function") {
+          window.samlRenderUserHeader();
+        }
       }
     }
 
@@ -953,7 +967,7 @@
     });
   </script>
 
-  <script src="elpriser.js?v=27"></script>
-  <script src="indkoebsliste.js?v=27"></script>
+  <script src="elpriser.js?v=28"></script>
+  <script src="indkoebsliste.js?v=28"></script>
 </body>
 </html>
