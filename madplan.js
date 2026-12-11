@@ -844,12 +844,12 @@
           `;
         } else if (isEatingOut) {
           contentHtml = `
-            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
+            <div class="meal-entry-main">
+              <span class="meal-entry-primary">
                 ${dragHandleHtml}
                 <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
               </span>
-              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+              <span class="meal-entry-meta">
                 ${ownerTagHtml}
                 ${clearBtnHtml}
               </span>
@@ -857,12 +857,12 @@
           `;
         } else if (dishText) {
           contentHtml = `
-            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
+            <div class="meal-entry-main">
+              <span class="meal-entry-primary">
                 ${dragHandleHtml}
                 <span class="meal-dish-text meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">${escapeHtml(dishText)}</span>
               </span>
-              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+              <span class="meal-entry-meta">
                 ${ownerTagHtml}
                 ${clearBtnHtml}
               </span>
@@ -870,8 +870,8 @@
           `;
         } else {
           contentHtml = `
-            <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <button type="button" class="meal-mini-btn meal-fill-btn" style="flex:1 1 auto;width:auto;text-align:left;" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
+            <div class="meal-empty-actions">
+              <button type="button" class="meal-mini-btn meal-fill-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
               <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
             </div>
           `;
@@ -889,7 +889,7 @@
             <div class="meal-day-content">
               ${contentHtml}
             </div>
-            <div class="meal-day-actions"${actionsHtml ? "" : ' style="display:none;"'}>${actionsHtml}</div>
+            <div class="meal-day-actions"${actionsHtml ? "" : ' hidden'}>${actionsHtml}</div>
           </div>
         `;
       })
