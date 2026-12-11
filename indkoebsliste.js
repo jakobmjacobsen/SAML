@@ -81,6 +81,10 @@
       .replace(/'/g, "&#39;");
   }
 
+  function escapeAttrJs(str) {
+    return escapeHtml(str).replace(/\\/g, "\\\\");
+  }
+
   function getActiveUser() {
     if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
       return window.samlAuth.getCurrentUser();
@@ -396,7 +400,7 @@
     chipsEl.innerHTML = labels
       .map((label) => {
         const alreadyAdded = activeTexts.has(label.toLowerCase());
-        return `<button type="button" class="shop-chip${alreadyAdded ? " is-added" : ""}" onclick="window.samlAddSuggestion('${escapeHtml(label).replace(/'/g, "&#39;")}')">+ ${escapeHtml(label)}</button>`;
+        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" onclick="window.samlAddSuggestion('${escapeAttrJs(label)}')">+ ${escapeHtml(label)}</button>`;
       })
       .join("");
   }
@@ -440,27 +444,35 @@
       .map((item) => {
         const ownerName = resolveItemOwnerName(item);
         const palette = getItemColorStyle(item);
-        const rowStyle = `border-color:${palette.border};background:${palette.itemBg};`;
-        const qtyStyle = `color:${palette.qty};`;
+        const hasColor = Boolean(palette && palette.border && palette.itemBg);
+        const classes = ["shop-item"];
+        if (item.done) classes.push("is-done");
+        if (hasColor && !item.done) classes.push("has-user-color");
+
+        const cssVars = hasColor
+          ? `--item-user-border:${palette.border};--item-user-bg:${palette.itemBg};--item-user-text:${palette.qty};`
+          : "";
 
         return `
-          <div class="shop-item${item.done ? " is-done" : ""}" data-item-id="${escapeHtml(item.id)}" style="${rowStyle}">
-            <input
-              type="checkbox"
-              class="shop-check"
-              data-action="toggle"
-              ${item.done ? "checked" : ""}
-              aria-label="Markér ${escapeHtml(item.text)}"
-            />
-            <span class="shop-item-text">${escapeHtml(item.text)}</span>
+          <div class="${classes.join(" ")}" data-item-id="${escapeHtml(item.id)}" style="${cssVars}">
+            <label class="shop-check-label">
+              <input
+                type="checkbox"
+                class="shop-checkbox"
+                data-action="toggle"
+                ${item.done ? "checked" : ""}
+                aria-label="Markér ${escapeHtml(item.text)}"
+              />
+              <span class="shop-text">${escapeHtml(item.text)}</span>
+            </label>
             ${
               ownerName
-                ? `<span class="shop-owner-tag" style="color:${palette.qty};border-color:${palette.border};">${escapeHtml(ownerName)}</span>`
+                ? `<span class="shop-owner-tag">${escapeHtml(ownerName)}</span>`
                 : ""
             }
-            <div class="shop-qty-controls">
+            <div class="shop-qty-box">
               <button type="button" class="shop-qty-btn" data-action="dec" aria-label="Mindsk antal">−</button>
-              <span class="shop-qty-val" style="${qtyStyle}">${Number(item.qty) || 1} stk</span>
+              <span class="shop-qty-val">${Number(item.qty) || 1} stk</span>
               <button type="button" class="shop-qty-btn" data-action="inc" aria-label="Øg antal">+</button>
               <button type="button" class="shop-del-btn" data-action="delete" aria-label="Slet vare">×</button>
             </div>
