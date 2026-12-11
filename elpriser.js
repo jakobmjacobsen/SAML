@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet ELpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -867,7 +867,7 @@
         ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionstarif ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:2px;border-radius:10px;background:${tierTheme.bg};border:1px solid ${tierTheme.border};color:${tierTheme.color};">
-          <span style="font-weight:700;">Samlet elpris inkl. moms</span>
+          <span style="font-weight:700;">Samlet ELpris inkl. moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
         ${manualToggleBtnHtml}
