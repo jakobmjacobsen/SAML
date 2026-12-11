@@ -892,16 +892,17 @@ body {
   width: 100%;
   min-width: 0;
   background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(0, 245, 212, 0.45);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   outline: none;
 }
 
 .meal-inline-input:focus {
-  border-color: rgba(0, 245, 212, 0.55);
+  border-color: var(--neon-1);
+  box-shadow: 0 0 0 2px rgba(0, 245, 212, 0.14);
 }
 
 .meal-suggestions {
@@ -1035,6 +1036,7 @@ body {
   gap: 6px;
   flex-wrap: wrap;
   min-width: 0;
+  width: 100%;
 }
 
 .meal-dish-text {
@@ -1042,6 +1044,36 @@ body {
   font-weight: 700;
   color: var(--text);
   overflow-wrap: anywhere;
+}
+
+.meal-clickable-slot {
+  cursor: pointer;
+}
+
+.meal-clickable-slot:hover {
+  color: var(--neon-1);
+}
+
+.meal-empty-btn {
+  appearance: none;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.meal-empty-btn:hover,
+.meal-empty-btn:focus-visible {
+  border-color: rgba(0, 245, 212, 0.45);
+  color: var(--text);
+  background: rgba(0, 245, 212, 0.06);
+  outline: none;
 }
 
 .meal-out-badge {
@@ -1053,11 +1085,6 @@ body {
   background: rgba(255, 209, 102, 0.15);
   border: 1px solid rgba(255, 209, 102, 0.35);
   color: var(--mid);
-}
-
-.meal-empty-label {
-  font-size: 0.72rem;
-  color: var(--muted);
 }
 
 .meal-owner-tag {
@@ -1111,15 +1138,58 @@ body {
 
 .meal-inline-edit {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.meal-inline-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.meal-inline-btns {
+  display: flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
 }
 
-.meal-inline-input {
-  flex: 1 1 120px;
-  padding: 5px 8px;
+.meal-ac-dropdown {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: #0b0f1c;
+  border: 1px solid rgba(0, 245, 212, 0.35);
+  border-radius: 9px;
+  padding: 4px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.meal-ac-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 8px;
   font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  width: 100%;
+}
+
+.meal-ac-item:hover,
+.meal-ac-item.is-active {
+  background: rgba(0, 245, 212, 0.16);
+  color: var(--neon-1);
+}
+
+.meal-ac-match {
+  color: var(--neon-1);
+  font-weight: 800;
 }
 
 .meal-footer {
