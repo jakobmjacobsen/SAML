@@ -1028,6 +1028,8 @@ body {
 
 .meal-day-content {
   min-width: 0;
+  display: flex;
+  align-items: center;
 }
 
 .meal-entry-main {
@@ -1054,26 +1056,10 @@ body {
   color: var(--neon-1);
 }
 
-.meal-empty-btn {
-  appearance: none;
-  border: 1px dashed rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--muted);
-  border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 0.72rem;
-  text-align: left;
+.meal-fill-btn {
   width: 100%;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.meal-empty-btn:hover,
-.meal-empty-btn:focus-visible {
-  border-color: rgba(0, 245, 212, 0.45);
-  color: var(--text);
-  background: rgba(0, 245, 212, 0.06);
-  outline: none;
+  text-align: left;
+  padding: 6px 10px;
 }
 
 .meal-out-badge {
@@ -1202,17 +1188,25 @@ body {
 
 @media (max-width: 600px) {
   .meal-day-row {
-    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 7px 8px;
   }
 
   .meal-day-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    padding-top: 2px;
+    grid-column: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    padding-top: 0;
+    gap: 4px;
   }
 
   .meal-mini-btn {
+    padding: 5px 7px;
+    font-size: 0.68rem;
+  }
+
+  .meal-fill-btn {
     padding: 5px 8px;
-    font-size: 0.7rem;
   }
 }
