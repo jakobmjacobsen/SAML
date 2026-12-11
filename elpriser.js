@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet ELpris inkl. moms + tydelig opdeling af Elafgift, Energinet og Netselskabet N1)
+// elpriser.js — SAML (Samlet ELpris inkl. moms + kompakt 3-kolonne niveauoversigt og time i header)
 (() => {
   "use strict";
 
@@ -296,6 +296,16 @@
     return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
+  function fmtHourSpan(row) {
+    if (!row || !(row.start instanceof Date) || !(row.end instanceof Date)) return "";
+    const hStart = pad2(row.start.getHours());
+    const hEnd =
+      row.end.getHours() === 0 && row.end.getDate() !== row.start.getDate()
+        ? "24"
+        : pad2(row.end.getHours());
+    return `${hStart}–${hEnd}`;
+  }
+
   // N1 vinter: 1. oktober – 31. marts (måned 9–11 og 0–2) · sommer: 1. april – 30. september (måned 3–8)
   function isWinterSeason(dateObj) {
     const m = dateObj.getMonth();
@@ -578,6 +588,57 @@
       }) ||
       null
     );
+  }
+
+  function ensureCompactSummaryStyles(card) {
+    if (!card || document.getElementById("samlCompactPowerStyles")) return;
+    const style = document.createElement("style");
+    style.id = "samlCompactPowerStyles";
+    style.textContent = `
+      #powerBox .module-heading-inline .badge {
+        display: none !important;
+      }
+      #powerBox #nowCard {
+        display: none !important;
+      }
+      #powerBox .summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 5px !important;
+      }
+      #powerBox .summary-grid > .stat-card {
+        min-width: 0;
+        padding: 6px 7px !important;
+      }
+      #powerBox .summary-grid > .stat-card .stat-val {
+        font-size: 0.84rem !important;
+        line-height: 1.15;
+      }
+      #powerBox .summary-grid > .stat-card .stat-slots {
+        font-size: 0.64rem !important;
+        line-height: 1.22;
+      }
+      @media (max-width: 480px) {
+        #powerBox .summary-grid {
+          gap: 4px !important;
+        }
+        #powerBox .summary-grid > .stat-card {
+          padding: 5px 5px !important;
+          border-radius: 8px !important;
+        }
+        #powerBox .summary-grid > .stat-card .stat-label {
+          font-size: 0.6rem !important;
+        }
+        #powerBox .summary-grid > .stat-card .stat-val {
+          font-size: 0.72rem !important;
+          letter-spacing: -0.03em !important;
+        }
+        #powerBox .summary-grid > .stat-card .stat-slots {
+          font-size: 0.58rem !important;
+          line-height: 1.18;
+        }
+      }
+    `;
+    document.head.appendChild(style);
   }
 
   function setModalOpen(open) {
@@ -1029,7 +1090,12 @@
       const card = findElCard();
       if (!card) return;
 
+      ensureCompactSummaryStyles(card);
       ensureCalcButton(card);
+
+      card.querySelectorAll(".module-heading-inline .badge").forEach((b) => {
+        b.style.display = "none";
+      });
 
       const now = new Date();
       const todayAnnotated = annotate(state.todayRows);
@@ -1037,7 +1103,14 @@
 
       const headerPriceEl = document.getElementById("elHeaderPrice");
       if (headerPriceEl) {
-        headerPriceEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
+        if (currentRow) {
+          const spanText = fmtHourSpan(currentRow);
+          headerPriceEl.textContent = spanText
+            ? `${fmtKr(currentRow.dkk, 2)} · ${spanText}`
+            : fmtKr(currentRow.dkk, 2);
+        } else {
+          headerPriceEl.textContent = "--";
+        }
         headerPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
         if (currentRow?.tier === "cheap") headerPriceEl.classList.add("price-cheap");
         else if (currentRow?.tier === "high") headerPriceEl.classList.add("price-high");
@@ -1046,18 +1119,7 @@
 
       const nowCardEl = document.getElementById("nowCard");
       if (nowCardEl) {
-        nowCardEl.classList.remove("tier-cheap", "tier-mid", "tier-high");
-        if (currentRow?.tier) nowCardEl.classList.add(`tier-${currentRow.tier}`);
-      }
-
-      const nowValEl = document.getElementById("nowVal");
-      const nowSlotEl = document.getElementById("nowSlot");
-      const nowTierBadgeEl = document.getElementById("nowTierBadge");
-      if (nowValEl) nowValEl.textContent = currentRow ? fmtKr(currentRow.dkk, 2) : "--";
-      if (nowSlotEl) nowSlotEl.textContent = currentRow ? `${fmtTimeOnly(currentRow.start)}–${fmtTimeOnly(currentRow.end)}` : "--:--";
-      if (nowTierBadgeEl) {
-        nowTierBadgeEl.textContent = "";
-        nowTierBadgeEl.style.display = "none";
+        nowCardEl.style.display = "none";
       }
 
       const cheapCardEl = document.getElementById("cheapCard");
