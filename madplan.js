@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, inline-skrivning med historik-autocomplete, brugerfarve og "Spiser ude")
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve som indkøbslisten, "Spiser ude" og op til 200 retter)
 (function () {
   "use strict";
 
@@ -26,7 +26,6 @@
   let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
   let editingDateKey = null;
-  let activeAutocompleteIndex = -1;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
   let isApplyingRemote = false;
@@ -387,11 +386,8 @@
 
     if (!clean) {
       delete plan[dateKey];
-      if (editingDateKey === dateKey) {
-        editingDateKey = null;
-        activeAutocompleteIndex = -1;
-      }
-      savePlan(plan, "");
+      if (editingDateKey === dateKey) editingDateKey = null;
+      savePlan(plan, "Dag ryddet");
       return;
     }
 
@@ -405,8 +401,7 @@
     };
     recordDishInHistory(clean);
     editingDateKey = null;
-    activeAutocompleteIndex = -1;
-    savePlan(plan, "");
+    savePlan(plan, `Gemte: "${clean}"`);
   }
 
   function toggleDayEatingOut(dateKey) {
@@ -417,11 +412,8 @@
 
     if (current && current.eatingOut) {
       delete plan[dateKey];
-      if (editingDateKey === dateKey) {
-        editingDateKey = null;
-        activeAutocompleteIndex = -1;
-      }
-      savePlan(plan, "");
+      if (editingDateKey === dateKey) editingDateKey = null;
+      savePlan(plan, "Sat til hjemme");
       return;
     }
 
@@ -433,22 +425,16 @@
       ownerName: meta.ownerName,
       updatedAt: Date.now()
     };
-    if (editingDateKey === dateKey) {
-      editingDateKey = null;
-      activeAutocompleteIndex = -1;
-    }
-    savePlan(plan, "");
+    if (editingDateKey === dateKey) editingDateKey = null;
+    savePlan(plan, "Sat til spiser ude");
   }
 
   function clearDayPlan(dateKey) {
     if (!dateKey) return;
     const plan = loadPlan();
     delete plan[dateKey];
-    if (editingDateKey === dateKey) {
-      editingDateKey = null;
-      activeAutocompleteIndex = -1;
-    }
-    savePlan(plan, "");
+    if (editingDateKey === dateKey) editingDateKey = null;
+    savePlan(plan, "Dag ryddet");
   }
 
   function sendDishToShoppingList(dishName) {
@@ -456,7 +442,7 @@
     if (!clean) return;
     if (typeof window.samlAddSuggestion === "function") {
       window.samlAddSuggestion(clean);
-      render("");
+      render(`Sendt til indkøb: "${clean}"`);
       return;
     }
     try {
@@ -474,53 +460,26 @@
       });
       window.localStorage.setItem(shopKey, JSON.stringify(list));
       window.dispatchEvent(new CustomEvent("samlShoppingListUpdated", { detail: { item: clean } }));
-      render("");
+      render(`Sendt til indkøb: "${clean}"`);
     } catch {
-      render("");
+      render(`Sendt til indkøb: "${clean}"`);
     }
-  }
-
-  function formatHighlightedSuggestion(dish, query) {
-    const q = String(query || "").trim();
-    if (!q) return escapeHtml(dish);
-    const lowDish = dish.toLowerCase();
-    const lowQ = q.toLowerCase();
-    const idx = lowDish.indexOf(lowQ);
-    if (idx === -1) return escapeHtml(dish);
-
-    const before = dish.slice(0, idx);
-    const match = dish.slice(idx, idx + q.length);
-    const after = dish.slice(idx + q.length);
-    return `${escapeHtml(before)}<strong class="meal-ac-match">${escapeHtml(match)}</strong>${escapeHtml(after)}`;
   }
 
   function renderAutocompleteDropdown(dateKey, query) {
     const matches = getMatchingHistorySuggestions(query, 6);
-    if (!matches.length) {
-      return "";
-    }
+    if (!matches.length) return "";
 
-    if (activeAutocompleteIndex >= matches.length) {
-      activeAutocompleteIndex = matches.length - 1;
-    }
-
-    const itemsHtml = matches
-      .map((dish, i) => {
-        const activeCls = i === activeAutocompleteIndex ? " is-active" : "";
-        return `
-          <button
-            type="button"
-            class="meal-ac-item${activeCls}"
-            data-ac-dish="${escapeHtml(dish)}"
-            data-ac-date="${escapeHtml(dateKey)}"
-          >
-            ${formatHighlightedSuggestion(dish, query)}
-          </button>
-        `;
-      })
-      .join("");
-
-    return `<div class="meal-ac-dropdown" data-ac-list="${escapeHtml(dateKey)}">${itemsHtml}</div>`;
+    return `
+      <div class="meal-ac-dropdown">
+        ${matches
+          .map(
+            (dish) =>
+              `<button type="button" class="meal-ac-item" data-ac-dish="${escapeHtml(dish)}" data-ac-date="${escapeHtml(dateKey)}">+ ${escapeHtml(dish)}</button>`
+          )
+          .join("")}
+      </div>
+    `;
   }
 
   function updateAutocompleteForInput(inputEl) {
@@ -531,20 +490,19 @@
     const wrapEl = inputEl.closest(".meal-inline-edit");
     if (!wrapEl) return;
 
-    let dropdownEl = wrapEl.querySelector(".meal-ac-dropdown");
+    const existing = wrapEl.querySelector(".meal-ac-dropdown");
     const html = renderAutocompleteDropdown(dateKey, inputEl.value);
 
     if (!html) {
-      if (dropdownEl) dropdownEl.remove();
+      if (existing) existing.remove();
       return;
     }
 
     const temp = document.createElement("div");
     temp.innerHTML = html;
     const nextDropdown = temp.firstElementChild;
-
-    if (dropdownEl && nextDropdown) {
-      dropdownEl.replaceWith(nextDropdown);
+    if (existing && nextDropdown) {
+      existing.replaceWith(nextDropdown);
     } else if (nextDropdown) {
       wrapEl.appendChild(nextDropdown);
     }
@@ -689,7 +647,7 @@
         } else {
           contentHtml = `
             <div class="meal-entry-main">
-              <button type="button" class="meal-empty-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ingen ret valgt</button>
+              <span class="meal-empty-label meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ingen ret valgt</span>
             </div>
           `;
         }
@@ -731,49 +689,34 @@
 
   function focusInlineInput(dateKey) {
     if (!dateKey) return;
-    const focusNow = () => {
-      const boxEl = document.getElementById("mealBox");
-      if (!boxEl) return;
-      const inputs = boxEl.querySelectorAll("[data-inline-input]");
-      for (const el of inputs) {
-        if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
-          el.focus();
-          const len = el.value.length;
-          try {
-            el.setSelectionRange(len, len);
-          } catch {}
-          break;
-        }
+    const listEl = document.getElementById("mealTenDayList");
+    if (!listEl) return;
+    const inputs = listEl.querySelectorAll("[data-inline-input]");
+    for (const el of inputs) {
+      if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
+        el.focus();
+        const len = el.value.length;
+        try {
+          el.setSelectionRange(len, len);
+        } catch {}
+        break;
       }
-    };
-    window.requestAnimationFrame(() => {
-      focusNow();
-      window.setTimeout(focusNow, 20);
-    });
-  }
-
-  function startEditingDay(dateKey) {
-    if (!dateKey) return;
-    editingDateKey = dateKey;
-    activeAutocompleteIndex = -1;
-    render();
-    focusInlineInput(dateKey);
+    }
   }
 
   function bindEvents() {
     if (eventsBound) return;
+    const listEl = document.getElementById("mealTenDayList");
+    const suggestChipsEl = document.getElementById("mealSuggestChips");
+    if (!listEl) return;
     eventsBound = true;
 
-    document.addEventListener("click", (ev) => {
-      const rawTarget = ev.target instanceof Element ? ev.target : null;
-      if (!rawTarget) return;
-      const mealBox = rawTarget.closest("#mealBox");
-      if (!mealBox) return;
+    listEl.addEventListener("click", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
 
-      const acBtn = rawTarget.closest("[data-ac-dish]");
+      const acBtn = target.closest("[data-ac-dish]");
       if (acBtn) {
-        ev.preventDefault();
-        ev.stopPropagation();
         const dish = acBtn.getAttribute("data-ac-dish") || "";
         const dateKey = acBtn.getAttribute("data-ac-date") || editingDateKey;
         if (dish && dateKey) {
@@ -782,116 +725,78 @@
         return;
       }
 
-      const suggestBtn = rawTarget.closest("[data-suggest-dish]");
-      if (suggestBtn) {
+      const actionEl = target.closest("[data-action]");
+      if (!actionEl) return;
+
+      const action = actionEl.getAttribute("data-action");
+      const dateKey = actionEl.getAttribute("data-date");
+
+      if (action === "edit-day" && dateKey) {
+        editingDateKey = dateKey;
+        render();
+        focusInlineInput(dateKey);
+        return;
+      }
+      if (action === "cancel-inline") {
+        editingDateKey = null;
+        render();
+        return;
+      }
+      if (action === "save-inline" && dateKey) {
+        const input = listEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
+        const val = input instanceof HTMLInputElement ? input.value : "";
+        setDayDish(dateKey, val);
+        return;
+      }
+      if (action === "toggle-out" && dateKey) {
+        toggleDayEatingOut(dateKey);
+        return;
+      }
+      if (action === "clear-day" && dateKey) {
+        clearDayPlan(dateKey);
+        return;
+      }
+      if (action === "to-shop") {
+        const dish = actionEl.getAttribute("data-dish") || "";
+        sendDishToShoppingList(dish);
+      }
+    });
+
+    listEl.addEventListener("input", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target || !target.matches("[data-inline-input]")) return;
+      updateAutocompleteForInput(target);
+    });
+
+    listEl.addEventListener("keydown", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
+      if (ev.key === "Enter") {
         ev.preventDefault();
-        ev.stopPropagation();
-        const dish = suggestBtn.getAttribute("data-suggest-dish") || "";
+        const dateKey = target.getAttribute("data-inline-input");
+        if (dateKey) {
+          setDayDish(dateKey, target.value);
+        }
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        editingDateKey = null;
+        render();
+      }
+    });
+
+    if (suggestChipsEl) {
+      suggestChipsEl.addEventListener("click", (ev) => {
+        const target = ev.target instanceof Element ? ev.target : null;
+        const chip = target ? target.closest("[data-suggest-dish]") : null;
+        if (!chip) return;
+        const dish = chip.getAttribute("data-suggest-dish") || "";
         const days = getRollingTenDays();
         const targetKey = editingDateKey || (days[0] && days[0].key);
         if (dish && targetKey) {
           setDayDish(targetKey, dish);
         }
-        return;
-      }
-
-      const actionBtn = rawTarget.closest("[data-action]");
-      if (actionBtn) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const action = actionBtn.getAttribute("data-action");
-        const dateKey = actionBtn.getAttribute("data-date");
-
-        if (action === "edit-day" && dateKey) {
-          startEditingDay(dateKey);
-          return;
-        }
-        if (action === "cancel-inline") {
-          editingDateKey = null;
-          activeAutocompleteIndex = -1;
-          render();
-          return;
-        }
-        if (action === "save-inline" && dateKey) {
-          let val = "";
-          const inputs = mealBox.querySelectorAll("[data-inline-input]");
-          for (const el of inputs) {
-            if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
-              val = el.value;
-              break;
-            }
-          }
-          setDayDish(dateKey, val);
-          return;
-        }
-        if (action === "toggle-out" && dateKey) {
-          toggleDayEatingOut(dateKey);
-          return;
-        }
-        if (action === "clear-day" && dateKey) {
-          clearDayPlan(dateKey);
-          return;
-        }
-        if (action === "to-shop") {
-          const dish = actionBtn.getAttribute("data-dish") || "";
-          sendDishToShoppingList(dish);
-          return;
-        }
-      }
-    });
-
-    document.addEventListener("input", (ev) => {
-      const rawTarget = ev.target instanceof Element ? ev.target : null;
-      if (!rawTarget) return;
-      if (!rawTarget.closest("#mealBox")) return;
-      if (!rawTarget.matches("[data-inline-input]")) return;
-
-      activeAutocompleteIndex = -1;
-      updateAutocompleteForInput(rawTarget);
-    });
-
-    document.addEventListener("keydown", (ev) => {
-      const rawTarget = ev.target instanceof Element ? ev.target : null;
-      if (!rawTarget) return;
-      if (!rawTarget.closest("#mealBox")) return;
-      if (!rawTarget.matches("[data-inline-input]")) return;
-      if (!(rawTarget instanceof HTMLInputElement)) return;
-
-      const dateKey = rawTarget.getAttribute("data-inline-input") || "";
-      const matches = getMatchingHistorySuggestions(rawTarget.value, 6);
-
-      if (ev.key === "ArrowDown" && matches.length > 0) {
-        ev.preventDefault();
-        activeAutocompleteIndex = (activeAutocompleteIndex + 1) % matches.length;
-        updateAutocompleteForInput(rawTarget);
-        return;
-      }
-
-      if (ev.key === "ArrowUp" && matches.length > 0) {
-        ev.preventDefault();
-        activeAutocompleteIndex = (activeAutocompleteIndex - 1 + matches.length) % matches.length;
-        updateAutocompleteForInput(rawTarget);
-        return;
-      }
-
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        editingDateKey = null;
-        activeAutocompleteIndex = -1;
-        render();
-        return;
-      }
-
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (activeAutocompleteIndex >= 0 && matches[activeAutocompleteIndex]) {
-          setDayDish(dateKey, matches[activeAutocompleteIndex]);
-        } else {
-          setDayDish(dateKey, rawTarget.value);
-        }
-      }
-    });
+      });
+    }
   }
 
   window.samlToggleMealSuggestions = function (ev) {
