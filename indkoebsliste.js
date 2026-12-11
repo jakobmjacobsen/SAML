@@ -1,9 +1,10 @@
-// indkoebsliste.js — SAML indkøbsliste (lokal lagring + Firestore-synk + brugerfarve/navn + Inspiration-popup)
+// indkoebsliste.js — SAML indkøbsliste (lokal lagring + Firestore-synk + brugerfarve/navn + Vis/Skjul-forslag)
 (function () {
   "use strict";
 
   const STORAGE_KEY = "saml_shopping_list_v1";
   const HISTORY_KEY = "saml_shopping_history_v1";
+  const PREFS_KEY = "saml_shopping_prefs_v1";
   const MAX_HISTORY_ITEMS = 200;
 
   const STARTER_SUGGESTIONS = [
@@ -51,14 +52,14 @@
 
   let memoryFallback = [];
   let memoryHistory = {};
+  let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
-  let inspirationOpen = false;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
   let boundUserKey = "";
   let isApplyingRemote = false;
   let listListenerBound = false;
-  let inspirationModalBound = false;
+  let chipsListenerBound = false;
 
   function checkStorage() {
     try {
@@ -309,40 +310,51 @@
     saveHistory(hist);
   }
 
-  function getHistoryDetailedEntries() {
-    const hist = loadHistory();
-    const seen = new Set();
-    const list = [];
+  function loadPrefs() {
+    if (!storageAvailable) return { ...memoryPrefs };
+    const parsed = readJsonStorage(PREFS_KEY, memoryPrefs);
+    return {
+      suggestionsOpen:
+        parsed && typeof parsed.suggestionsOpen === "boolean"
+          ? parsed.suggestionsOpen
+          : true
+    };
+  }
 
-    for (const [, val] of sortHistoryEntries(hist)) {
+  function savePrefs(prefs, options = {}) {
+    const normalized = {
+      suggestionsOpen: Boolean(prefs && prefs.suggestionsOpen)
+    };
+    memoryPrefs = { ...normalized };
+    writeJsonStorage(PREFS_KEY, normalized);
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingPrefs: normalized });
+    }
+  }
+
+  function getSortedSuggestionLabels(historyObj) {
+    const seen = new Set();
+    const result = [];
+
+    for (const [, val] of sortHistoryEntries(historyObj)) {
       const label = capitalizeFirst(val.label || "");
       const lower = label.toLowerCase();
       if (label && !seen.has(lower)) {
         seen.add(lower);
-        list.push({
-          label,
-          count: Math.max(1, Number(val.count) || 1),
-          lastUsed: Number(val.lastUsed || 0),
-          fromHistory: true
-        });
+        result.push(label);
       }
     }
 
     for (const starter of STARTER_SUGGESTIONS) {
-      const formattedStarter = capitalizeFirst(starter);
-      const lower = formattedStarter.toLowerCase();
-      if (!seen.has(lower)) {
+      const cleanStarter = capitalizeFirst(starter);
+      const lower = cleanStarter.toLowerCase();
+      if (cleanStarter && !seen.has(lower)) {
         seen.add(lower);
-        list.push({
-          label: formattedStarter,
-          count: 0,
-          lastUsed: 0,
-          fromHistory: false
-        });
+        result.push(cleanStarter);
       }
     }
 
-    return list;
+    return result.slice(0, 12);
   }
 
   function addItemToList(rawText, qty = 1) {
@@ -373,154 +385,49 @@
     return true;
   }
 
-  function ensureInspirationUi() {
-    const suggestBox = document.getElementById("shopSuggestions");
-    if (suggestBox) {
-      suggestBox.remove();
-    }
-
-    const shopBody = document.querySelector("#shopBox .module-body");
-    const shopList = document.getElementById("shopList");
-    if (shopBody && shopList && !document.getElementById("shopInspirationBar")) {
-      const bar = document.createElement("div");
-      bar.id = "shopInspirationBar";
-      bar.className = "meal-insp-bar";
-
-      const inspBtn = document.createElement("button");
-      inspBtn.type = "button";
-      inspBtn.id = "shopInspirationBtn";
-      inspBtn.className = "meal-insp-btn";
-      inspBtn.textContent = "Inspiration";
-      inspBtn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openInspirationModal();
-      });
-
-      bar.appendChild(inspBtn);
-      shopBody.insertBefore(bar, shopList);
-    }
-
-    let modal = document.getElementById("shopInspirationModal");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.id = "shopInspirationModal";
-      modal.className = "meal-insp-backdrop shop-insp-backdrop";
-      modal.hidden = true;
-      modal.setAttribute("role", "dialog");
-      modal.setAttribute("aria-modal", "true");
-      modal.setAttribute("aria-labelledby", "shopInspirationTitle");
-
-      modal.innerHTML = `
-        <div class="meal-insp-dialog">
-          <div class="meal-insp-head">
-            <div>
-              <h3 id="shopInspirationTitle" class="meal-insp-title">Inspiration</h3>
-              <p id="shopInspirationSub" class="meal-insp-sub"></p>
-            </div>
-            <button type="button" class="meal-insp-close" data-shop-insp-close aria-label="Luk Inspiration">×</button>
-          </div>
-          <div id="shopInspirationList" class="meal-insp-list"></div>
-        </div>
-      `;
-
-      document.body.appendChild(modal);
-    }
-
-    if (!inspirationModalBound && modal) {
-      inspirationModalBound = true;
-
-      modal.addEventListener("click", (ev) => {
-        const target = ev.target instanceof Element ? ev.target : null;
-        if (!target) return;
-
-        if (target === modal || target.closest("[data-shop-insp-close]")) {
-          closeInspirationModal();
-          return;
-        }
-
-        const addBtn = target.closest("[data-shop-insp-add]");
-        if (addBtn) {
-          const label = addBtn.getAttribute("data-shop-insp-add") || "";
-          if (label) {
-            addItemToList(label, 1);
-            if (inspirationOpen) {
-              renderInspirationModal();
-            }
-          }
-        }
-      });
-
-      document.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape" && inspirationOpen) {
-          closeInspirationModal();
-        }
-      });
-    }
+  function cleanupLegacyInspirationDom() {
+    const legacyBar = document.getElementById("shopInspirationBar");
+    if (legacyBar) legacyBar.remove();
+    const legacyModal = document.getElementById("shopInspirationModal");
+    if (legacyModal) legacyModal.remove();
   }
 
-  function renderInspirationModal() {
-    ensureInspirationUi();
-    const subEl = document.getElementById("shopInspirationSub");
-    const listEl = document.getElementById("shopInspirationList");
-    if (!subEl || !listEl) return;
+  function renderSuggestions(items) {
+    const wrapEl = document.getElementById("shopSuggestions");
+    const countEl = document.getElementById("shopSuggestCount");
+    const toggleEl = document.getElementById("shopSuggestToggle");
+    const chipsEl = document.getElementById("shopSuggestChips");
+    if (!countEl || !toggleEl || !chipsEl) return;
 
-    const items = loadItems();
+    const prefs = loadPrefs();
+    const labels = getSortedSuggestionLabels(loadHistory());
     const activeTexts = new Set(
-      items.map((x) => capitalizeFirst(x.text || "").toLowerCase())
+      (Array.isArray(items) ? items : []).map((x) =>
+        capitalizeFirst(x.text || "").toLowerCase()
+      )
     );
 
-    subEl.textContent = "Klik Tilføj for at lægge varen på indkøbslisten";
+    if (wrapEl) {
+      wrapEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
+    }
+    countEl.textContent = `Forslag (${labels.length})`;
+    toggleEl.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
 
-    const entries = getHistoryDetailedEntries();
-    if (!entries.length) {
-      listEl.innerHTML = `<div class="meal-suggest-empty">Ingen gemte varer endnu.</div>`;
+    if (!prefs.suggestionsOpen) {
+      chipsEl.innerHTML = "";
       return;
     }
 
-    listEl.innerHTML = entries
-      .map((item) => {
-        const metaLabel = item.fromHistory
-          ? `Købt ${item.count} ${item.count === 1 ? "gang" : "gange"}`
-          : "Fra hukommelsen";
-        const onList = activeTexts.has(item.label.toLowerCase());
-        return `
-          <div class="meal-insp-row">
-            <div class="meal-insp-meta">
-              <span class="meal-insp-dish">${escapeHtml(item.label)}</span>
-              <span class="meal-insp-count">${escapeHtml(metaLabel)}${onList ? " · På listen" : ""}</span>
-            </div>
-            <button
-              type="button"
-              class="meal-insp-add-btn"
-              data-shop-insp-add="${escapeHtml(item.label)}"
-            >Tilføj</button>
-          </div>
-        `;
+    chipsEl.innerHTML = labels
+      .map((label) => {
+        const alreadyAdded = activeTexts.has(label.toLowerCase());
+        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" data-suggestion="${escapeHtml(label)}">+ ${escapeHtml(label)}</button>`;
       })
       .join("");
   }
 
-  function openInspirationModal() {
-    inspirationOpen = true;
-    ensureInspirationUi();
-    renderInspirationModal();
-    const modal = document.getElementById("shopInspirationModal");
-    if (modal) {
-      modal.hidden = false;
-    }
-  }
-
-  function closeInspirationModal() {
-    inspirationOpen = false;
-    const modal = document.getElementById("shopInspirationModal");
-    if (modal) {
-      modal.hidden = true;
-    }
-  }
-
   function render(statusText = "") {
-    ensureInspirationUi();
+    cleanupLegacyInspirationDom();
 
     const items = loadItems();
     const headerCountEl = document.getElementById("shopHeaderCount");
@@ -548,9 +455,7 @@
         statusText || (totalCount > 0 ? `Gemt (${totalCount} varer)` : "");
     }
 
-    if (inspirationOpen) {
-      renderInspirationModal();
-    }
+    renderSuggestions(items);
 
     if (!listEl) return;
 
@@ -603,6 +508,21 @@
   }
 
   function bindListEvents() {
+    if (!chipsListenerBound) {
+      const chipsEl = document.getElementById("shopSuggestChips");
+      if (chipsEl) {
+        chipsListenerBound = true;
+        chipsEl.addEventListener("click", (ev) => {
+          const btn =
+            ev.target && ev.target.closest ? ev.target.closest("[data-suggestion]") : null;
+          if (!btn) return;
+          if (ev.stopPropagation) ev.stopPropagation();
+          const label = btn.getAttribute("data-suggestion") || "";
+          window.samlAddSuggestion(label);
+        });
+      }
+    }
+
     if (listListenerBound) return;
     const listEl = document.getElementById("shopList");
     if (!listEl) return;
@@ -647,6 +567,9 @@
       }
       if (data.shoppingHistory && typeof data.shoppingHistory === "object") {
         saveHistory(data.shoppingHistory, { skipRemote: true });
+      }
+      if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
+        savePrefs(data.shoppingPrefs, { skipRemote: true });
       }
     } finally {
       isApplyingRemote = false;
@@ -696,8 +619,13 @@
     }
   }
 
-  window.samlOpenShopInspiration = openInspirationModal;
-  window.samlCloseShopInspiration = closeInspirationModal;
+  window.samlToggleSuggestions = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const prefs = loadPrefs();
+    prefs.suggestionsOpen = !prefs.suggestionsOpen;
+    savePrefs(prefs);
+    render();
+  };
 
   window.samlAddSuggestion = function (label) {
     addItemToList(label, 1);
@@ -772,7 +700,7 @@
 
   function init() {
     checkStorage();
-    ensureInspirationUi();
+    cleanupLegacyInspirationDom();
     bindListEvents();
     render();
     ensureAuthListener();
