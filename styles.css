@@ -14,7 +14,9 @@
   --high: #ff5c77;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -982,6 +984,10 @@ body {
   gap: 5px;
 }
 
+.meal-suggestions.is-collapsed .meal-suggest-chips {
+  display: none;
+}
+
 .meal-chip {
   appearance: none;
   border: 1px solid rgba(0, 245, 212, 0.28);
@@ -1013,7 +1019,7 @@ body {
 
 .meal-day-row {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   grid-template-areas:
     "day content"
     "day actions";
@@ -1026,22 +1032,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.09);
   min-width: 0;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-}
-
-/* Tomme dage: "Vælg ret" og "Spiser ude" på samme linje, hvor "Vælg ret" er klart størst */
-.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) {
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  grid-template-areas: "day content actions";
-}
-
-.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) .meal-day-col {
-  align-self: center;
-}
-
-.meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) .meal-day-actions {
-  width: auto;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
 }
 
 .meal-day-row.has-user-color {
@@ -1069,14 +1059,21 @@ body {
   grid-area: day;
   display: flex;
   flex-direction: column;
-  align-self: start;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 2px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   min-width: 0;
 }
 
 .meal-day-name {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
+  line-height: 1.15;
   color: var(--text);
 }
 
@@ -1085,203 +1082,12 @@ body {
 }
 
 .meal-day-date {
-  font-size: 0.66rem;
+  font-size: 0.64rem;
+  line-height: 1.15;
   color: var(--muted);
 }
 
 .meal-day-content {
   grid-area: content;
   min-width: 0;
-  width: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.meal-entry-main {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-  min-width: 0;
-  width: 100%;
-}
-
-.meal-dish-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--text);
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
-.meal-clickable-slot {
-  cursor: pointer;
-}
-
-.meal-clickable-slot:hover {
-  color: var(--neon-1);
-}
-
-.meal-fill-btn {
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  font-size: 0.74rem;
-}
-
-.meal-out-badge {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 209, 102, 0.15);
-  border: 1px solid rgba(255, 209, 102, 0.35);
-  color: var(--mid);
-}
-
-.meal-owner-tag {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--item-user-text, var(--neon-1));
-  flex-shrink: 0;
-}
-
-.meal-day-actions {
-  grid-area: actions;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  width: 100%;
-}
-
-.meal-mini-btn {
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  border-radius: 7px;
-  padding: 4px 8px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  white-space: nowrap;
-}
-
-.meal-mini-btn:hover {
-  border-color: rgba(0, 245, 212, 0.45);
-}
-
-.meal-mini-btn.is-on {
-  border-color: rgba(255, 209, 102, 0.45);
-  color: var(--mid);
-}
-
-.meal-mini-save {
-  border-color: rgba(0, 245, 212, 0.45);
-  color: var(--neon-1);
-}
-
-.meal-mini-del {
-  color: var(--high);
-}
-
-.meal-inline-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-}
-
-.meal-inline-input-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.meal-inline-btns {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-
-.meal-ac-dropdown {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  background: #0b0f1c;
-  border: 1px solid rgba(0, 245, 212, 0.35);
-  border-radius: 9px;
-  padding: 4px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-}
-
-.meal-ac-item {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  border-radius: 6px;
-  padding: 6px 8px;
-  font-size: 0.74rem;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-  width: 100%;
-}
-
-.meal-ac-item:hover,
-.meal-ac-item.is-active {
-  background: rgba(0, 245, 212, 0.16);
-  color: var(--neon-1);
-}
-
-.meal-ac-match {
-  color: var(--neon-1);
-  font-weight: 800;
-}
-
-.meal-footer {
-  margin-top: 7px;
-}
-
-.meal-footer .status:empty {
-  display: none;
-}
-
-@media (max-width: 600px) {
-  .meal-day-row {
-    grid-template-columns: 52px minmax(0, 1fr);
-    column-gap: 8px;
-    row-gap: 6px;
-    padding: 7px 8px;
-  }
-
-  .meal-day-row:not(.is-eating-out):not(:has(.meal-dish-text)):not(:has(.meal-inline-edit)) {
-    grid-template-columns: 52px minmax(0, 1fr) auto;
-    grid-template-areas: "day content actions";
-  }
-
-  .meal-mini-btn {
-    padding: 5px 8px;
-    font-size: 0.68rem;
-  }
-
-  .meal-fill-btn {
-    padding: 6px 8px;
-  }
-}
+  width: 10
