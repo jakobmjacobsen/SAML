@@ -610,6 +610,8 @@
           : "";
 
         let contentHtml = "";
+        let actionsHtml = "";
+
         if (isEditing) {
           contentHtml = `
             <div class="meal-inline-edit">
@@ -630,12 +632,25 @@
               </div>
             </div>
           `;
+          const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
+          const clearBtnHtml = hasContent
+            ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
+            : "";
+          actionsHtml = `
+            <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
+            ${clearBtnHtml}
+          `;
         } else if (isEatingOut) {
           contentHtml = `
             <div class="meal-entry-main">
               <span class="meal-out-badge">Spiser ude</span>
               ${ownerTagHtml}
             </div>
+          `;
+          actionsHtml = `
+            <button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
+            <button type="button" class="meal-mini-btn is-on" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Hjemme</button>
+            <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
           `;
         } else if (dishText) {
           contentHtml = `
@@ -644,24 +659,20 @@
               ${ownerTagHtml}
             </div>
           `;
+          actionsHtml = `
+            <button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ret ret</button>
+            <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
+            <button type="button" class="meal-mini-btn" data-action="to-shop" data-dish="${escapeHtml(dishText)}" title="Send til indkøbsliste" aria-label="Send til indkøbsliste">Til indkøb</button>
+            <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+          `;
         } else {
           contentHtml = `
-            <div class="meal-entry-main">
-              <span class="meal-empty-label meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ingen ret valgt</span>
-            </div>
+            <button type="button" class="meal-mini-btn meal-fill-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
+          `;
+          actionsHtml = `
+            <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
           `;
         }
-
-        const shopBtnHtml = dishText
-          ? `<button type="button" class="meal-mini-btn" data-action="to-shop" data-dish="${escapeHtml(dishText)}" title="Send til indkøbsliste" aria-label="Send til indkøbsliste">Til indkøb</button>`
-          : "";
-
-        const clearBtnHtml = hasContent
-          ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
-          : "";
-
-        const editBtnLabel = hasContent && !isEatingOut ? "Ret ret" : "Vælg ret";
-        const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
 
         return `
           <div
@@ -676,10 +687,7 @@
               ${contentHtml}
             </div>
             <div class="meal-day-actions">
-              ${!isEditing ? `<button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">${editBtnLabel}</button>` : ""}
-              <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
-              ${shopBtnHtml}
-              ${clearBtnHtml}
+              ${actionsHtml}
             </div>
           </div>
         `;
