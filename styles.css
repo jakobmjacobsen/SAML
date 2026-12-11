@@ -888,60 +888,6 @@ body {
 }
 
 /* Madplan-modul (#mealBox) — rullende 10 dage, brugerfarve & mobilvenligt layout */
-.meal-active-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.meal-active-day {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--neon-1);
-}
-
-.meal-top-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.meal-out-toggle,
-.meal-clear-day-btn {
-  appearance: none;
-  border-radius: 8px;
-  padding: 5px 9px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.meal-out-toggle.is-active {
-  border-color: rgba(255, 209, 102, 0.55);
-  background: rgba(255, 209, 102, 0.16);
-  color: var(--mid);
-}
-
-.meal-clear-day-btn {
-  color: var(--muted);
-}
-
-.meal-form {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-bottom: 8px;
-}
-
-.meal-input,
 .meal-inline-input {
   width: 100%;
   min-width: 0;
@@ -954,39 +900,8 @@ body {
   outline: none;
 }
 
-.meal-input:focus,
 .meal-inline-input:focus {
   border-color: rgba(0, 245, 212, 0.55);
-}
-
-.meal-form-btns {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 7px;
-}
-
-.meal-save-btn,
-.meal-shop-btn {
-  appearance: none;
-  border-radius: 10px;
-  padding: 7px 11px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  cursor: pointer;
-  touch-action: manipulation;
-  white-space: nowrap;
-}
-
-.meal-save-btn {
-  border: 1px solid rgba(0, 245, 212, 0.42);
-  background: rgba(0, 245, 212, 0.15);
-  color: var(--neon-1);
-}
-
-.meal-shop-btn {
-  border: 1px solid rgba(123, 97, 255, 0.42);
-  background: rgba(123, 97, 255, 0.15);
-  color: #c4b5fd;
 }
 
 .meal-suggestions {
@@ -1056,7 +971,7 @@ body {
 
 .meal-day-row {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) auto;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
@@ -1066,9 +981,10 @@ body {
   min-width: 0;
 }
 
-.meal-day-row.is-selected {
-  border-color: rgba(0, 245, 212, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(0, 245, 212, 0.16);
+.meal-day-row.is-today {
+  border: 1.5px solid rgba(0, 245, 212, 0.65);
+  background: rgba(0, 245, 212, 0.07);
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.16), inset 0 0 0 1px rgba(0, 245, 212, 0.14);
 }
 
 .meal-day-row.has-user-color {
@@ -1076,28 +992,42 @@ body {
   background: var(--item-user-bg);
 }
 
+.meal-day-row.is-today.has-user-color {
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.18);
+}
+
 .meal-day-row.is-eating-out {
   border-style: dashed;
 }
 
-.meal-day-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  text-align: left;
-  padding: 2px 4px;
-  cursor: pointer;
-  touch-action: manipulation;
+.meal-day-col {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
+.meal-day-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .meal-day-name {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--text);
+}
+
+.meal-today-tag {
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 245, 212, 0.2);
+  border: 1px solid rgba(0, 245, 212, 0.5);
+  color: var(--neon-1);
+  line-height: 1.2;
 }
 
 .meal-day-date {
@@ -1206,9 +1136,13 @@ body {
   margin-top: 7px;
 }
 
+.meal-footer .status:empty {
+  display: none;
+}
+
 @media (max-width: 520px) {
   .meal-day-row {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 68px minmax(0, 1fr);
   }
 
   .meal-day-actions {
