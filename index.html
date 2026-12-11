@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -115,9 +115,9 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid var(--user-badge-border, var(--item-user-border, rgba(96, 165, 250, 0.42)));
-      background: var(--user-badge-bg, var(--item-user-bg, rgba(96, 165, 250, 0.16)));
-      color: var(--user-badge-text, var(--item-user-text, #93c5fd));
+      border: 1px solid var(--user-badge-border, var(--item-user-border, rgba(56, 189, 248, 0.62)));
+      background: var(--user-badge-bg, var(--item-user-bg, rgba(56, 189, 248, 0.2)));
+      color: var(--user-badge-text, var(--item-user-text, #7dd3fc));
       border-radius: 999px;
       padding: 5px 12px;
       font-size: 0.78rem;
@@ -153,7 +153,7 @@
       position: absolute;
       top: calc(100% + 10px);
       left: 0;
-      width: min(310px, 92vw);
+      width: min(320px, 92vw);
       background: #0e1322;
       border: 1px solid rgba(0, 245, 212, 0.35);
       border-radius: 14px;
@@ -520,57 +520,87 @@
     const USER_COLORS_KEY = "saml_user_colors_v1";
     const USER_NAMES_KEY = "saml_user_names_v1";
 
-    // Én samlet kilde til alle brugerfarver og standard-fallback
+    // 8 tydeligt adskilte farver med høj kontrast mod mørkt tema
     const PALETTE_OPTIONS = [
       {
-        id: "blue",
-        label: "Blå",
-        swatch: "#60a5fa",
-        border: "rgba(96, 165, 250, 0.42)",
-        itemBg: "rgba(96, 165, 250, 0.09)",
-        badgeBg: "rgba(96, 165, 250, 0.16)",
-        badgeText: "#93c5fd",
-        qty: "#93c5fd"
+        id: "sky",
+        label: "Himmelblå",
+        swatch: "#38bdf8",
+        border: "rgba(56, 189, 248, 0.65)",
+        itemBg: "rgba(56, 189, 248, 0.16)",
+        badgeBg: "rgba(56, 189, 248, 0.22)",
+        badgeText: "#7dd3fc",
+        qty: "#7dd3fc"
       },
       {
-        id: "green",
-        label: "Grøn",
-        swatch: "#2ee59d",
-        border: "rgba(46, 229, 157, 0.42)",
-        itemBg: "rgba(46, 229, 157, 0.09)",
-        badgeBg: "rgba(46, 229, 157, 0.16)",
-        badgeText: "#2ee59d",
-        qty: "#2ee59d"
+        id: "violet",
+        label: "Violet / Lilla",
+        swatch: "#c084fc",
+        border: "rgba(192, 132, 252, 0.68)",
+        itemBg: "rgba(192, 132, 252, 0.16)",
+        badgeBg: "rgba(192, 132, 252, 0.22)",
+        badgeText: "#e9d5ff",
+        qty: "#e9d5ff"
       },
       {
-        id: "purple",
-        label: "Lilla",
-        swatch: "#a78bfa",
-        border: "rgba(167, 139, 250, 0.44)",
-        itemBg: "rgba(167, 139, 250, 0.1)",
-        badgeBg: "rgba(167, 139, 250, 0.18)",
-        badgeText: "#c4b5fd",
-        qty: "#c4b5fd"
+        id: "emerald",
+        label: "Smaragdgrøn",
+        swatch: "#10b981",
+        border: "rgba(16, 185, 129, 0.65)",
+        itemBg: "rgba(16, 185, 129, 0.16)",
+        badgeBg: "rgba(16, 185, 129, 0.22)",
+        badgeText: "#6ee7b7",
+        qty: "#6ee7b7"
       },
       {
         id: "amber",
-        label: "Rav / Guld",
-        swatch: "#ffd166",
-        border: "rgba(255, 209, 102, 0.44)",
-        itemBg: "rgba(255, 209, 102, 0.09)",
-        badgeBg: "rgba(255, 209, 102, 0.16)",
-        badgeText: "#ffd166",
-        qty: "#ffd166"
+        label: "Rav / Gul",
+        swatch: "#fbbf24",
+        border: "rgba(251, 191, 36, 0.68)",
+        itemBg: "rgba(251, 191, 36, 0.16)",
+        badgeBg: "rgba(251, 191, 36, 0.22)",
+        badgeText: "#fde68a",
+        qty: "#fde68a"
       },
       {
-        id: "rose",
-        label: "Rød / Rosa",
-        swatch: "#ff5c77",
-        border: "rgba(255, 92, 119, 0.44)",
-        itemBg: "rgba(255, 92, 119, 0.09)",
-        badgeBg: "rgba(255, 92, 119, 0.16)",
-        badgeText: "#ff8fa3",
-        qty: "#ff8fa3"
+        id: "coral",
+        label: "Koral / Rød",
+        swatch: "#fb7185",
+        border: "rgba(251, 113, 133, 0.68)",
+        itemBg: "rgba(251, 113, 133, 0.16)",
+        badgeBg: "rgba(251, 113, 133, 0.22)",
+        badgeText: "#fda4af",
+        qty: "#fda4af"
+      },
+      {
+        id: "orange",
+        label: "Orange",
+        swatch: "#fb923c",
+        border: "rgba(251, 146, 60, 0.68)",
+        itemBg: "rgba(251, 146, 60, 0.16)",
+        badgeBg: "rgba(251, 146, 60, 0.22)",
+        badgeText: "#fdba74",
+        qty: "#fdba74"
+      },
+      {
+        id: "magenta",
+        label: "Pink / Magenta",
+        swatch: "#f472b6",
+        border: "rgba(244, 114, 182, 0.68)",
+        itemBg: "rgba(244, 114, 182, 0.16)",
+        badgeBg: "rgba(244, 114, 182, 0.22)",
+        badgeText: "#f9a8d4",
+        qty: "#f9a8d4"
+      },
+      {
+        id: "lime",
+        label: "Limegrøn",
+        swatch: "#a3e635",
+        border: "rgba(163, 230, 53, 0.65)",
+        itemBg: "rgba(163, 230, 53, 0.15)",
+        badgeBg: "rgba(163, 230, 53, 0.22)",
+        badgeText: "#d9f99d",
+        qty: "#d9f99d"
       }
     ];
 
