@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve som indkøbslisten, "Spiser ude", touch-drag & op til 200 retter)
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter & op til 200 retter)
 (function () {
   "use strict";
 
