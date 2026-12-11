@@ -348,9 +348,8 @@
         if (countDiff !== 0) return countDiff;
         return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
       })
-      .map(([, val], idx) => ({
-        label: String(val.label || "").trim(),
-        idx
+      .map(([, val]) => ({
+        label: String(val.label || "").trim()
       }))
       .filter((x) => x.label);
 
