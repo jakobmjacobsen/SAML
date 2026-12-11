@@ -48,6 +48,29 @@
     return storageAvailable;
   }
 
+  function readJsonStorage(key, fallback) {
+    if (!storageAvailable) return fallback;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw);
+    } catch {
+      storageAvailable = false;
+      return fallback;
+    }
+  }
+
+  function writeJsonStorage(key, value) {
+    if (!storageAvailable) return false;
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      storageAvailable = false;
+      return false;
+    }
+  }
+
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -170,68 +193,46 @@
   }
 
   function loadPlan() {
-    if (!storageAvailable) {
-      return memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
-    }
-    try {
-      const raw = window.localStorage.getItem(PLAN_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      storageAvailable = false;
-      return memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
-    }
+    const fallback = memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
+    const parsed = readJsonStorage(PLAN_KEY, fallback);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
   }
 
   function savePlan(planObj, extraStatus) {
     const cleanPlan = planObj && typeof planObj === "object" ? planObj : {};
     memoryPlan = { ...cleanPlan };
-    let ok = true;
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(PLAN_KEY, JSON.stringify(cleanPlan));
-      } catch {
-        storageAvailable = false;
-        ok = false;
-      }
-    } else {
-      ok = false;
-    }
+    const ok = writeJsonStorage(PLAN_KEY, cleanPlan);
     syncRemoteState({ mealPlan: cleanPlan });
     render(extraStatus);
     return ok;
   }
 
   function loadHistory() {
-    if (!storageAvailable) {
-      return memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
-    }
-    try {
-      const raw = window.localStorage.getItem(HISTORY_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      storageAvailable = false;
-      return memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
-    }
+    const fallback = memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
+    const parsed = readJsonStorage(HISTORY_KEY, fallback);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
+  }
+
+  function sortHistoryEntries(histObj) {
+    return Object.entries(histObj || {})
+      .filter(([key, val]) => Boolean(String(key || "").trim()) && val && typeof val === "object")
+      .sort((a, b) => {
+        const aCount = Number(a[1]?.count || 1);
+        const bCount = Number(b[1]?.count || 1);
+        if (aCount !== bCount) return bCount - aCount;
+        const aTime = Number(a[1]?.lastUsed || 0);
+        const bTime = Number(b[1]?.lastUsed || 0);
+        return bTime - aTime;
+      });
   }
 
   function trimHistoryToLimit(histObj) {
-    const entries = Object.entries(histObj || {});
+    const entries = sortHistoryEntries(histObj);
     if (entries.length <= MAX_HISTORY_ITEMS) {
-      return histObj || {};
+      return histObj && typeof histObj === "object" ? histObj : {};
     }
-    entries.sort((a, b) => {
-      const aCount = Number(a[1]?.count || 1);
-      const bCount = Number(b[1]?.count || 1);
-      if (aCount !== bCount) return bCount - aCount;
-      const aTime = Number(a[1]?.lastUsed || 0);
-      const bTime = Number(b[1]?.lastUsed || 0);
-      return bTime - aTime;
-    });
-    const kept = entries.slice(0, MAX_HISTORY_ITEMS);
     const next = {};
-    for (const [k, v] of kept) {
+    for (const [k, v] of entries.slice(0, MAX_HISTORY_ITEMS)) {
       next[k] = v;
     }
     return next;
@@ -240,13 +241,7 @@
   function saveHistory(histObj) {
     const trimmed = trimHistoryToLimit(histObj);
     memoryHistory = { ...trimmed };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
-      } catch {
-        storageAvailable = false;
-      }
-    }
+    writeJsonStorage(HISTORY_KEY, trimmed);
     syncRemoteState({ mealHistory: trimmed });
     return trimmed;
   }
@@ -267,26 +262,34 @@
 
   function getAllHistoryAndStarterDishes() {
     const hist = loadHistory();
-    const sortedHist = Object.values(hist || {})
-      .filter((x) => x && x.label)
-      .sort((a, b) => {
-        const cDiff = Number(b.count || 0) - Number(a.count || 0);
-        if (cDiff !== 0) return cDiff;
-        return Number(b.lastUsed || 0) - Number(a.lastUsed || 0);
-      })
-      .map((x) => x.label);
+    const sortedHist = sortHistoryEntries(hist)
+      .map(([, val]) => String(val.label || "").trim())
+      .filter(Boolean);
 
-    const combined = [...sortedHist];
-    for (const starter of STARTER_DISHES) {
-      const exists = combined.some((item) => item.toLowerCase() === starter.toLowerCase());
-      if (!exists) combined.push(starter);
+    const seen = new Set();
+    const combined = [];
+
+    for (const dish of sortedHist) {
+      const low = dish.toLowerCase();
+      if (!seen.has(low)) {
+        seen.add(low);
+        combined.push(dish);
+      }
     }
+
+    for (const starter of STARTER_DISHES) {
+      const low = starter.toLowerCase();
+      if (!seen.has(low)) {
+        seen.add(low);
+        combined.push(starter);
+      }
+    }
+
     return combined;
   }
 
   function getSuggestedDishes(limit) {
-    const maxItems = limit || 8;
-    return getAllHistoryAndStarterDishes().slice(0, maxItems);
+    return getAllHistoryAndStarterDishes().slice(0, limit || 8);
   }
 
   function getMatchingHistorySuggestions(query, limit) {
@@ -315,30 +318,19 @@
   }
 
   function loadPrefs() {
-    if (!storageAvailable) {
-      return { suggestionsOpen: true, ...(memoryPrefs || {}) };
-    }
-    try {
-      const raw = window.localStorage.getItem(PREFS_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        suggestionsOpen: parsed && typeof parsed.suggestionsOpen === "boolean" ? parsed.suggestionsOpen : true
-      };
-    } catch {
-      return { suggestionsOpen: true };
-    }
+    const parsed = readJsonStorage(PREFS_KEY, memoryPrefs);
+    return {
+      suggestionsOpen:
+        parsed && typeof parsed.suggestionsOpen === "boolean"
+          ? parsed.suggestionsOpen
+          : true
+    };
   }
 
   function savePrefs(prefsObj) {
     const next = { suggestionsOpen: Boolean(prefsObj && prefsObj.suggestionsOpen) };
     memoryPrefs = { ...next };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-      } catch {
-        storageAvailable = false;
-      }
-    }
+    writeJsonStorage(PREFS_KEY, next);
   }
 
   function syncRemoteState(patch) {
@@ -362,19 +354,11 @@
       try {
         if (remoteData.mealPlan && typeof remoteData.mealPlan === "object") {
           memoryPlan = { ...remoteData.mealPlan };
-          if (storageAvailable) {
-            try {
-              window.localStorage.setItem(PLAN_KEY, JSON.stringify(memoryPlan));
-            } catch {}
-          }
+          writeJsonStorage(PLAN_KEY, memoryPlan);
         }
         if (remoteData.mealHistory && typeof remoteData.mealHistory === "object") {
           memoryHistory = trimHistoryToLimit(remoteData.mealHistory);
-          if (storageAvailable) {
-            try {
-              window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memoryHistory));
-            } catch {}
-          }
+          writeJsonStorage(HISTORY_KEY, memoryHistory);
         }
         render();
       } finally {
@@ -387,6 +371,20 @@
     return Boolean(entry && !entry.eatingOut && String(entry.dish || "").trim());
   }
 
+  function updateDayEntry(plan, dateKey, nextEntry, statusMsg) {
+    if (!dateKey) return;
+    if (nextEntry) {
+      plan[dateKey] = nextEntry;
+    } else {
+      delete plan[dateKey];
+    }
+    if (editingDateKey === dateKey) {
+      editingDateKey = null;
+      activeAcIndex = -1;
+    }
+    savePlan(plan, statusMsg);
+  }
+
   function moveOrSwapDish(sourceKey, targetKey) {
     if (!sourceKey || !targetKey || sourceKey === targetKey) return;
     const plan = loadPlan();
@@ -396,19 +394,20 @@
     const targetEntry = plan[targetKey];
     const targetIsMeal = hasMealEntry(targetEntry);
     const dishLabel = String(sourceEntry.dish || "").trim();
+    const now = Date.now();
 
     if (targetIsMeal) {
       plan[targetKey] = {
         ...sourceEntry,
         type: "meal",
         eatingOut: false,
-        updatedAt: Date.now()
+        updatedAt: now
       };
       plan[sourceKey] = {
         ...targetEntry,
         type: "meal",
         eatingOut: false,
-        updatedAt: Date.now()
+        updatedAt: now
       };
       if (editingDateKey === sourceKey) editingDateKey = targetKey;
       savePlan(plan, `Byttede "${dishLabel}" med "${String(targetEntry.dish || "").trim()}"`);
@@ -417,7 +416,7 @@
         ...sourceEntry,
         type: "meal",
         eatingOut: false,
-        updatedAt: Date.now()
+        updatedAt: now
       };
       delete plan[sourceKey];
       if (editingDateKey === sourceKey) editingDateKey = targetKey;
@@ -432,24 +431,24 @@
     const meta = getActiveUserMeta();
 
     if (!clean) {
-      delete plan[dateKey];
-      if (editingDateKey === dateKey) editingDateKey = null;
-      savePlan(plan, "Dag ryddet");
+      updateDayEntry(plan, dateKey, null, "Dag ryddet");
       return;
     }
 
-    plan[dateKey] = {
-      type: "meal",
-      dish: clean,
-      eatingOut: false,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName,
-      updatedAt: Date.now()
-    };
     recordDishInHistory(clean);
-    editingDateKey = null;
-    activeAcIndex = -1;
-    savePlan(plan, `Gemte: "${clean}"`);
+    updateDayEntry(
+      plan,
+      dateKey,
+      {
+        type: "meal",
+        dish: clean,
+        eatingOut: false,
+        ownerKey: meta.ownerKey,
+        ownerName: meta.ownerName,
+        updatedAt: Date.now()
+      },
+      `Gemte: "${clean}"`
+    );
   }
 
   function toggleDayEatingOut(dateKey) {
@@ -459,30 +458,28 @@
     const meta = getActiveUserMeta();
 
     if (current && current.eatingOut) {
-      delete plan[dateKey];
-      if (editingDateKey === dateKey) editingDateKey = null;
-      savePlan(plan, "Sat til hjemme");
+      updateDayEntry(plan, dateKey, null, "Sat til hjemme");
       return;
     }
 
-    plan[dateKey] = {
-      type: "out",
-      dish: "",
-      eatingOut: true,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName,
-      updatedAt: Date.now()
-    };
-    if (editingDateKey === dateKey) editingDateKey = null;
-    savePlan(plan, "Sat til spiser ude");
+    updateDayEntry(
+      plan,
+      dateKey,
+      {
+        type: "out",
+        dish: "",
+        eatingOut: true,
+        ownerKey: meta.ownerKey,
+        ownerName: meta.ownerName,
+        updatedAt: Date.now()
+      },
+      "Sat til spiser ude"
+    );
   }
 
   function clearDayPlan(dateKey) {
     if (!dateKey) return;
-    const plan = loadPlan();
-    delete plan[dateKey];
-    if (editingDateKey === dateKey) editingDateKey = null;
-    savePlan(plan, "Dag ryddet");
+    updateDayEntry(loadPlan(), dateKey, null, "Dag ryddet");
   }
 
   function renderAutocompleteDropdown(dateKey, query) {
@@ -637,6 +634,10 @@
             ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk ret til anden dag" aria-label="Træk ret til anden dag">⋮⋮</button>`
             : "";
 
+        const clearBtnHtml = hasContent
+          ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
+          : "";
+
         let contentHtml = "";
         let actionsHtml = "";
 
@@ -661,9 +662,6 @@
             </div>
           `;
           const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
-          const clearBtnHtml = hasContent
-            ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
-            : "";
           actionsHtml = `
             <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
             ${clearBtnHtml}
@@ -674,11 +672,10 @@
               <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${ownerTagHtml}
-                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+                ${clearBtnHtml}
               </span>
             </div>
           `;
-          actionsHtml = "";
         } else if (dishText) {
           contentHtml = `
             <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
@@ -688,11 +685,10 @@
               </span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${ownerTagHtml}
-                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+                ${clearBtnHtml}
               </span>
             </div>
           `;
-          actionsHtml = "";
         } else {
           contentHtml = `
             <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
@@ -700,7 +696,6 @@
               <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
             </div>
           `;
-          actionsHtml = "";
         }
 
         return `
@@ -715,11 +710,7 @@
             <div class="meal-day-content">
               ${contentHtml}
             </div>
-            ${
-              actionsHtml
-                ? `<div class="meal-day-actions">${actionsHtml}</div>`
-                : `<div class="meal-day-actions" style="display:none;"></div>`
-            }
+            <div class="meal-day-actions"${actionsHtml ? "" : ' style="display:none;"'}>${actionsHtml}</div>
           </div>
         `;
       })
