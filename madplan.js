@@ -693,11 +693,12 @@
           `;
         } else {
           contentHtml = `
-            <button type="button" class="meal-mini-btn meal-fill-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
+            <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+              <button type="button" class="meal-mini-btn meal-fill-btn" style="flex:1 1 auto;width:auto;text-align:left;" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
+              <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
+            </div>
           `;
-          actionsHtml = `
-            <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
-          `;
+          actionsHtml = "";
         }
 
         return `
@@ -712,9 +713,11 @@
             <div class="meal-day-content">
               ${contentHtml}
             </div>
-            <div class="meal-day-actions">
-              ${actionsHtml}
-            </div>
+            ${
+              actionsHtml
+                ? `<div class="meal-day-actions">${actionsHtml}</div>`
+                : `<div class="meal-day-actions" style="display:none;"></div>`
+            }
           </div>
         `;
       })
