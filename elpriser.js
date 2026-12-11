@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet ELpris inkl. moms + kompakt 3-kolonne niveauoversigt og time i header)
+// elpriser.js — SAML (Samlet ELpris inkl. moms + kompakt 3-kolonne niveauoversigt: Lav, Mellem, Høj)
 (() => {
   "use strict";
 
@@ -1125,9 +1125,21 @@
       const cheapCardEl = document.getElementById("cheapCard");
       const midCardEl = document.getElementById("midCard");
       const highCardEl = document.getElementById("highCard");
-      if (cheapCardEl) cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
-      if (midCardEl) midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
-      if (highCardEl) highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
+      if (cheapCardEl) {
+        const lbl = cheapCardEl.querySelector(".stat-label");
+        if (lbl) lbl.textContent = "Lav";
+        cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
+      }
+      if (midCardEl) {
+        const lbl = midCardEl.querySelector(".stat-label");
+        if (lbl) lbl.textContent = "Mellem";
+        midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
+      }
+      if (highCardEl) {
+        const lbl = highCardEl.querySelector(".stat-label");
+        if (lbl) lbl.textContent = "Høj";
+        highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
+      }
 
       const cheapValEl = document.getElementById("cheapVal");
       const cheapSlotEl = document.getElementById("cheapSlot");
@@ -1180,7 +1192,7 @@
           tmOverviewEl.innerHTML = `
             <div class="tomorrow-title">I morgen</div>
             <div class="tomorrow-tiers">
-              <div class="tm-tier cheap"><span class="tm-lbl">Billigst:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
+              <div class="tm-tier cheap"><span class="tm-lbl">Lav:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
               <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
               <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
             </div>
