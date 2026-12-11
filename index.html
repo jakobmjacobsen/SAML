@@ -919,6 +919,7 @@
     window.samlAuth = {
       getCurrentUser: () => auth.currentUser,
       onAuthChange: (fn) => {
+        if (typeof fn !== "function") return () => {};
         authListeners.add(fn);
         if (authInitialized) {
           try {
@@ -932,26 +933,48 @@
     window.samlFirestore = {
       async getSharedState() {
         if (!auth.currentUser) return null;
-        const snap = await getDoc(sharedDocRef);
-        return snap.exists() ? snap.data() : null;
+        try {
+          const snap = await getDoc(sharedDocRef);
+          return snap.exists() ? snap.data() : null;
+        } catch {
+          return null;
+        }
       },
       async saveSharedPatch(patch) {
         if (!auth.currentUser || !patch || typeof patch !== "object") return false;
-        await setDoc(sharedDocRef, patch, { merge: true });
-        return true;
+        try {
+          await setDoc(sharedDocRef, patch, { merge: true });
+          return true;
+        } catch {
+          return false;
+        }
       },
       async saveBoxOrder(orderIds) {
         if (!auth.currentUser || !Array.isArray(orderIds)) return false;
-        await setDoc(sharedDocRef, { boxOrder: orderIds }, { merge: true });
-        return true;
+        try {
+          await setDoc(sharedDocRef, { boxOrder: orderIds }, { merge: true });
+          return true;
+        } catch {
+          return false;
+        }
       },
       subscribeSharedState(callback) {
-        if (!auth.currentUser) return () => {};
-        return onSnapshot(sharedDocRef, (snap) => {
-          if (snap.exists() && typeof callback === "function") {
-            callback(snap.data());
-          }
-        });
+        if (!auth.currentUser || typeof callback !== "function") {
+          return () => {};
+        }
+        try {
+          return onSnapshot(
+            sharedDocRef,
+            (snap) => {
+              if (snap.exists()) {
+                callback(snap.data());
+              }
+            },
+            () => {}
+          );
+        } catch {
+          return () => {};
+        }
       }
     };
 
@@ -1003,6 +1026,7 @@
         }
 
         unsubscribeShared = window.samlFirestore.subscribeSharedState((data) => {
+          if (!data || typeof data !== "object") return;
           if (Array.isArray(data.boxOrder) && typeof window.samlApplyBoxOrder === "function") {
             window.samlApplyBoxOrder(data.boxOrder);
             try {
