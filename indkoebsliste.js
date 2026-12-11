@@ -59,6 +59,7 @@
   let boundUserKey = "";
   let isApplyingRemote = false;
   let listListenerBound = false;
+  let chipsListenerBound = false;
 
   function checkStorage() {
     try {
@@ -81,8 +82,8 @@
       .replace(/'/g, "&#39;");
   }
 
-  function escapeAttrJs(str) {
-    return escapeHtml(str).replace(/\\/g, "\\\\");
+  function createItemId() {
+    return `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
   function getActiveUser() {
@@ -173,10 +174,7 @@
 
   function normalizeItem(item) {
     const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
-    const id =
-      item && item.id
-        ? String(item.id)
-        : `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const id = item && item.id ? String(item.id) : createItemId();
     const text = item && item.text ? String(item.text).trim() : "";
     const done = Boolean(item && item.done);
     const ownerKey = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
@@ -192,9 +190,9 @@
     };
   }
 
-  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
-    if (!historyObj || typeof historyObj !== "object") return {};
-    const entries = Object.entries(historyObj)
+  function sortHistoryEntries(historyObj) {
+    if (!historyObj || typeof historyObj !== "object") return [];
+    return Object.entries(historyObj)
       .filter(
         ([key, val]) =>
           Boolean(String(key || "").trim()) && val && typeof val === "object"
@@ -203,9 +201,11 @@
         const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
         if (countDiff !== 0) return countDiff;
         return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
-      })
-      .slice(0, maxItems);
+      });
+  }
 
+  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
+    const entries = sortHistoryEntries(historyObj).slice(0, maxItems);
     const trimmed = {};
     for (const [key, val] of entries) {
       trimmed[key] = {
@@ -215,6 +215,28 @@
       };
     }
     return trimmed;
+  }
+
+  function readJsonStorage(key, fallback) {
+    if (!storageAvailable) return fallback;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJsonStorage(key, value) {
+    if (!storageAvailable) return false;
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      storageAvailable = false;
+      return false;
+    }
   }
 
   function syncRemoteState(patch) {
@@ -228,22 +250,11 @@
   }
 
   function loadItems() {
-    const source = !storageAvailable
+    const rawItems = !storageAvailable
       ? memoryFallback
-      : (() => {
-          try {
-            const raw = window.localStorage.getItem(STORAGE_KEY);
-            const parsed = raw ? JSON.parse(raw) : [];
-            return Array.isArray(parsed) ? parsed : [];
-          } catch {
-            storageAvailable = false;
-            return memoryFallback;
-          }
-        })();
-
-    return (Array.isArray(source) ? source : [])
-      .map(normalizeItem)
-      .filter((x) => x.text);
+      : readJsonStorage(STORAGE_KEY, memoryFallback);
+    const list = Array.isArray(rawItems) ? rawItems : memoryFallback;
+    return list.map(normalizeItem).filter((x) => x.text);
   }
 
   function saveItems(items, options = {}) {
@@ -252,18 +263,7 @@
       .filter((x) => x.text);
 
     memoryFallback = normalized.slice();
-    let ok = true;
-
-    if (!storageAvailable) {
-      ok = false;
-    } else {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-      } catch {
-        storageAvailable = false;
-        ok = false;
-      }
-    }
+    const ok = writeJsonStorage(STORAGE_KEY, normalized);
 
     if (!options.skipRemote) {
       syncRemoteState({ shoppingItems: normalized });
@@ -273,24 +273,16 @@
   }
 
   function loadHistory() {
-    if (!storageAvailable) return trimHistory(memoryHistory);
-    try {
-      const raw = window.localStorage.getItem(HISTORY_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return trimHistory(parsed && typeof parsed === "object" ? parsed : {});
-    } catch {
-      return trimHistory(memoryHistory);
-    }
+    const rawHist = !storageAvailable
+      ? memoryHistory
+      : readJsonStorage(HISTORY_KEY, memoryHistory);
+    return trimHistory(rawHist && typeof rawHist === "object" ? rawHist : memoryHistory);
   }
 
   function saveHistory(historyObj, options = {}) {
     const trimmed = trimHistory(historyObj);
     memoryHistory = { ...trimmed };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
-      } catch {}
-    }
+    writeJsonStorage(HISTORY_KEY, trimmed);
     if (!options.skipRemote) {
       syncRemoteState({ shoppingHistory: trimmed });
     }
@@ -310,61 +302,41 @@
     saveHistory(hist);
   }
 
+  function normalizePrefs(prefs) {
+    return {
+      suggestionsOpen:
+        prefs && typeof prefs.suggestionsOpen === "boolean"
+          ? prefs.suggestionsOpen
+          : true
+    };
+  }
+
   function loadPrefs() {
-    if (!storageAvailable) return { ...memoryPrefs };
-    try {
-      const raw = window.localStorage.getItem(PREFS_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        suggestionsOpen:
-          parsed && typeof parsed.suggestionsOpen === "boolean"
-            ? parsed.suggestionsOpen
-            : true
-      };
-    } catch {
-      return { ...memoryPrefs };
-    }
+    const rawPrefs = !storageAvailable
+      ? memoryPrefs
+      : readJsonStorage(PREFS_KEY, memoryPrefs);
+    return normalizePrefs(rawPrefs && typeof rawPrefs === "object" ? rawPrefs : memoryPrefs);
   }
 
   function savePrefs(prefs, options = {}) {
-    const normalized = {
-      suggestionsOpen: Boolean(prefs && prefs.suggestionsOpen)
-    };
+    const normalized = normalizePrefs(prefs);
     memoryPrefs = { ...normalized };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(normalized));
-      } catch {}
-    }
+    writeJsonStorage(PREFS_KEY, normalized);
     if (!options.skipRemote) {
       syncRemoteState({ shoppingPrefs: normalized });
     }
   }
 
   function getSortedSuggestionLabels(historyObj) {
-    const entries = Object.entries(historyObj || {})
-      .filter(
-        ([key, val]) =>
-          Boolean(String(key || "").trim()) && val && typeof val === "object"
-      )
-      .sort(([, a], [, b]) => {
-        const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
-        if (countDiff !== 0) return countDiff;
-        return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
-      })
-      .map(([, val]) => ({
-        label: String(val.label || "").trim()
-      }))
-      .filter((x) => x.label);
-
     const seen = new Set();
     const result = [];
 
-    for (const item of entries) {
-      const lower = item.label.toLowerCase();
-      if (!seen.has(lower)) {
+    for (const [, val] of sortHistoryEntries(historyObj)) {
+      const label = String(val.label || "").trim();
+      const lower = label.toLowerCase();
+      if (label && !seen.has(lower)) {
         seen.add(lower);
-        result.push(item.label);
+        result.push(label);
       }
     }
 
@@ -379,7 +351,36 @@
     return result.slice(0, 12);
   }
 
+  function addItemToList(rawText, qty = 1) {
+    const clean = String(rawText || "").trim();
+    if (!clean) return false;
+    const safeQty = Math.max(1, parseInt(qty, 10) || 1);
+    recordHistory(clean);
+    const meta = getActiveUserMeta();
+    const items = loadItems();
+    items.unshift({
+      id: createItemId(),
+      text: clean,
+      qty: safeQty,
+      done: false,
+      ownerKey: meta.ownerKey,
+      ownerName: meta.ownerName
+    });
+    const ok = saveItems(items);
+    render(
+      safeQty > 1
+        ? ok
+          ? `Gemt: ${safeQty} × "${clean}"`
+          : `Tilføjet uden lagring: ${safeQty} × "${clean}"`
+        : ok
+          ? `Tilføjet: "${clean}"`
+          : `Tilføjet uden lagring: "${clean}"`
+    );
+    return true;
+  }
+
   function renderSuggestions(items) {
+    const wrapEl = document.getElementById("shopSuggestions");
     const countEl = document.getElementById("shopSuggestCount");
     const toggleEl = document.getElementById("shopSuggestToggle");
     const chipsEl = document.getElementById("shopSuggestChips");
@@ -391,16 +392,21 @@
       (Array.isArray(items) ? items : []).map((x) => String(x.text || "").toLowerCase())
     );
 
+    if (wrapEl) {
+      wrapEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
+    }
     countEl.textContent = `Forslag (${labels.length})`;
     toggleEl.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
-    chipsEl.style.display = prefs.suggestionsOpen ? "" : "none";
 
-    if (!prefs.suggestionsOpen) return;
+    if (!prefs.suggestionsOpen) {
+      chipsEl.innerHTML = "";
+      return;
+    }
 
     chipsEl.innerHTML = labels
       .map((label) => {
         const alreadyAdded = activeTexts.has(label.toLowerCase());
-        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" onclick="window.samlAddSuggestion('${escapeAttrJs(label)}')">+ ${escapeHtml(label)}</button>`;
+        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" data-suggestion="${escapeHtml(label)}">+ ${escapeHtml(label)}</button>`;
       })
       .join("");
   }
@@ -484,39 +490,57 @@
   }
 
   function bindListEvents() {
-    if (listListenerBound) return;
-    const listEl = document.getElementById("shopList");
-    if (!listEl) return;
-    listListenerBound = true;
+    if (!listListenerBound) {
+      const listEl = document.getElementById("shopList");
+      if (listEl) {
+        listListenerBound = true;
 
-    listEl.addEventListener("change", (ev) => {
-      const target = ev.target;
-      if (!target || target.getAttribute("data-action") !== "toggle") return;
-      const row = target.closest("[data-item-id]");
-      const id = row ? row.getAttribute("data-item-id") : "";
-      if (id) {
-        window.samlToggleShopItem(id);
+        listEl.addEventListener("change", (ev) => {
+          const target = ev.target;
+          if (!target || target.getAttribute("data-action") !== "toggle") return;
+          const row = target.closest("[data-item-id]");
+          const id = row ? row.getAttribute("data-item-id") : "";
+          if (id) {
+            window.samlToggleShopItem(id);
+          }
+        });
+
+        listEl.addEventListener("click", (ev) => {
+          const actionEl =
+            ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+          if (!actionEl) return;
+          const action = actionEl.getAttribute("data-action");
+          if (action === "toggle") return;
+          const row = actionEl.closest("[data-item-id]");
+          const id = row ? row.getAttribute("data-item-id") : "";
+          if (!id) return;
+
+          if (action === "dec") {
+            window.samlChangeShopQty(id, -1);
+          } else if (action === "inc") {
+            window.samlChangeShopQty(id, 1);
+          } else if (action === "delete") {
+            window.samlDeleteShopItem(id);
+          }
+        });
       }
-    });
+    }
 
-    listEl.addEventListener("click", (ev) => {
-      const actionEl =
-        ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
-      if (!actionEl) return;
-      const action = actionEl.getAttribute("data-action");
-      if (action === "toggle") return;
-      const row = actionEl.closest("[data-item-id]");
-      const id = row ? row.getAttribute("data-item-id") : "";
-      if (!id) return;
-
-      if (action === "dec") {
-        window.samlChangeShopQty(id, -1);
-      } else if (action === "inc") {
-        window.samlChangeShopQty(id, 1);
-      } else if (action === "delete") {
-        window.samlDeleteShopItem(id);
+    if (!chipsListenerBound) {
+      const chipsEl = document.getElementById("shopSuggestChips");
+      if (chipsEl) {
+        chipsListenerBound = true;
+        chipsEl.addEventListener("click", (ev) => {
+          const btn =
+            ev.target && ev.target.closest ? ev.target.closest("[data-suggestion]") : null;
+          if (!btn) return;
+          const label = btn.getAttribute("data-suggestion") || "";
+          if (label) {
+            window.samlAddSuggestion(label);
+          }
+        });
       }
-    });
+    }
   }
 
   function applyRemoteData(data) {
@@ -589,21 +613,7 @@
   };
 
   window.samlAddSuggestion = function (label) {
-    const clean = String(label || "").trim();
-    if (!clean) return;
-    recordHistory(clean);
-    const meta = getActiveUserMeta();
-    const items = loadItems();
-    items.unshift({
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      text: clean,
-      qty: 1,
-      done: false,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName
-    });
-    const ok = saveItems(items);
-    render(ok ? `Tilføjet: "${clean}"` : `Tilføjet uden lagring: "${clean}"`);
+    addItemToList(label, 1);
   };
 
   window.samlAddShopItem = function (ev) {
@@ -616,26 +626,10 @@
     if (!raw) return;
 
     const parsed = parseQtyAndText(raw);
-    recordHistory(parsed.text);
-    const meta = getActiveUserMeta();
-    const items = loadItems();
-    items.unshift({
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      text: parsed.text,
-      qty: parsed.qty,
-      done: false,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName
-    });
+    if (!addItemToList(parsed.text, parsed.qty)) return;
 
-    const ok = saveItems(items);
     input.value = "";
     input.focus();
-    render(
-      ok
-        ? `Gemt: ${parsed.qty} × "${parsed.text}"`
-        : `Tilføjet uden lagring: ${parsed.qty} × "${parsed.text}"`
-    );
   };
 
   window.samlChangeShopQty = function (id, delta) {
