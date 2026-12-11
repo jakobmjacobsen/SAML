@@ -670,27 +670,29 @@
           `;
         } else if (isEatingOut) {
           contentHtml = `
-            <div class="meal-entry-main">
+            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
               <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
-              ${ownerTagHtml}
+              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                ${ownerTagHtml}
+                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+              </span>
             </div>
           `;
-          actionsHtml = `
-            <button type="button" class="meal-mini-btn is-on" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Hjemme</button>
-            <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
-          `;
+          actionsHtml = "";
         } else if (dishText) {
           contentHtml = `
-            <div class="meal-entry-main">
-              ${dragHandleHtml}
-              <span class="meal-dish-text meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">${escapeHtml(dishText)}</span>
-              ${ownerTagHtml}
+            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
+                ${dragHandleHtml}
+                <span class="meal-dish-text meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">${escapeHtml(dishText)}</span>
+              </span>
+              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                ${ownerTagHtml}
+                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+              </span>
             </div>
           `;
-          actionsHtml = `
-            <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
-            <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
-          `;
+          actionsHtml = "";
         } else {
           contentHtml = `
             <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
