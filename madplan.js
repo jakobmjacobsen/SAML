@@ -487,7 +487,7 @@
     const dateKey = inputEl.getAttribute("data-inline-input") || "";
     if (!dateKey) return;
 
-    const wrapEl = inputEl.closest(".meal-inline-edit");
+    const wrapEl = inputEl.closest(".meal-inline-input-wrap");
     if (!wrapEl) return;
 
     const existing = wrapEl.querySelector(".meal-ac-dropdown");
@@ -782,14 +782,27 @@
       if (ev.key === "Enter") {
         ev.preventDefault();
         const dateKey = target.getAttribute("data-inline-input");
+        const matches = getMatchingHistorySuggestions(target.value, 1);
+        const chosen = target.value.trim() || matches[0] || "";
         if (dateKey) {
-          setDayDish(dateKey, target.value);
+          setDayDish(dateKey, chosen);
         }
       } else if (ev.key === "Escape") {
         ev.preventDefault();
         editingDateKey = null;
         render();
       }
+    });
+
+    document.addEventListener("click", (ev) => {
+      if (!editingDateKey) return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
+      if (target.closest("[data-inline-input]") || target.closest("[data-ac-dish]") || target.closest("[data-action]")) {
+        return;
+      }
+      editingDateKey = null;
+      render();
     });
 
     if (suggestChipsEl) {
