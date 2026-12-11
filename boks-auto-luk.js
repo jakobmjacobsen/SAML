@@ -8,11 +8,23 @@
     return Array.from(grid.querySelectorAll(":scope > .module"));
   }
 
+  function findCollapseButton(box) {
+    if (!box) return null;
+    if (box.id) {
+      const byId = document.getElementById("collapse-" + box.id);
+      if (byId) return byId;
+    }
+    const actions = box.querySelector(".module-actions");
+    if (actions) {
+      const actionBtn = actions.querySelector("button:not(#samlCalcBtn)");
+      if (actionBtn) return actionBtn;
+    }
+    return box.querySelector(".collapse-btn:not(#samlCalcBtn)");
+  }
+
   function syncBoxButtonText(box, isCollapsed) {
     if (!box) return;
-    const btn =
-      box.querySelector(".collapse-btn") ||
-      (box.id ? document.getElementById("collapse-" + box.id) : null);
+    const btn = findCollapseButton(box);
     if (btn) {
       btn.textContent = isCollapsed ? "Åbn" : "Luk";
       btn.setAttribute("aria-expanded", String(!isCollapsed));
