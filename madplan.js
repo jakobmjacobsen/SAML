@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve som indkøbslisten, "Spiser ude" og op til 200 retter)
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve som indkøbslisten, "Spiser ude", touch-drag & op til 200 retter)
 (function () {
   "use strict";
 
@@ -26,10 +26,14 @@
   let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
   let editingDateKey = null;
+  let activeAcIndex = -1;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
   let isApplyingRemote = false;
   let eventsBound = false;
+
+  let pointerDragState = null;
+  let suppressNextClickUntil = 0;
 
   function checkStorage() {
     try {
@@ -378,6 +382,48 @@
     });
   }
 
+  function hasMealEntry(entry) {
+    return Boolean(entry && !entry.eatingOut && String(entry.dish || "").trim());
+  }
+
+  function moveOrSwapDish(sourceKey, targetKey) {
+    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+    const plan = loadPlan();
+    const sourceEntry = plan[sourceKey];
+    if (!hasMealEntry(sourceEntry)) return;
+
+    const targetEntry = plan[targetKey];
+    const targetIsMeal = hasMealEntry(targetEntry);
+    const dishLabel = String(sourceEntry.dish || "").trim();
+
+    if (targetIsMeal) {
+      plan[targetKey] = {
+        ...sourceEntry,
+        type: "meal",
+        eatingOut: false,
+        updatedAt: Date.now()
+      };
+      plan[sourceKey] = {
+        ...targetEntry,
+        type: "meal",
+        eatingOut: false,
+        updatedAt: Date.now()
+      };
+      if (editingDateKey === sourceKey) editingDateKey = targetKey;
+      savePlan(plan, `Byttede "${dishLabel}" med "${String(targetEntry.dish || "").trim()}"`);
+    } else {
+      plan[targetKey] = {
+        ...sourceEntry,
+        type: "meal",
+        eatingOut: false,
+        updatedAt: Date.now()
+      };
+      delete plan[sourceKey];
+      if (editingDateKey === sourceKey) editingDateKey = targetKey;
+      savePlan(plan, `Flyttede "${dishLabel}"`);
+    }
+  }
+
   function setDayDish(dateKey, dishText) {
     if (!dateKey) return;
     const clean = String(dishText || "").trim();
@@ -401,6 +447,7 @@
     };
     recordDishInHistory(clean);
     editingDateKey = null;
+    activeAcIndex = -1;
     savePlan(plan, `Gemte: "${clean}"`);
   }
 
@@ -474,8 +521,8 @@
       <div class="meal-ac-dropdown">
         ${matches
           .map(
-            (dish) =>
-              `<button type="button" class="meal-ac-item" data-ac-dish="${escapeHtml(dish)}" data-ac-date="${escapeHtml(dateKey)}">+ ${escapeHtml(dish)}</button>`
+            (dish, idx) =>
+              `<button type="button" class="meal-ac-item${idx === activeAcIndex ? " is-active" : ""}" data-ac-dish="${escapeHtml(dish)}" data-ac-date="${escapeHtml(dateKey)}">+ ${escapeHtml(dish)}</button>`
           )
           .join("")}
       </div>
@@ -609,6 +656,11 @@
           ? `<span class="meal-owner-tag">${escapeHtml(ownerName)}</span>`
           : "";
 
+        const dragHandleHtml =
+          dishText && !isEditing
+            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk ret til anden dag" aria-label="Træk ret til anden dag">⋮⋮</button>`
+            : "";
+
         let contentHtml = "";
         let actionsHtml = "";
 
@@ -655,6 +707,7 @@
         } else if (dishText) {
           contentHtml = `
             <div class="meal-entry-main">
+              ${dragHandleHtml}
               <span class="meal-dish-text meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">${escapeHtml(dishText)}</span>
               ${ownerTagHtml}
             </div>
@@ -712,6 +765,118 @@
     }
   }
 
+  function clearDragHighlights() {
+    const listEl = document.getElementById("mealTenDayList");
+    if (listEl) {
+      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
+      listEl.querySelectorAll(".meal-drag-source").forEach((el) => el.classList.remove("meal-drag-source"));
+    }
+    if (pointerDragState && pointerDragState.ghostEl) {
+      pointerDragState.ghostEl.remove();
+    }
+    pointerDragState = null;
+  }
+
+  function findDayRowAtPoint(clientX, clientY) {
+    const listEl = document.getElementById("mealTenDayList");
+    if (!listEl) return null;
+    const rows = listEl.querySelectorAll("[data-date-row]");
+    for (const row of rows) {
+      const rect = row.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  function createDragGhost(dishLabel, clientX, clientY) {
+    const ghost = document.createElement("div");
+    ghost.className = "meal-drag-ghost";
+    ghost.textContent = dishLabel;
+    ghost.style.left = `${clientX}px`;
+    ghost.style.top = `${clientY}px`;
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function updateDragGhostPosition(ghostEl, clientX, clientY) {
+    if (!ghostEl) return;
+    ghostEl.style.left = `${clientX}px`;
+    ghostEl.style.top = `${clientY}px`;
+  }
+
+  function bindPointerDrag(listEl) {
+    listEl.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      const handle = target ? target.closest("[data-drag-source]") : null;
+      if (!handle) return;
+
+      const sourceKey = handle.getAttribute("data-drag-source") || "";
+      const plan = loadPlan();
+      const sourceEntry = plan[sourceKey];
+      if (!sourceKey || !hasMealEntry(sourceEntry)) return;
+
+      ev.preventDefault();
+      clearDragHighlights();
+
+      const sourceRow = listEl.querySelector(`[data-date-row="${CSS.escape(sourceKey)}"]`);
+      if (sourceRow) {
+        sourceRow.classList.add("meal-drag-source");
+      }
+
+      pointerDragState = {
+        pointerId: ev.pointerId,
+        sourceKey,
+        dishLabel: String(sourceEntry.dish || "").trim(),
+        targetKey: null,
+        ghostEl: createDragGhost(String(sourceEntry.dish || "").trim(), ev.clientX, ev.clientY)
+      };
+
+      try {
+        handle.setPointerCapture(ev.pointerId);
+      } catch {}
+    });
+
+    listEl.addEventListener("pointermove", (ev) => {
+      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
+      ev.preventDefault();
+      updateDragGhostPosition(pointerDragState.ghostEl, ev.clientX, ev.clientY);
+
+      const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
+      const nextTargetKey = overRow ? overRow.getAttribute("data-date-row") : null;
+
+      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
+      if (nextTargetKey && nextTargetKey !== pointerDragState.sourceKey && overRow) {
+        overRow.classList.add("meal-drag-target");
+        pointerDragState.targetKey = nextTargetKey;
+      } else {
+        pointerDragState.targetKey = null;
+      }
+    });
+
+    function finishPointerDrag(ev) {
+      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
+      ev.preventDefault();
+
+      const sourceKey = pointerDragState.sourceKey;
+      const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
+      const targetKey =
+        (overRow ? overRow.getAttribute("data-date-row") : null) || pointerDragState.targetKey;
+
+      suppressNextClickUntil = Date.now() + 250;
+      clearDragHighlights();
+
+      if (sourceKey && targetKey && sourceKey !== targetKey) {
+        moveOrSwapDish(sourceKey, targetKey);
+      }
+    }
+
+    listEl.addEventListener("pointerup", finishPointerDrag);
+    listEl.addEventListener("pointercancel", finishPointerDrag);
+  }
+
   function bindEvents() {
     if (eventsBound) return;
     const listEl = document.getElementById("mealTenDayList");
@@ -719,9 +884,14 @@
     if (!listEl) return;
     eventsBound = true;
 
+    bindPointerDrag(listEl);
+
     listEl.addEventListener("click", (ev) => {
+      if (Date.now() < suppressNextClickUntil) return;
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target) return;
+
+      if (target.closest("[data-drag-source]")) return;
 
       const acBtn = target.closest("[data-ac-dish]");
       if (acBtn) {
@@ -741,12 +911,14 @@
 
       if (action === "edit-day" && dateKey) {
         editingDateKey = dateKey;
+        activeAcIndex = -1;
         render();
         focusInlineInput(dateKey);
         return;
       }
       if (action === "cancel-inline") {
         editingDateKey = null;
+        activeAcIndex = -1;
         render();
         return;
       }
@@ -773,22 +945,35 @@
     listEl.addEventListener("input", (ev) => {
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target || !target.matches("[data-inline-input]")) return;
+      activeAcIndex = -1;
       updateAutocompleteForInput(target);
     });
 
     listEl.addEventListener("keydown", (ev) => {
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
-      if (ev.key === "Enter") {
+      const dateKey = target.getAttribute("data-inline-input");
+      const matches = getMatchingHistorySuggestions(target.value, 6);
+
+      if (ev.key === "ArrowDown" && matches.length) {
         ev.preventDefault();
-        const dateKey = target.getAttribute("data-inline-input");
-        const matches = getMatchingHistorySuggestions(target.value, 1);
-        const chosen = target.value.trim() || matches[0] || "";
+        activeAcIndex = (activeAcIndex + 1) % matches.length;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "ArrowUp" && matches.length) {
+        ev.preventDefault();
+        activeAcIndex = activeAcIndex <= 0 ? matches.length - 1 : activeAcIndex - 1;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
+        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
+        activeAcIndex = -1;
         if (dateKey) {
           setDayDish(dateKey, chosen);
         }
       } else if (ev.key === "Escape") {
         ev.preventDefault();
+        activeAcIndex = -1;
         editingDateKey = null;
         render();
       }
@@ -801,6 +986,7 @@
       if (target.closest("[data-inline-input]") || target.closest("[data-ac-dish]") || target.closest("[data-action]")) {
         return;
       }
+      activeAcIndex = -1;
       editingDateKey = null;
       render();
     });
