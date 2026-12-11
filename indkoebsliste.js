@@ -168,8 +168,10 @@
         : `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const text = item && item.text ? String(item.text).trim() : "";
     const done = Boolean(item && item.done);
-    const ownerKey = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
-    const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
+    const ownerKey =
+      item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
+    const ownerName =
+      item && item.ownerName ? String(item.ownerName).trim() : "";
 
     return {
       id,
@@ -184,7 +186,10 @@
   function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
     if (!historyObj || typeof historyObj !== "object") return {};
     const entries = Object.entries(historyObj)
-      .filter(([key, val]) => Boolean(String(key || "").trim()) && val && typeof val === "object")
+      .filter(
+        ([key, val]) =>
+          Boolean(String(key || "").trim()) && val && typeof val === "object"
+      )
       .sort(([, a], [, b]) => {
         const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
         if (countDiff !== 0) return countDiff;
@@ -205,7 +210,10 @@
 
   function syncRemoteState(patch) {
     if (isApplyingRemote) return;
-    if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
+    if (
+      window.samlFirestore &&
+      typeof window.samlFirestore.saveSharedPatch === "function"
+    ) {
       window.samlFirestore.saveSharedPatch(patch).catch(() => {});
     }
   }
@@ -384,12 +392,12 @@
     chipsEl.innerHTML = suggestions
       .map(
         (label) => `
-          <button
-            type="button"
-            class="shop-suggest-chip"
-            onclick="samlAddSuggestion('${escapeHtml(label)}')"
-          >+ ${escapeHtml(label)}</button>
-        `
+      <button
+        type="button"
+        class="shop-suggest-chip"
+        onclick="samlAddSuggestion('${escapeHtml(label)}')"
+      >+ ${escapeHtml(label)}</button>
+    `
       )
       .join("");
   }
@@ -417,7 +425,8 @@
       subEl.textContent = summaryText;
     }
     if (headerPill) {
-      headerPill.textContent = remainingCount === 0 ? "0 ting" : `${remainingCount} ting`;
+      headerPill.textContent =
+        remainingCount === 0 ? "0 ting" : `${remainingCount} ting`;
       headerPill.classList.toggle("has-items", remainingCount > 0);
     }
     if (clearBtn) {
@@ -460,43 +469,43 @@
           : "";
 
         return `
-          <div class="shop-item${item.done ? " is-done" : ""}${hasColorClass}" data-item-id="${escapeHtml(item.id)}"${styleAttr}>
-            <label class="shop-check-label">
-              <input
-                type="checkbox"
-                class="shop-checkbox"
-                data-action="toggle"
-                ${item.done ? "checked" : ""}
-              />
-              <span class="shop-text">${escapeHtml(item.text)}</span>
-              ${ownerTagHtml}
-            </label>
-            <div class="shop-qty-box">
-              <button
-                type="button"
-                class="shop-qty-btn"
-                data-action="dec"
-                title="Mindsk antal"
-                aria-label="Mindsk antal"
-              >−</button>
-              <span class="shop-qty-val">${item.qty} stk</span>
-              <button
-                type="button"
-                class="shop-qty-btn"
-                data-action="inc"
-                title="Øg antal"
-                aria-label="Øg antal"
-              >+</button>
-            </div>
-            <button
-              type="button"
-              class="shop-del-btn"
-              data-action="delete"
-              title="Fjern vare"
-              aria-label="Fjern vare"
-            >×</button>
-          </div>
-        `;
+      <div class="shop-item${item.done ? " is-done" : ""}${hasColorClass}" data-item-id="${escapeHtml(item.id)}"${styleAttr}>
+        <label class="shop-check-label">
+          <input
+            type="checkbox"
+            class="shop-checkbox"
+            data-action="toggle"
+            ${item.done ? "checked" : ""}
+          />
+          <span class="shop-text">${escapeHtml(item.text)}</span>
+          ${ownerTagHtml}
+        </label>
+        <div class="shop-qty-box">
+          <button
+            type="button"
+            class="shop-qty-btn"
+            data-action="dec"
+            title="Mindsk antal"
+            aria-label="Mindsk antal"
+          >−</button>
+          <span class="shop-qty-val">${item.qty} stk</span>
+          <button
+            type="button"
+            class="shop-qty-btn"
+            data-action="inc"
+            title="Øg antal"
+            aria-label="Øg antal"
+          >+</button>
+        </div>
+        <button
+          type="button"
+          class="shop-del-btn"
+          data-action="delete"
+          title="Fjern vare"
+          aria-label="Fjern vare"
+        >×</button>
+      </div>
+    `;
       })
       .join("");
   }
@@ -518,7 +527,8 @@
     });
 
     listEl.addEventListener("click", (ev) => {
-      const actionEl = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+      const actionEl =
+        ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
       if (!actionEl) return;
       const action = actionEl.getAttribute("data-action");
       if (action === "toggle") return;
@@ -632,7 +642,11 @@
     const ok = saveItems(items);
     input.value = "";
     input.focus();
-    render(ok ? `Gemt: ${parsed.qty} × "${parsed.text}"` : `Tilføjet uden lagring: ${parsed.qty} × "${parsed.text}"`);
+    render(
+      ok
+        ? `Gemt: ${parsed.qty} × "${parsed.text}"`
+        : `Tilføjet uden lagring: ${parsed.qty} × "${parsed.text}"`
+    );
   };
 
   window.samlChangeShopQty = function (id, delta) {
@@ -645,7 +659,9 @@
   };
 
   window.samlToggleShopItem = function (id) {
-    const items = loadItems().map((x) => (x.id === id ? { ...x, done: !x.done } : x));
+    const items = loadItems().map((x) =>
+      x.id === id ? { ...x, done: !x.done } : x
+    );
     saveItems(items);
     render();
   };
@@ -666,13 +682,20 @@
     renderSuggestions(loadItems());
   });
 
-  if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+  if (
+    window.samlUserTheme &&
+    typeof window.samlUserTheme.onUserColorsChange === "function"
+  ) {
     window.samlUserTheme.onUserColorsChange(() => {
       render();
     });
   }
 
-  if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
+  if (
+    window.samlAuth &&
+    typeof window.samlAuth.onAuthChange === "function" &&
+    !unsubscribeAuth
+  ) {
     unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
       bindFirestoreSync(user);
       render();
