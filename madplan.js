@@ -8,6 +8,34 @@
   const MAX_HISTORY_ITEMS = 200;
   const ROLLING_DAYS = 10;
 
+  const DEFAULT_COLOR_PALETTES = {
+    blue: {
+      border: "rgba(96, 165, 250, 0.36)",
+      itemBg: "rgba(96, 165, 250, 0.08)",
+      qty: "#93c5fd"
+    },
+    green: {
+      border: "rgba(46, 229, 157, 0.36)",
+      itemBg: "rgba(46, 229, 157, 0.08)",
+      qty: "#2ee59d"
+    },
+    purple: {
+      border: "rgba(167, 139, 250, 0.38)",
+      itemBg: "rgba(167, 139, 250, 0.09)",
+      qty: "#c4b5fd"
+    },
+    amber: {
+      border: "rgba(255, 209, 102, 0.38)",
+      itemBg: "rgba(255, 209, 102, 0.08)",
+      qty: "#ffd166"
+    },
+    rose: {
+      border: "rgba(255, 92, 119, 0.38)",
+      itemBg: "rgba(255, 92, 119, 0.08)",
+      qty: "#ff8fa3"
+    }
+  };
+
   let memoryPlan = {};
   let memoryHistory = {};
   let memoryPrefs = { suggestionsOpen: true };
@@ -99,6 +127,28 @@
       }
     }
     return entry && entry.ownerName ? String(entry.ownerName).trim() : "";
+  }
+
+  function getEntryColorStyle(entry) {
+    const theme = window.samlUserTheme;
+    const activeMeta = getActiveUserMeta();
+    const key =
+      (entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "") ||
+      activeMeta.ownerKey;
+
+    if (theme && typeof theme.getUserPalette === "function") {
+      const customPalette = theme.getUserPalette(key);
+      if (customPalette && typeof customPalette === "object") {
+        return customPalette;
+      }
+    }
+
+    let colorId = "blue";
+    if (theme && typeof theme.getUserColorId === "function") {
+      colorId = theme.getUserColorId(key) || "blue";
+    }
+
+    return DEFAULT_COLOR_PALETTES[colorId] || DEFAULT_COLOR_PALETTES.blue;
   }
 
   function normalizeEntry(entry) {
@@ -260,21 +310,18 @@
   function getRollingTenDays() {
     const days = [];
     const now = new Date();
-    const formatter = new Intl.DateTimeFormat("da-DK", {
-      weekday: "short",
+    const dayFormatter = new Intl.DateTimeFormat("da-DK", { weekday: "short" });
+    const dateFormatter = new Intl.DateTimeFormat("da-DK", {
       day: "numeric",
       month: "short"
     });
     for (let i = 0; i < ROLLING_DAYS; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
       const key = toDateKey(d);
-      const label =
-        i === 0
-          ? `I dag (${formatter.format(d)})`
-          : i === 1
-            ? `I morgen (${formatter.format(d)})`
-            : formatter.format(d);
-      days.push({ key, label, date: d });
+      const shortName =
+        i === 0 ? "I dag" : i === 1 ? "I morgen" : dayFormatter.format(d);
+      const dateText = dateFormatter.format(d);
+      days.push({ key, shortName, dateText, date: d });
     }
     return days;
   }
@@ -346,7 +393,7 @@
     if (!prefs.suggestionsOpen) return;
 
     if (entries.length === 0) {
-      chipsEl.innerHTML = `<span class="meal-empty-hint">Ingen tidligere retter endnu.</span>`;
+      chipsEl.innerHTML = `<span class="meal-suggest-empty">Ingen tidligere retter endnu.</span>`;
       return;
     }
 
@@ -391,44 +438,69 @@
         const entry = plan[day.key] || null;
         const dishText = entry ? entry.dish : "";
         const ownerName = entry ? resolveEntryOwnerName(entry) : "";
+        const palette = entry ? getEntryColorStyle(entry) : null;
         const isSelected = day.key === activeKey;
         const isEditing = editingDateKey === day.key;
 
+        const rowClasses = ["meal-day-row"];
+        if (isSelected) rowClasses.push("is-selected");
+        if (entry && palette) rowClasses.push("has-user-color");
+
+        const rowStyle =
+          entry && palette
+            ? `border-color:${palette.border};background:${palette.itemBg};`
+            : "";
+        const ownerStyle = palette ? `color:${palette.qty};` : "";
+
         return `
-          <div class="meal-day-row${isSelected ? " is-selected" : ""}" onclick="window.samlSelectMealDay('${escapeHtml(day.key)}', event)">
-            <div class="meal-day-head">
-              <span class="meal-day-label">${escapeHtml(day.label)}</span>
+          <div class="${rowClasses.join(" ")}" style="${rowStyle}" onclick="window.samlSelectMealDay('${escapeHtml(day.key)}', event)">
+            <button type="button" class="meal-day-btn" onclick="window.samlSelectMealDay('${escapeHtml(day.key)}', event)">
+              <span class="meal-day-name">${escapeHtml(day.shortName)}</span>
+              <span class="meal-day-date">${escapeHtml(day.dateText)}</span>
+            </button>
+
+            <div class="meal-day-content">
               ${
-                ownerName
-                  ? `<span class="meal-owner-tag">${escapeHtml(ownerName)}</span>`
+                isEditing
+                  ? `<div class="meal-inline-edit" onclick="event.stopPropagation()">
+                      <div class="meal-inline-input-wrap">
+                        <input
+                          id="mealInput_${escapeHtml(day.key)}"
+                          class="meal-inline-input"
+                          type="text"
+                          value="${escapeHtml(dishText)}"
+                          placeholder="Skriv aftensmad..."
+                          onkeydown="if (event.key === 'Enter') { event.preventDefault(); window.samlSaveMealDay('${escapeHtml(day.key)}'); } else if (event.key === 'Escape') { window.samlCancelMealEdit(); }"
+                        />
+                      </div>
+                      <div class="meal-inline-btns">
+                        <button type="button" class="meal-mini-btn meal-mini-save" onclick="window.samlSaveMealDay('${escapeHtml(day.key)}')">Gem</button>
+                        <button type="button" class="meal-mini-btn" onclick="window.samlCancelMealEdit()">Annullér</button>
+                      </div>
+                    </div>`
+                  : `<div class="meal-entry-main">
+                      ${
+                        dishText
+                          ? `<span class="meal-dish-text">${escapeHtml(dishText)}</span>`
+                          : `<span class="meal-empty-label">Ikke planlagt</span>`
+                      }
+                      ${
+                        ownerName
+                          ? `<span class="meal-owner-tag" style="${ownerStyle}">${escapeHtml(ownerName)}</span>`
+                          : ""
+                      }
+                    </div>`
+              }
+            </div>
+
+            <div class="meal-day-actions" onclick="event.stopPropagation()">
+              <button type="button" class="meal-mini-btn" onclick="window.samlStartMealEdit('${escapeHtml(day.key)}')">${dishText ? "Ret" : "Planlæg"}</button>
+              ${
+                dishText
+                  ? `<button type="button" class="meal-mini-btn meal-mini-del" onclick="window.samlClearSpecificMealDay('${escapeHtml(day.key)}')">×</button>`
                   : ""
               }
             </div>
-            ${
-              isEditing
-                ? `<div class="meal-edit-form" onclick="event.stopPropagation()">
-                    <input
-                      id="mealInput_${escapeHtml(day.key)}"
-                      class="meal-edit-input"
-                      type="text"
-                      value="${escapeHtml(dishText)}"
-                      placeholder="Skriv aftensmad..."
-                      onkeydown="if (event.key === 'Enter') { event.preventDefault(); window.samlSaveMealDay('${escapeHtml(day.key)}'); } else if (event.key === 'Escape') { window.samlCancelMealEdit(); }"
-                    />
-                    <button type="button" class="meal-save-btn" onclick="window.samlSaveMealDay('${escapeHtml(day.key)}')">Gem</button>
-                  </div>`
-                : `<div class="meal-day-body">
-                    <span class="meal-dish-name">${dishText ? escapeHtml(dishText) : "Ikke planlagt"}</span>
-                    <div class="meal-day-actions" onclick="event.stopPropagation()">
-                      <button type="button" class="meal-edit-btn" onclick="window.samlStartMealEdit('${escapeHtml(day.key)}')">${dishText ? "Ret" : "Planlæg"}</button>
-                      ${
-                        dishText
-                          ? `<button type="button" class="meal-clear-btn" onclick="window.samlClearSpecificMealDay('${escapeHtml(day.key)}')">Ryd</button>`
-                          : ""
-                      }
-                    </div>
-                  </div>`
-            }
           </div>
         `;
       })
