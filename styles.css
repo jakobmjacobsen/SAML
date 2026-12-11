@@ -50,6 +50,7 @@ body {
 .collapse-btn,
 .toggle-btn,
 .shop-add-btn,
+.shop-suggest-chip,
 .shop-qty-btn,
 .shop-clear-btn,
 .meal-fill-btn,
@@ -666,6 +667,64 @@ body {
   background: rgba(0, 245, 212, 0.26);
 }
 
+.shop-suggestions {
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.shop-suggestions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
+.shop-suggest-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--neon-1);
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  touch-action: manipulation;
+}
+
+.shop-suggest-chips {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.shop-suggestions.is-collapsed .shop-suggest-chips {
+  display: none;
+}
+
+.shop-suggest-chip {
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  background: rgba(0, 245, 212, 0.08);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+
+.shop-suggest-chip:hover,
+.shop-suggest-chip:active {
+  border-color: var(--neon-1);
+  background: rgba(0, 245, 212, 0.18);
+  color: var(--neon-1);
+}
+
 .shop-list {
   margin-top: 8px;
   display: flex;
@@ -1198,9 +1257,8 @@ body {
   display: none;
 }
 
-/* Inspiration-popup til madplan og indkøbsliste */
-#mealInspirationModal.meal-insp-backdrop,
-#shopInspirationModal.shop-insp-backdrop {
+/* Inspiration-popup til madplan */
+#mealInspirationModal.meal-insp-backdrop {
   position: fixed;
   inset: 0;
   z-index: 10000;
@@ -1212,13 +1270,11 @@ body {
   backdrop-filter: blur(6px);
 }
 
-#mealInspirationModal.meal-insp-backdrop[hidden],
-#shopInspirationModal.shop-insp-backdrop[hidden] {
+#mealInspirationModal.meal-insp-backdrop[hidden] {
   display: none;
 }
 
-#mealInspirationModal .meal-insp-dialog,
-#shopInspirationModal .meal-insp-dialog {
+#mealInspirationModal .meal-insp-dialog {
   width: 100%;
   max-width: 440px;
   max-height: 82vh;
@@ -1233,8 +1289,7 @@ body {
   color: var(--text);
 }
 
-#mealInspirationModal .meal-insp-head,
-#shopInspirationModal .meal-insp-head {
+#mealInspirationModal .meal-insp-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1243,24 +1298,21 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-#mealInspirationModal .meal-insp-title,
-#shopInspirationModal .meal-insp-title {
+#mealInspirationModal .meal-insp-title {
   margin: 0;
   font-size: 1.02rem;
   font-weight: 800;
   color: var(--text);
 }
 
-#mealInspirationModal .meal-insp-sub,
-#shopInspirationModal .meal-insp-sub {
+#mealInspirationModal .meal-insp-sub {
   margin: 4px 0 0;
   font-size: 0.74rem;
   font-weight: 700;
   color: var(--neon-1);
 }
 
-#mealInspirationModal .meal-insp-close,
-#shopInspirationModal .meal-insp-close {
+#mealInspirationModal .meal-insp-close {
   width: 30px;
   height: 30px;
   border-radius: 9px;
@@ -1274,16 +1326,13 @@ body {
 }
 
 #mealInspirationModal .meal-insp-close:hover,
-#mealInspirationModal .meal-insp-close:active,
-#shopInspirationModal .meal-insp-close:hover,
-#shopInspirationModal .meal-insp-close:active {
+#mealInspirationModal .meal-insp-close:active {
   border-color: rgba(255, 92, 119, 0.5);
   background: rgba(255, 92, 119, 0.16);
   color: #ff8fa3;
 }
 
-#mealInspirationModal .meal-insp-list,
-#shopInspirationModal .meal-insp-list {
+#mealInspirationModal .meal-insp-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1291,8 +1340,7 @@ body {
   padding-right: 2px;
 }
 
-#mealInspirationModal .meal-insp-row,
-#shopInspirationModal .meal-insp-row {
+#mealInspirationModal .meal-insp-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1303,30 +1351,26 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-#mealInspirationModal .meal-insp-meta,
-#shopInspirationModal .meal-insp-meta {
+#mealInspirationModal .meal-insp-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-#mealInspirationModal .meal-insp-dish,
-#shopInspirationModal .meal-insp-dish {
+#mealInspirationModal .meal-insp-dish {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--text);
   overflow-wrap: anywhere;
 }
 
-#mealInspirationModal .meal-insp-count,
-#shopInspirationModal .meal-insp-count {
+#mealInspirationModal .meal-insp-count {
   font-size: 0.68rem;
   color: var(--muted);
 }
 
-#mealInspirationModal .meal-insp-add-btn,
-#shopInspirationModal .meal-insp-add-btn {
+#mealInspirationModal .meal-insp-add-btn {
   border: 1px solid rgba(0, 245, 212, 0.45);
   background: rgba(0, 245, 212, 0.14);
   color: var(--neon-1);
@@ -1339,14 +1383,11 @@ body {
 }
 
 #mealInspirationModal .meal-insp-add-btn:hover:not(:disabled),
-#mealInspirationModal .meal-insp-add-btn:active:not(:disabled),
-#shopInspirationModal .meal-insp-add-btn:hover:not(:disabled),
-#shopInspirationModal .meal-insp-add-btn:active:not(:disabled) {
+#mealInspirationModal .meal-insp-add-btn:active:not(:disabled) {
   background: rgba(0, 245, 212, 0.24);
 }
 
-#mealInspirationModal .meal-insp-add-btn:disabled,
-#shopInspirationModal .meal-insp-add-btn:disabled {
+#mealInspirationModal .meal-insp-add-btn:disabled {
   opacity: 0.38;
   cursor: not-allowed;
 }
