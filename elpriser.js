@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet ELpris inkl. moms + kompakt 3-kolonne niveauoversigt: Lav, Mellem, Høj)
+// elpriser.js — SAML (Samlet ELpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -103,7 +103,6 @@
   let activeRates = loadLocalRates();
   let unsubscribeFirestore = null;
   let unsubscribeAuth = null;
-  let cloudReadyTimer = null;
 
   const state = {
     todayRows: [],
@@ -218,27 +217,6 @@
 
     if (window.samlFirestore && getActiveUser()) {
       bindCloudSync();
-      return;
-    }
-
-    if (!cloudReadyTimer) {
-      let attempts = 0;
-      cloudReadyTimer = setInterval(() => {
-        attempts += 1;
-        if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function" && !unsubscribeAuth) {
-          unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
-            bindCloudSync(user);
-          });
-        }
-        if (window.samlFirestore && getActiveUser()) {
-          bindCloudSync();
-          clearInterval(cloudReadyTimer);
-          cloudReadyTimer = null;
-        } else if (attempts >= 20) {
-          clearInterval(cloudReadyTimer);
-          cloudReadyTimer = null;
-        }
-      }, 250);
     }
   }
 
@@ -588,57 +566,6 @@
       }) ||
       null
     );
-  }
-
-  function ensureCompactSummaryStyles(card) {
-    if (!card || document.getElementById("samlCompactPowerStyles")) return;
-    const style = document.createElement("style");
-    style.id = "samlCompactPowerStyles";
-    style.textContent = `
-      #powerBox .module-heading-inline .badge {
-        display: none !important;
-      }
-      #powerBox #nowCard {
-        display: none !important;
-      }
-      #powerBox .summary-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        gap: 5px !important;
-      }
-      #powerBox .summary-grid > .stat-card {
-        min-width: 0;
-        padding: 6px 7px !important;
-      }
-      #powerBox .summary-grid > .stat-card .stat-val {
-        font-size: 0.84rem !important;
-        line-height: 1.15;
-      }
-      #powerBox .summary-grid > .stat-card .stat-slots {
-        font-size: 0.64rem !important;
-        line-height: 1.22;
-      }
-      @media (max-width: 480px) {
-        #powerBox .summary-grid {
-          gap: 4px !important;
-        }
-        #powerBox .summary-grid > .stat-card {
-          padding: 5px 5px !important;
-          border-radius: 8px !important;
-        }
-        #powerBox .summary-grid > .stat-card .stat-label {
-          font-size: 0.6rem !important;
-        }
-        #powerBox .summary-grid > .stat-card .stat-val {
-          font-size: 0.72rem !important;
-          letter-spacing: -0.03em !important;
-        }
-        #powerBox .summary-grid > .stat-card .stat-slots {
-          font-size: 0.58rem !important;
-          line-height: 1.18;
-        }
-      }
-    `;
-    document.head.appendChild(style);
   }
 
   function setModalOpen(open) {
@@ -1090,7 +1017,6 @@
       const card = findElCard();
       if (!card) return;
 
-      ensureCompactSummaryStyles(card);
       ensureCalcButton(card);
 
       card.querySelectorAll(".module-heading-inline .badge").forEach((b) => {
