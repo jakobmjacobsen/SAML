@@ -534,7 +534,7 @@
       inspBtn.type = "button";
       inspBtn.id = "mealInspirationBtn";
       inspBtn.className = "meal-insp-btn";
-      inspBtn.textContent = "Jeg er idéforladt! 😔";
+      inspBtn.textContent = "Jeg er helt idéforladt! 😔";
       inspBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
