@@ -1,10 +1,9 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter & op til 200 retter)
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter, op til 200 retter & Inspiration-popup)
 (function () {
   "use strict";
 
   const PLAN_KEY = "saml_meal_plan_v1";
   const HISTORY_KEY = "saml_meal_history_v1";
-  const PREFS_KEY = "saml_meal_prefs_v1";
   const VISIBLE_DAYS = 10;
   const MAX_HISTORY_ITEMS = 200;
 
@@ -21,23 +20,19 @@
 
   const WEEKDAYS_SHORT = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
 
-  const NEUTRAL_FALLBACK_PALETTE = {
-    border: "rgba(0, 245, 212, 0.25)",
-    itemBg: "var(--surface-2)",
-    text: "var(--neon-1)"
-  };
-
   let memoryPlan = {};
   let memoryHistory = {};
-  let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
   let editingDateKey = null;
   let activeAcIndex = -1;
+  let inspirationOpen = false;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
   let unsubscribeTheme = null;
   let isApplyingRemote = false;
   let eventsBound = false;
+  let inspirationModalBound = false;
+
   let pointerDragState = null;
   let suppressNextClickUntil = 0;
 
@@ -83,6 +78,12 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function capitalizeFirst(str) {
+    const clean = String(str ?? "").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    return clean.charAt(0).toLocaleUpperCase("da-DK") + clean.slice(1);
   }
 
   function pad2(n) {
@@ -169,100 +170,75 @@
 
   function getUserColorStyle(entry) {
     const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "";
-    if (!key) return NEUTRAL_FALLBACK_PALETTE;
+    if (!key) return null;
 
     const theme = window.samlUserTheme;
-    if (!theme) return NEUTRAL_FALLBACK_PALETTE;
+    if (!theme) return null;
 
     let pal = null;
     if (typeof theme.getUserPalette === "function") {
       pal = theme.getUserPalette(key);
     } else if (typeof theme.getPaletteForUser === "function") {
       pal = theme.getPaletteForUser(key);
-    } else if (
-      typeof theme.getUserColorId === "function" &&
-      typeof theme.getPaletteEntry === "function"
-    ) {
+    } else if (typeof theme.getUserColorId === "function" && typeof theme.getPaletteEntry === "function") {
       pal = theme.getPaletteEntry(theme.getUserColorId(key));
     }
 
-    if (!pal || typeof pal !== "object") return NEUTRAL_FALLBACK_PALETTE;
+    if (!pal || typeof pal !== "object") return null;
 
     const border = pal.border || "";
     const itemBg = pal.itemBg || pal.badgeBg || "";
     const text = pal.qty || pal.text || pal.badgeText || pal.swatch || "";
-    if (!border && !itemBg && !text) return NEUTRAL_FALLBACK_PALETTE;
+    if (!border && !itemBg && !text) return null;
 
     return {
-      border: border || NEUTRAL_FALLBACK_PALETTE.border,
-      itemBg: itemBg || NEUTRAL_FALLBACK_PALETTE.itemBg,
-      text: text || NEUTRAL_FALLBACK_PALETTE.text
+      border: border || "rgba(0, 245, 212, 0.35)",
+      itemBg: itemBg || "rgba(0, 245, 212, 0.08)",
+      text: text || "#00f5d4"
     };
   }
 
   function loadPlan() {
-    if (!storageAvailable) {
-      return memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
-    }
-    try {
-      const raw = window.localStorage.getItem(PLAN_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      storageAvailable = false;
-      return memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
-    }
+    const fallback = memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
+    const parsed = readJsonStorage(PLAN_KEY, fallback);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
   }
 
   function savePlan(planObj, extraStatus) {
     const cleanPlan = planObj && typeof planObj === "object" ? planObj : {};
     memoryPlan = { ...cleanPlan };
-    let ok = true;
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(PLAN_KEY, JSON.stringify(cleanPlan));
-      } catch {
-        storageAvailable = false;
-        ok = false;
-      }
-    } else {
-      ok = false;
-    }
+    const ok = writeJsonStorage(PLAN_KEY, cleanPlan);
     syncRemoteState({ mealPlan: cleanPlan });
     render(extraStatus);
     return ok;
   }
 
   function loadHistory() {
-    if (!storageAvailable) {
-      return memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
-    }
-    try {
-      const raw = window.localStorage.getItem(HISTORY_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      storageAvailable = false;
-      return memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
-    }
+    const fallback = memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
+    const parsed = readJsonStorage(HISTORY_KEY, fallback);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
+  }
+
+  function sortHistoryEntries(histObj) {
+    return Object.entries(histObj || {})
+      .filter(([key, val]) => Boolean(String(key || "").trim()) && val && typeof val === "object")
+      .sort((a, b) => {
+        const aCount = Number(a[1]?.count || 1);
+        const bCount = Number(b[1]?.count || 1);
+        if (aCount !== bCount) return bCount - aCount;
+        const aTime = Number(a[1]?.lastUsed || 0);
+        const bTime = Number(b[1]?.lastUsed || 0);
+        return bTime - aTime;
+      });
   }
 
   function trimHistoryToLimit(histObj) {
-    const entries = Object.entries(histObj || {});
+    const entries = sortHistoryEntries(histObj);
     if (entries.length <= MAX_HISTORY_ITEMS) {
-      return histObj || {};
+      return histObj && typeof histObj === "object" ? histObj : {};
     }
-    entries.sort((a, b) => {
-      const aCount = Number(a[1]?.count || 1);
-      const bCount = Number(b[1]?.count || 1);
-      if (aCount !== bCount) return bCount - aCount;
-      const aTime = Number(a[1]?.lastUsed || 0);
-      const bTime = Number(b[1]?.lastUsed || 0);
-      return bTime - aTime;
-    });
-    const kept = entries.slice(0, MAX_HISTORY_ITEMS);
     const next = {};
-    for (const [k, v] of kept) {
+    for (const [k, v] of entries.slice(0, MAX_HISTORY_ITEMS)) {
       next[k] = v;
     }
     return next;
@@ -271,95 +247,91 @@
   function saveHistory(histObj) {
     const trimmed = trimHistoryToLimit(histObj);
     memoryHistory = { ...trimmed };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
-      } catch {
-        storageAvailable = false;
-      }
-    }
+    writeJsonStorage(HISTORY_KEY, trimmed);
     syncRemoteState({ mealHistory: trimmed });
     return trimmed;
   }
 
   function recordDishInHistory(dishLabel) {
-    const clean = String(dishLabel || "").trim();
+    const clean = capitalizeFirst(dishLabel);
     if (!clean) return;
     const key = clean.toLowerCase();
     const hist = loadHistory();
     const existing = hist[key];
+    const preferredLabel =
+      existing && existing.label ? capitalizeFirst(existing.label) : clean;
     hist[key] = {
-      label: existing && existing.label ? existing.label : clean,
+      label: preferredLabel,
       count: existing ? Number(existing.count || 0) + 1 : 1,
       lastUsed: Date.now()
     };
     saveHistory(hist);
   }
 
-  function getAllHistoryAndStarterDishes() {
+  function getHistoryDetailedEntries() {
     const hist = loadHistory();
-    const sortedHist = Object.values(hist || {})
-      .filter((x) => x && x.label)
-      .sort((a, b) => {
-        const cDiff = Number(b.count || 0) - Number(a.count || 0);
-        if (cDiff !== 0) return cDiff;
-        return Number(b.lastUsed || 0) - Number(a.lastUsed || 0);
-      })
-      .map((x) => x.label);
+    const sortedHist = sortHistoryEntries(hist);
+    const seen = new Set();
+    const list = [];
 
-    const combined = [...sortedHist];
-    for (const starter of STARTER_DISHES) {
-      const exists = combined.some((item) => item.toLowerCase() === starter.toLowerCase());
-      if (!exists) combined.push(starter);
+    for (const [, val] of sortedHist) {
+      const label = capitalizeFirst(val.label || "");
+      const low = label.toLowerCase();
+      if (label && !seen.has(low)) {
+        seen.add(low);
+        list.push({
+          label,
+          count: Math.max(1, Number(val.count || 1)),
+          lastUsed: Number(val.lastUsed || 0),
+          fromHistory: true
+        });
+      }
     }
-    return combined;
+
+    for (const starter of STARTER_DISHES) {
+      const formattedStarter = capitalizeFirst(starter);
+      const low = formattedStarter.toLowerCase();
+      if (!seen.has(low)) {
+        seen.add(low);
+        list.push({
+          label: formattedStarter,
+          count: 0,
+          lastUsed: 0,
+          fromHistory: false
+        });
+      }
+    }
+
+    return list;
   }
 
-  function getSuggestedDishes(limit) {
-    const maxItems = limit || 8;
-    return getAllHistoryAndStarterDishes().slice(0, maxItems);
+  function getAllHistoryAndStarterDishes() {
+    return getHistoryDetailedEntries().map((item) => item.label);
   }
 
   function getMatchingHistorySuggestions(query, limit) {
     const maxItems = limit || 6;
     const q = String(query || "").trim().toLowerCase();
-    const all = getAllHistoryAndStarterDishes();
-    if (!q) return all.slice(0, maxItems);
-    const startsWith = all.filter((item) => item.toLowerCase().startsWith(q));
-    const includes = all.filter(
-      (item) => !item.toLowerCase().startsWith(q) && item.toLowerCase().includes(q)
-    );
-    return [...startsWith, ...includes].slice(0, maxItems);
-  }
+    const pool = getAllHistoryAndStarterDishes();
 
-  function loadPrefs() {
-    if (!storageAvailable) {
-      return { suggestionsOpen: true, ...(memoryPrefs || {}) };
+    if (!q) {
+      return pool.slice(0, maxItems);
     }
-    try {
-      const raw = window.localStorage.getItem(PREFS_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        suggestionsOpen:
-          parsed && typeof parsed.suggestionsOpen === "boolean"
-            ? parsed.suggestionsOpen
-            : true
-      };
-    } catch {
-      return { suggestionsOpen: true };
-    }
-  }
 
-  function savePrefs(prefsObj) {
-    const next = { suggestionsOpen: Boolean(prefsObj && prefsObj.suggestionsOpen) };
-    memoryPrefs = { ...next };
-    if (storageAvailable) {
-      try {
-        window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-      } catch {
-        storageAvailable = false;
+    const prefixMatches = [];
+    const substringMatches = [];
+
+    for (const dish of pool) {
+      const low = dish.toLowerCase();
+      if (low === q) continue;
+      if (low.startsWith(q)) {
+        prefixMatches.push(dish);
+      } else if (low.includes(q)) {
+        substringMatches.push(dish);
       }
     }
+
+    return [...prefixMatches, ...substringMatches].slice(0, maxItems);
   }
 
   function syncRemoteState(patch) {
@@ -374,11 +346,7 @@
       unsubscribeRemote();
       unsubscribeRemote = null;
     }
-    if (
-      !user ||
-      !window.samlFirestore ||
-      typeof window.samlFirestore.subscribeSharedState !== "function"
-    ) {
+    if (!user || !window.samlFirestore || typeof window.samlFirestore.subscribeSharedState !== "function") {
       return;
     }
     unsubscribeRemote = window.samlFirestore.subscribeSharedState((remoteData) => {
@@ -387,19 +355,11 @@
       try {
         if (remoteData.mealPlan && typeof remoteData.mealPlan === "object") {
           memoryPlan = { ...remoteData.mealPlan };
-          if (storageAvailable) {
-            try {
-              window.localStorage.setItem(PLAN_KEY, JSON.stringify(memoryPlan));
-            } catch {}
-          }
+          writeJsonStorage(PLAN_KEY, memoryPlan);
         }
         if (remoteData.mealHistory && typeof remoteData.mealHistory === "object") {
           memoryHistory = trimHistoryToLimit(remoteData.mealHistory);
-          if (storageAvailable) {
-            try {
-              window.localStorage.setItem(HISTORY_KEY, JSON.stringify(memoryHistory));
-            } catch {}
-          }
+          writeJsonStorage(HISTORY_KEY, memoryHistory);
         }
         render();
       } finally {
@@ -408,31 +368,272 @@
     });
   }
 
+  function hasDraggableEntry(entry) {
+    if (!entry) return false;
+    return Boolean(entry.eatingOut) || Boolean(capitalizeFirst(entry.dish || ""));
+  }
+
+  function isDayOccupied(entry) {
+    return hasDraggableEntry(entry);
+  }
+
+  function findFirstFreeDay() {
+    const days = getRollingTenDays();
+    const plan = loadPlan();
+    return days.find((day) => !isDayOccupied(plan[day.key])) || null;
+  }
+
+  function getEntryLabel(entry) {
+    if (!entry) return "";
+    if (entry.eatingOut) return "Spiser ude";
+    return capitalizeFirst(entry.dish || "");
+  }
+
+  function normalizeMovedEntry(entry, now) {
+    const isOut = Boolean(entry && entry.eatingOut);
+    return {
+      ...entry,
+      type: isOut ? "out" : "meal",
+      dish: isOut ? "" : capitalizeFirst(entry && entry.dish ? entry.dish : ""),
+      eatingOut: isOut,
+      updatedAt: now
+    };
+  }
+
+  function updateDayEntry(plan, dateKey, nextEntry, statusMsg) {
+    if (!dateKey) return;
+    if (nextEntry) {
+      plan[dateKey] = nextEntry;
+    } else {
+      delete plan[dateKey];
+    }
+    if (editingDateKey === dateKey) {
+      editingDateKey = null;
+      activeAcIndex = -1;
+    }
+    savePlan(plan, statusMsg);
+  }
+
+  function moveOrSwapDish(sourceKey, targetKey) {
+    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+    const plan = loadPlan();
+    const sourceEntry = plan[sourceKey];
+    if (!hasDraggableEntry(sourceEntry)) return;
+
+    const targetEntry = plan[targetKey];
+    const targetHasEntry = hasDraggableEntry(targetEntry);
+    const sourceLabel = getEntryLabel(sourceEntry);
+    const now = Date.now();
+
+    if (targetHasEntry) {
+      const targetLabel = getEntryLabel(targetEntry);
+      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
+      plan[sourceKey] = normalizeMovedEntry(targetEntry, now);
+      if (editingDateKey === sourceKey) editingDateKey = targetKey;
+      savePlan(plan, `Byttede "${sourceLabel}" med "${targetLabel}"`);
+    } else {
+      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
+      delete plan[sourceKey];
+      if (editingDateKey === sourceKey) editingDateKey = targetKey;
+      savePlan(plan, `Flyttede "${sourceLabel}"`);
+    }
+  }
+
   function setDayDish(dateKey, dishText) {
     if (!dateKey) return;
-    const clean = String(dishText || "").trim();
+    const clean = capitalizeFirst(dishText);
     const plan = loadPlan();
     const meta = getActiveUserMeta();
 
     if (!clean) {
-      delete plan[dateKey];
-      if (editingDateKey === dateKey) editingDateKey = null;
-      savePlan(plan, "Dag ryddet");
+      updateDayEntry(plan, dateKey, null, "Dag ryddet");
       return;
     }
 
-    plan[dateKey] = {
-      type: "meal",
-      dish: clean,
-      eatingOut: false,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName,
-      updatedAt: Date.now()
-    };
     recordDishInHistory(clean);
-    editingDateKey = null;
-    activeAcIndex = -1;
-    savePlan(plan, `Gemte: "${clean}"`);
+    updateDayEntry(
+      plan,
+      dateKey,
+      {
+        type: "meal",
+        dish: clean,
+        eatingOut: false,
+        ownerKey: meta.ownerKey,
+        ownerName: meta.ownerName,
+        updatedAt: Date.now()
+      },
+      `Gemte: "${clean}"`
+    );
+  }
+
+  function addDishToFirstFreeDay(dishText) {
+    const clean = capitalizeFirst(dishText);
+    if (!clean) return;
+
+    const freeDay = findFirstFreeDay();
+    if (!freeDay) {
+      render("Alle 10 dage i madplanen er optaget");
+      return;
+    }
+
+    const plan = loadPlan();
+    const meta = getActiveUserMeta();
+    recordDishInHistory(clean);
+    updateDayEntry(
+      plan,
+      freeDay.key,
+      {
+        type: "meal",
+        dish: clean,
+        eatingOut: false,
+        ownerKey: meta.ownerKey,
+        ownerName: meta.ownerName,
+        updatedAt: Date.now()
+      },
+      `"${clean}" tilføjet på ${freeDay.fullLabel}`
+    );
+  }
+
+  function ensureInspirationUi() {
+    const suggestBox = document.getElementById("mealSuggestions");
+    if (suggestBox) {
+      suggestBox.remove();
+    }
+
+    const mealBody = document.querySelector("#mealBox .module-body");
+    const tenDayList = document.getElementById("mealTenDayList");
+    if (mealBody && tenDayList && !document.getElementById("mealInspirationBar")) {
+      const bar = document.createElement("div");
+      bar.id = "mealInspirationBar";
+      bar.className = "meal-insp-bar";
+
+      const inspBtn = document.createElement("button");
+      inspBtn.type = "button";
+      inspBtn.id = "mealInspirationBtn";
+      inspBtn.className = "meal-insp-btn";
+      inspBtn.textContent = "Jeg er idéforladt!";
+      inspBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openInspirationModal();
+      });
+
+      bar.appendChild(inspBtn);
+      mealBody.insertBefore(bar, tenDayList);
+    }
+
+    let modal = document.getElementById("mealInspirationModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "mealInspirationModal";
+      modal.className = "meal-insp-backdrop";
+      modal.hidden = true;
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.setAttribute("aria-labelledby", "mealInspirationTitle");
+
+      modal.innerHTML = `
+        <div class="meal-insp-dialog">
+          <div class="meal-insp-head">
+            <div>
+              <h3 id="mealInspirationTitle" class="meal-insp-title">Inspiration</h3>
+              <p id="mealInspirationSub" class="meal-insp-sub"></p>
+            </div>
+            <button type="button" class="meal-insp-close" data-meal-insp-close aria-label="Luk Inspiration">×</button>
+          </div>
+          <div id="mealInspirationList" class="meal-insp-list"></div>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+    }
+
+    if (!inspirationModalBound && modal) {
+      inspirationModalBound = true;
+
+      modal.addEventListener("click", (ev) => {
+        const target = ev.target instanceof Element ? ev.target : null;
+        if (!target) return;
+
+        if (target === modal || target.closest("[data-meal-insp-close]")) {
+          closeInspirationModal();
+          return;
+        }
+
+        const addBtn = target.closest("[data-meal-insp-add]");
+        if (addBtn) {
+          const dish = addBtn.getAttribute("data-meal-insp-add") || "";
+          addDishToFirstFreeDay(dish);
+          if (inspirationOpen) {
+            renderInspirationModal();
+          }
+        }
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && inspirationOpen) {
+          closeInspirationModal();
+        }
+      });
+    }
+  }
+
+  function renderInspirationModal() {
+    ensureInspirationUi();
+    const subEl = document.getElementById("mealInspirationSub");
+    const listEl = document.getElementById("mealInspirationList");
+    if (!subEl || !listEl) return;
+
+    const freeDay = findFirstFreeDay();
+    subEl.textContent = freeDay
+      ? `Førstkommende ledige dag: ${freeDay.fullLabel}`
+      : "Alle 10 dage i madplanen er optaget";
+
+    const entries = getHistoryDetailedEntries();
+    if (!entries.length) {
+      listEl.innerHTML = `<div class="meal-suggest-empty">Ingen gemte retter endnu.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = entries
+      .map((item) => {
+        const metaLabel = item.fromHistory
+          ? `Brugt ${item.count} ${item.count === 1 ? "gang" : "gange"}`
+          : "Fra hukommelsen";
+        return `
+          <div class="meal-insp-row">
+            <div class="meal-insp-meta">
+              <span class="meal-insp-dish">${escapeHtml(item.label)}</span>
+              <span class="meal-insp-count">${escapeHtml(metaLabel)}</span>
+            </div>
+            <button
+              type="button"
+              class="meal-insp-add-btn"
+              data-meal-insp-add="${escapeHtml(item.label)}"
+              ${freeDay ? "" : "disabled"}
+            >Tilføj</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function openInspirationModal() {
+    inspirationOpen = true;
+    ensureInspirationUi();
+    renderInspirationModal();
+    const modal = document.getElementById("mealInspirationModal");
+    if (modal) {
+      modal.hidden = false;
+    }
+  }
+
+  function closeInspirationModal() {
+    inspirationOpen = false;
+    const modal = document.getElementById("mealInspirationModal");
+    if (modal) {
+      modal.hidden = true;
+    }
   }
 
   function toggleDayEatingOut(dateKey) {
@@ -442,79 +643,34 @@
     const meta = getActiveUserMeta();
 
     if (current && current.eatingOut) {
-      delete plan[dateKey];
-      if (editingDateKey === dateKey) editingDateKey = null;
-      savePlan(plan, "Sat til hjemme");
+      updateDayEntry(plan, dateKey, null, "Sat til hjemme");
       return;
     }
 
-    plan[dateKey] = {
-      type: "out",
-      dish: "",
-      eatingOut: true,
-      ownerKey: meta.ownerKey,
-      ownerName: meta.ownerName,
-      updatedAt: Date.now()
-    };
-    if (editingDateKey === dateKey) editingDateKey = null;
-    savePlan(plan, "Sat til spiser ude");
+    updateDayEntry(
+      plan,
+      dateKey,
+      {
+        type: "out",
+        dish: "",
+        eatingOut: true,
+        ownerKey: meta.ownerKey,
+        ownerName: meta.ownerName,
+        updatedAt: Date.now()
+      },
+      "Sat til spiser ude"
+    );
   }
 
   function clearDayPlan(dateKey) {
     if (!dateKey) return;
-    const plan = loadPlan();
-    delete plan[dateKey];
-    if (editingDateKey === dateKey) editingDateKey = null;
-    savePlan(plan, "Dag ryddet");
-  }
-
-  function hasMealEntry(entry) {
-    return Boolean(entry && !entry.eatingOut && String(entry.dish || "").trim());
-  }
-
-  function moveOrSwapDish(sourceKey, targetKey) {
-    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
-    const plan = loadPlan();
-    const sourceEntry = plan[sourceKey];
-    if (!hasMealEntry(sourceEntry)) return;
-
-    const targetEntry = plan[targetKey];
-    if (hasMealEntry(targetEntry)) {
-      plan[targetKey] = {
-        ...sourceEntry,
-        type: "meal",
-        eatingOut: false,
-        updatedAt: Date.now()
-      };
-      plan[sourceKey] = {
-        ...targetEntry,
-        type: "meal",
-        eatingOut: false,
-        updatedAt: Date.now()
-      };
-      if (editingDateKey === sourceKey || editingDateKey === targetKey) {
-        editingDateKey = null;
-      }
-      savePlan(plan, `Byttede "${String(sourceEntry.dish).trim()}" og "${String(targetEntry.dish).trim()}"`);
-      return;
-    }
-
-    plan[targetKey] = {
-      ...sourceEntry,
-      type: "meal",
-      eatingOut: false,
-      updatedAt: Date.now()
-    };
-    delete plan[sourceKey];
-    if (editingDateKey === sourceKey || editingDateKey === targetKey) {
-      editingDateKey = null;
-    }
-    savePlan(plan, `Flyttede "${String(sourceEntry.dish).trim()}"`);
+    updateDayEntry(loadPlan(), dateKey, null, "Dag ryddet");
   }
 
   function renderAutocompleteDropdown(dateKey, query) {
     const matches = getMatchingHistorySuggestions(query, 6);
     if (!matches.length) return "";
+
     return `
       <div class="meal-ac-dropdown">
         ${matches
@@ -553,48 +709,9 @@
     }
   }
 
-  function renderSuggestions() {
-    const containerEl = document.getElementById("mealSuggestions");
-    const chipsEl = document.getElementById("mealSuggestChips");
-    const countEl = document.getElementById("mealSuggestCount");
-    const toggleBtn = document.getElementById("mealSuggestToggle");
-    if (!chipsEl) return;
-
-    const prefs = loadPrefs();
-    const histCount = Object.keys(loadHistory()).length;
-    const suggestions = getSuggestedDishes(8);
-
-    if (countEl) {
-      countEl.textContent = `Historik-forslag (${histCount}/${MAX_HISTORY_ITEMS})`;
-    }
-    if (toggleBtn) {
-      toggleBtn.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
-    }
-    if (containerEl) {
-      containerEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
-    }
-
-    if (!prefs.suggestionsOpen) {
-      chipsEl.innerHTML = "";
-      chipsEl.style.display = "none";
-      return;
-    }
-
-    chipsEl.style.display = "flex";
-    if (!suggestions.length) {
-      chipsEl.innerHTML = `<span class="meal-suggest-empty">Ingen gemte retter endnu.</span>`;
-      return;
-    }
-
-    chipsEl.innerHTML = suggestions
-      .map(
-        (dish) =>
-          `<button type="button" class="meal-chip" data-suggest-dish="${escapeHtml(dish)}">+ ${escapeHtml(dish)}</button>`
-      )
-      .join("");
-  }
-
   function render(extraStatus) {
+    ensureInspirationUi();
+
     const listEl = document.getElementById("mealTenDayList");
     const subEl = document.getElementById("mealCountSub");
     const headerPill = document.getElementById("mealHeaderCount");
@@ -607,8 +724,7 @@
 
     const todayObj = days[0];
     const todayEntry = todayObj ? plan[todayObj.key] : null;
-    const todayDishText =
-      todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish || "").trim() : "";
+    const todayDishText = todayEntry && !todayEntry.eatingOut ? capitalizeFirst(todayEntry.dish || "") : "";
     const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut);
     const headerDishLabel = todayIsOut
       ? "Spiser ude"
@@ -616,7 +732,7 @@
 
     const plannedCount = days.reduce((acc, d) => {
       const entry = plan[d.key];
-      return acc + (entry && (entry.eatingOut || String(entry.dish || "").trim()) ? 1 : 0);
+      return acc + (entry && (entry.eatingOut || capitalizeFirst(entry.dish || "")) ? 1 : 0);
     }, 0);
 
     if (subEl) {
@@ -637,14 +753,16 @@
       }
     }
 
-    renderSuggestions();
+    if (inspirationOpen) {
+      renderInspirationModal();
+    }
 
     listEl.innerHTML = days
       .map((day) => {
         const entry = plan[day.key] || null;
         const isEditing = editingDateKey === day.key;
         const isEatingOut = Boolean(entry && entry.eatingOut);
-        const dishText = entry && !entry.eatingOut ? String(entry.dish || "").trim() : "";
+        const dishText = entry && !entry.eatingOut ? capitalizeFirst(entry.dish || "") : "";
         const hasContent = isEatingOut || Boolean(dishText);
 
         const palette = hasContent ? getUserColorStyle(entry) : null;
@@ -660,9 +778,13 @@
           : "";
 
         const dragHandleHtml =
-          dishText && !isEditing
-            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk ret til anden dag" aria-label="Træk ret til anden dag">⋮⋮</button>`
+          hasContent && !isEditing
+            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk til anden dag" aria-label="Træk til anden dag">⋮⋮</button>`
             : "";
+
+        const clearBtnHtml = hasContent
+          ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
+          : "";
 
         let contentHtml = "";
         let actionsHtml = "";
@@ -688,9 +810,6 @@
             </div>
           `;
           const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
-          const clearBtnHtml = hasContent
-            ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
-            : "";
           actionsHtml = `
             <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
             ${clearBtnHtml}
@@ -698,14 +817,16 @@
         } else if (isEatingOut) {
           contentHtml = `
             <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
+              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
+                ${dragHandleHtml}
+                <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
+              </span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${ownerTagHtml}
-                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+                ${clearBtnHtml}
               </span>
             </div>
           `;
-          actionsHtml = "";
         } else if (dishText) {
           contentHtml = `
             <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
@@ -715,11 +836,10 @@
               </span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${ownerTagHtml}
-                <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
+                ${clearBtnHtml}
               </span>
             </div>
           `;
-          actionsHtml = "";
         } else {
           contentHtml = `
             <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
@@ -727,7 +847,6 @@
               <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
             </div>
           `;
-          actionsHtml = "";
         }
 
         return `
@@ -742,11 +861,7 @@
             <div class="meal-day-content">
               ${contentHtml}
             </div>
-            ${
-              actionsHtml
-                ? `<div class="meal-day-actions">${actionsHtml}</div>`
-                : `<div class="meal-day-actions" style="display:none;"></div>`
-            }
+            <div class="meal-day-actions"${actionsHtml ? "" : ' style="display:none;"'}>${actionsHtml}</div>
           </div>
         `;
       })
@@ -773,12 +888,8 @@
   function clearDragHighlights() {
     const listEl = document.getElementById("mealTenDayList");
     if (listEl) {
-      listEl
-        .querySelectorAll(".meal-drag-target")
-        .forEach((el) => el.classList.remove("meal-drag-target"));
-      listEl
-        .querySelectorAll(".meal-drag-source")
-        .forEach((el) => el.classList.remove("meal-drag-source"));
+      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
+      listEl.querySelectorAll(".meal-drag-source").forEach((el) => el.classList.remove("meal-drag-source"));
     }
     if (pointerDragState && pointerDragState.ghostEl) {
       pointerDragState.ghostEl.remove();
@@ -792,12 +903,7 @@
     const rows = listEl.querySelectorAll("[data-date-row]");
     for (const row of rows) {
       const rect = row.getBoundingClientRect();
-      if (
-        clientX >= rect.left &&
-        clientX <= rect.right &&
-        clientY >= rect.top &&
-        clientY <= rect.bottom
-      ) {
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
         return row;
       }
     }
@@ -830,7 +936,7 @@
       const sourceKey = handle.getAttribute("data-drag-source") || "";
       const plan = loadPlan();
       const sourceEntry = plan[sourceKey];
-      if (!sourceKey || !hasMealEntry(sourceEntry)) return;
+      if (!sourceKey || !hasDraggableEntry(sourceEntry)) return;
 
       ev.preventDefault();
       clearDragHighlights();
@@ -840,12 +946,14 @@
         sourceRow.classList.add("meal-drag-source");
       }
 
+      const dragLabel = getEntryLabel(sourceEntry);
+
       pointerDragState = {
         pointerId: ev.pointerId,
         sourceKey,
-        dishLabel: String(sourceEntry.dish || "").trim(),
+        dishLabel: dragLabel,
         targetKey: null,
-        ghostEl: createDragGhost(String(sourceEntry.dish || "").trim(), ev.clientX, ev.clientY)
+        ghostEl: createDragGhost(dragLabel, ev.clientX, ev.clientY)
       };
 
       try {
@@ -861,9 +969,7 @@
       const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
       const nextTargetKey = overRow ? overRow.getAttribute("data-date-row") : null;
 
-      listEl
-        .querySelectorAll(".meal-drag-target")
-        .forEach((el) => el.classList.remove("meal-drag-target"));
+      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
       if (nextTargetKey && nextTargetKey !== pointerDragState.sourceKey && overRow) {
         overRow.classList.add("meal-drag-target");
         pointerDragState.targetKey = nextTargetKey;
@@ -893,41 +999,16 @@
     listEl.addEventListener("pointercancel", finishPointerDrag);
   }
 
-  function applySuggestionDish(dish) {
-    const clean = String(dish || "").trim();
-    if (!clean) return;
-    const days = getRollingTenDays();
-    const targetDateKey = editingDateKey || (days[0] ? days[0].key : "");
-    if (!targetDateKey) return;
-    setDayDish(targetDateKey, clean);
-  }
-
-  window.samlToggleMealSuggestions = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const current = loadPrefs();
-    savePrefs({ suggestionsOpen: !current.suggestionsOpen });
-    renderSuggestions();
-  };
+  window.samlOpenMealInspiration = openInspirationModal;
+  window.samlCloseMealInspiration = closeInspirationModal;
 
   function bindEvents() {
     if (eventsBound) return;
     const listEl = document.getElementById("mealTenDayList");
-    const suggestChipsEl = document.getElementById("mealSuggestChips");
     if (!listEl) return;
     eventsBound = true;
 
     bindPointerDrag(listEl);
-
-    if (suggestChipsEl) {
-      suggestChipsEl.addEventListener("click", (ev) => {
-        if (Date.now() < suppressNextClickUntil) return;
-        const target = ev.target instanceof Element ? ev.target : null;
-        const chip = target ? target.closest("[data-suggest-dish]") : null;
-        if (!chip) return;
-        const dish = chip.getAttribute("data-suggest-dish") || "";
-        applySuggestionDish(dish);
-      });
-    }
 
     listEl.addEventListener("click", (ev) => {
       if (Date.now() < suppressNextClickUntil) return;
@@ -989,10 +1070,78 @@
 
     listEl.addEventListener("keydown", (ev) => {
       const target = ev.target instanceof Element ? ev.target : null;
-      if (
-        !target ||
-        !target.matches("[data-inline-input]") ||
-        !(target instanceof HTMLInputElement)
-      ) {
-        return;
+      if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
+      const dateKey = target.getAttribute("data-inline-input");
+      const matches = getMatchingHistorySuggestions(target.value, 6);
+
+      if (ev.key === "ArrowDown" && matches.length) {
+        ev.preventDefault();
+        activeAcIndex = (activeAcIndex + 1) % matches.length;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "ArrowUp" && matches.length) {
+        ev.preventDefault();
+        activeAcIndex = activeAcIndex <= 0 ? matches.length - 1 : activeAcIndex - 1;
+        updateAutocompleteForInput(target);
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
+        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
+        activeAcIndex = -1;
+        if (dateKey) {
+          setDayDish(dateKey, chosen);
+        }
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        activeAcIndex = -1;
+        editingDateKey = null;
+        render();
       }
+    });
+
+    document.addEventListener("click", (ev) => {
+      if (!editingDateKey) return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target) return;
+      if (target.closest("[data-date-row]")) return;
+      editingDateKey = null;
+      activeAcIndex = -1;
+      render();
+    });
+  }
+
+  function init() {
+    checkStorage();
+    memoryPlan = loadPlan();
+    memoryHistory = trimHistoryToLimit(loadHistory());
+    ensureInspirationUi();
+    bindEvents();
+    render();
+
+    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
+      if (typeof unsubscribeAuth === "function") {
+        unsubscribeAuth();
+      }
+      unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
+        bindFirestoreSync(user);
+        render();
+      });
+    } else {
+      bindFirestoreSync(getActiveUser());
+    }
+
+    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
+      if (typeof unsubscribeTheme === "function") {
+        unsubscribeTheme();
+      }
+      unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
+        render();
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
