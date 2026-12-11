@@ -1,4 +1,4 @@
-// elpriser.js — SAML (N1 uden moms, moms til sidst, én Gem-knap i bunden + sky-synk via saveSharedPatch)
+// elpriser.js — SAML (N1 ekskl. moms, moms til sidst, ryddeligt beregningsvindue + sky-synk via saveSharedPatch)
 (() => {
   "use strict";
 
@@ -200,7 +200,6 @@
       return;
     }
 
-    // Vent kort hvis Firebase-modulet i index.html indlæses et splitsekund efter elpriser.js
     if (!cloudReadyTimer) {
       let attempts = 0;
       cloudReadyTimer = setInterval(() => {
@@ -321,53 +320,50 @@
     };
   }
 
-  function getAllSixN1Entries() {
-    const seasons = [
-      { key: "summer", name: "Sommer", periodText: "apr–sep" },
-      { key: "winter", name: "Vinter", periodText: "okt–mar" }
-    ];
+  function getSeasonN1Entries(seasonKey) {
+    const isWinter = seasonKey === "winter";
+    const seasonName = isWinter ? "Vinter" : "Sommer";
+    const periodText = isWinter ? "okt–mar" : "apr–sep";
     const bands = [
       { levelKey: "low", levelName: "Lav", hoursText: "00–06" },
       { levelKey: "high", levelName: "Høj", hoursText: "06–17, 21–24" },
       { levelKey: "peak", levelName: "Spids", hoursText: "17–21" }
     ];
-    const list = [];
-    seasons.forEach((s) => {
-      bands.forEach((b) => {
-        list.push({
-          id: `${s.key}_${b.levelKey}`,
-          seasonKey: s.key,
-          seasonName: s.name,
-          periodText: s.periodText,
-          levelKey: b.levelKey,
-          levelName: b.levelName,
-          hoursText: b.hoursText,
-          rateExclVat: activeRates.n1[s.key][b.levelKey]
-        });
-      });
-    });
-    return list;
+    return bands.map((b) => ({
+      id: `${seasonKey}_${b.levelKey}`,
+      seasonKey,
+      seasonName,
+      periodText,
+      levelKey: b.levelKey,
+      levelName: b.levelName,
+      hoursText: b.hoursText,
+      rateExclVat: activeRates.n1[seasonKey][b.levelKey]
+    }));
+  }
+
+  function getAllSixN1Entries() {
+    return [...getSeasonN1Entries("summer"), ...getSeasonN1Entries("winter")];
   }
 
   function n1LevelTheme(levelKey) {
     if (levelKey === "low") {
       return {
-        color: "green",
-        bg: "rgba(0, 245, 212, 0.12)",
-        border: "rgba(0, 245, 212, 0.36)"
+        color: "#2ee59d",
+        bg: "rgba(46, 229, 157, 0.11)",
+        border: "rgba(46, 229, 157, 0.34)"
       };
     }
     if (levelKey === "peak") {
       return {
-        color: "red",
-        bg: "rgba(255, 107, 139, 0.14)",
-        border: "rgba(255, 107, 139, 0.38)"
+        color: "#ff5c77",
+        bg: "rgba(255, 92, 119, 0.12)",
+        border: "rgba(255, 92, 119, 0.36)"
       };
     }
     return {
-      color: "yellow",
-      bg: "rgba(251, 191, 36, 0.13)",
-      border: "rgba(251, 191, 36, 0.36)"
+      color: "#ffd166",
+      bg: "rgba(255, 209, 102, 0.12)",
+      border: "rgba(255, 209, 102, 0.34)"
     };
   }
 
@@ -610,17 +606,18 @@
       "align-items:center",
       "justify-content:center",
       "padding:16px",
-      "background:rgba(3,7,18,0.78)",
-      "backdrop-filter:blur(4px)"
+      "background:rgba(7,9,17,0.82)",
+      "backdrop-filter:blur(5px)"
     ].join(";");
 
     backdrop.innerHTML = `
-      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:410px;max-height:85vh;display:flex;flex-direction:column;border-radius:16px;border:1px solid rgba(0,245,212,0.34);background:#0c1324;color:#eef4ff;box-shadow:0 20px 50px rgba(0,0,0,0.65);overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.09);flex-shrink:0;">
-          <h3 id="samlCalcModalTitle" style="margin:0;font-size:15px;font-weight:700;color:#eef4ff;">Elpris-beregning</h3>
-          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#eef4ff;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
+      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:440px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid rgba(0,245,212,0.34);background:#0e1322;color:#f3f6ff;box-shadow:0 20px 50px rgba(0,0,0,0.72);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#141b30;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;">
+          <h3 id="samlCalcModalTitle" style="margin:0;font-size:14px;font-weight:800;letter-spacing:0.02em;color:#f3f6ff;">Elpris-beregning</h3>
+          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#f3f6ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
         </div>
-        <div id="samlCalcModalBody" style="padding:16px;overflow-y:auto;"></div>
+        <div id="samlCalcModalBody" style="padding:14px 16px;overflow-y:auto;flex:1;min-height:0;"></div>
+        <div id="samlCalcModalFooter" style="padding:10px 16px 14px;background:#141b30;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:6px;flex-shrink:0;"></div>
       </div>
     `;
     document.body.appendChild(backdrop);
@@ -645,21 +642,27 @@
     return backdrop;
   }
 
-  function buildElafgiftRowHtml(elafgiftVal) {
+  function buildElafgiftCardHtml(elafgiftVal) {
     const draftVal = state.editingElafgift ? state.elafgiftDraft : fmtInputValue(elafgiftVal);
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-        <span style="color:rgba(238,244,255,0.78);white-space:nowrap;">Elafgift</span>
-        <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
-          <input
-            id="samlElafgiftInput"
-            type="text"
-            inputmode="decimal"
-            value="${draftVal}"
-            aria-label="Elafgift i kr. pr. kWh"
-            style="width:76px;padding:2px 4px;border-radius:6px;border:1px solid rgba(0,245,212,0.28);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
-          />
-          <span style="margin-left:4px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
+      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <label for="samlElafgiftInput" style="font-size:12px;font-weight:700;color:#f3f6ff;cursor:pointer;">Elafgift (redigerbar)</label>
+          <span style="font-size:10.5px;color:#9aa6c7;">ekskl. moms</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <span style="font-size:11px;color:#9aa6c7;">Fast sats pr. kWh</span>
+          <div style="display:inline-flex;align-items:center;border-radius:8px;border:1px solid rgba(0,245,212,0.34);background:#070911;overflow:hidden;">
+            <input
+              id="samlElafgiftInput"
+              type="text"
+              inputmode="decimal"
+              value="${draftVal}"
+              aria-label="Elafgift i kr. pr. kWh"
+              style="width:78px;padding:4px 6px;border:none;background:transparent;color:#f3f6ff;font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+            />
+            <span style="padding:4px 7px 4px 2px;font-size:11px;font-weight:700;color:#00f5d4;background:transparent;white-space:nowrap;">kr./kWh</span>
+          </div>
         </div>
       </div>
     `;
@@ -668,44 +671,39 @@
   function buildCurrentN1RowHtml(n1Info) {
     const theme = n1LevelTheme(n1Info.levelKey);
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:9px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
         <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-          <span style="font-weight:700;white-space:nowrap;">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
-          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText} (ekskl. moms)</span>
+          <span style="font-size:12px;font-weight:700;white-space:nowrap;">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
+          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText} · ekskl. moms</span>
         </div>
-        <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateExclVat)}</strong>
+        <strong style="font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateExclVat)}</strong>
       </div>
     `;
   }
 
-  function buildSixN1RatesListHtml(activeN1) {
-    const entries = getAllSixN1Entries();
+  function buildSeasonN1BlockHtml(seasonKey, activeN1) {
+    const entries = getSeasonN1Entries(seasonKey);
+    const title = seasonKey === "winter" ? "Vinter (okt–mar)" : "Sommer (apr–sep)";
     return `
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:rgba(238,244,255,0.65);padding:0 2px;">
-          <span>N1-tariffer ekskl. moms (kr./kWh)</span>
-          <span>Gemmes i bunden</span>
-        </div>
+      <div style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);">
+        <div style="font-size:11px;font-weight:700;color:#9aa6c7;margin-bottom:1px;">${title}</div>
         ${entries
           .map((item) => {
             const isCurrent =
               activeN1 &&
               item.seasonKey === activeN1.seasonKey &&
               item.levelKey === activeN1.levelKey;
-            const bg = isCurrent ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.025)";
-            const border = isCurrent ? "rgba(238,244,255,0.28)" : "rgba(255,255,255,0.07)";
-            const color = isCurrent ? "#eef4ff" : "rgba(238,244,255,0.84)";
             const inputVal =
               item.id in state.n1Drafts
                 ? state.n1Drafts[item.id]
                 : fmtInputValue(item.rateExclVat);
             return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:8px;background:${bg};border:1px solid ${border};color:${color};">
-                <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};white-space:nowrap;">${item.seasonName} (${item.periodText}) · ${item.levelName}${isCurrent ? " (nu)" : ""}</span>
-                  <span style="font-size:10.5px;opacity:0.75;">Kl. ${item.hoursText}</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,0.05);">
+                <div style="display:flex;flex-direction:column;min-width:0;">
+                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};color:${isCurrent ? "#00f5d4" : "#f3f6ff"};white-space:nowrap;">${item.levelName}${isCurrent ? " · nu" : ""}</span>
+                  <span style="font-size:10px;color:#9aa6c7;">${item.hoursText}</span>
                 </div>
-                <div style="display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+                <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
                   <input
                     type="text"
                     inputmode="decimal"
@@ -715,9 +713,9 @@
                     data-level="${item.levelKey}"
                     value="${inputVal}"
                     aria-label="${item.seasonName} ${item.levelName} ekskl. moms i kr."
-                    style="width:76px;padding:2px 4px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(5,8,18,0.75);color:#eef4ff;font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
+                    style="width:68px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
                   />
-                  <span style="margin-left:4px;font-size:11.5px;font-weight:700;color:#eef4ff;font-variant-numeric:tabular-nums;">kr.</span>
+                  <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
                 </div>
               </div>
             `;
@@ -727,17 +725,24 @@
     `;
   }
 
-  function buildFooterSaveHtml() {
-    const feedbackColor = state.lastRateFeedbackError ? "#fbbf24" : "#00f5d4";
+  function buildSixN1RatesListHtml(activeN1) {
     return `
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);">
-        <button
-          type="button"
-          id="samlSaveAllRatesBtn"
-          style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.45);background:rgba(0,245,212,0.16);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;"
-        >Gem ændringer</button>
-        <span id="samlElafgiftStatus" style="font-size:11px;color:${feedbackColor};min-height:14px;text-align:center;">${state.lastRateFeedback}</span>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:8px;">
+        ${buildSeasonN1BlockHtml("summer", activeN1)}
+        ${buildSeasonN1BlockHtml("winter", activeN1)}
       </div>
+    `;
+  }
+
+  function buildFooterSaveHtml() {
+    const feedbackColor = state.lastRateFeedbackError ? "#ffd166" : "#00f5d4";
+    return `
+      <button
+        type="button"
+        id="samlSaveAllRatesBtn"
+        style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+      >Gem ændringer</button>
+      <span id="samlElafgiftStatus" style="font-size:11px;color:${feedbackColor};min-height:14px;text-align:center;">${state.lastRateFeedback}</span>
     `;
   }
 
@@ -748,23 +753,22 @@
       <button
         type="button"
         id="samlToggleN1ListBtn"
-        style="appearance:none;width:100%;margin-top:2px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#eef4ff;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
+        style="appearance:none;width:100%;margin-top:10px;border:1px solid rgba(255,255,255,0.14);background:#141b30;color:#f3f6ff;border-radius:9px;padding:7px 11px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
       >
-        <span>N1 priser (6 satser)</span>
-        <span>${state.showN1ListInModal ? "Skjul ▴" : "Vis ▾"}</span>
+        <span>N1 priser (6 satser · ekskl. moms)</span>
+        <span style="color:#9aa6c7;">${state.showN1ListInModal ? "Skjul ▴" : "Vis ▾"}</span>
       </button>
     `;
     const n1ListHtml = state.showN1ListInModal ? buildSixN1RatesListHtml(n1Info) : "";
 
     if (!row) {
       return `
-        <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
-          <p style="margin:0;color:rgba(238,244,255,0.72);">Ingen aktuel timepris fundet endnu.</p>
-          ${buildElafgiftRowHtml(elafgiftVal)}
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+          <p style="margin:0;color:#9aa6c7;">Ingen aktuel timepris fundet endnu.</p>
           ${buildCurrentN1RowHtml(n1Info)}
+          ${buildElafgiftCardHtml(elafgiftVal)}
           ${n1BtnHtml}
           ${n1ListHtml}
-          ${buildFooterSaveHtml()}
         </div>
       `;
     }
@@ -772,24 +776,23 @@
     const c = calculateBreakdown(row.spot, now);
 
     return `
-      <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:rgba(238,244,255,0.72);">
-          <span>Lige nu (${fmtTimeOnly(now)})</span>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#9aa6c7;margin-bottom:2px;">
+          <span>Lige nu · ${fmtTimeOnly(now)}</span>
           <span>kr./kWh</span>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);">
-          <span style="color:rgba(238,244,255,0.78);">Spotpris (${AREA})</span>
-          <strong style="font-variant-numeric:tabular-nums;">${fmtRateKr(c.spot)}</strong>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:#141b30;border:1px solid rgba(255,255,255,0.08);">
+          <span style="color:#9aa6c7;">Spotpris (${AREA})</span>
+          <strong style="font-variant-numeric:tabular-nums;color:#f3f6ff;">${fmtRateKr(c.spot)}</strong>
         </div>
-        ${buildElafgiftRowHtml(c.elafgift)}
         ${buildCurrentN1RowHtml(c.n1)}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:10px;background:rgba(56, 189, 248, 0.12);border:1px solid rgba(56, 189, 248, 0.34);color:#7dd3fc;">
-          <span style="font-weight:700;">Inkl. 25 % moms</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:2px;border-radius:10px;background:rgba(0,245,212,0.1);border:1px solid rgba(0,245,212,0.34);color:#00f5d4;">
+          <span style="font-weight:700;">Samlet inkl. 25 % moms</span>
           <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
         </div>
+        ${buildElafgiftCardHtml(c.elafgift)}
         ${n1BtnHtml}
         ${n1ListHtml}
-        ${buildFooterSaveHtml()}
       </div>
     `;
   }
@@ -804,107 +807,113 @@
     const todayAnnotated = annotate(state.todayRows);
     const currentRow = findCurrentRow(todayAnnotated.items, now);
     const bodyEl = backdrop.querySelector("#samlCalcModalBody");
+    const footerEl = backdrop.querySelector("#samlCalcModalFooter");
+
     if (bodyEl) {
       bodyEl.innerHTML = buildBreakdownHtml(currentRow, now);
-      const inputEl = bodyEl.querySelector("#samlElafgiftInput");
-      const saveAllBtn = bodyEl.querySelector("#samlSaveAllRatesBtn");
-      const toggleN1Btn = bodyEl.querySelector("#samlToggleN1ListBtn");
+    }
+    if (footerEl) {
+      footerEl.innerHTML = buildFooterSaveHtml();
+    }
 
-      inputEl?.addEventListener("focus", () => {
-        state.editingElafgift = true;
-        state.elafgiftDraft = inputEl.value;
+    const inputEl = bodyEl?.querySelector("#samlElafgiftInput");
+    const saveAllBtn = footerEl?.querySelector("#samlSaveAllRatesBtn");
+    const toggleN1Btn = bodyEl?.querySelector("#samlToggleN1ListBtn");
+
+    inputEl?.addEventListener("focus", () => {
+      state.editingElafgift = true;
+      state.elafgiftDraft = inputEl.value;
+    });
+
+    inputEl?.addEventListener("input", () => {
+      state.editingElafgift = true;
+      state.elafgiftDraft = inputEl.value;
+    });
+
+    bodyEl?.querySelectorAll(".samlN1Input").forEach((n1Input) => {
+      const n1Id = n1Input.getAttribute("data-n1-id") || "";
+      n1Input.addEventListener("focus", () => {
+        state.n1Drafts[n1Id] = n1Input.value;
       });
-
-      inputEl?.addEventListener("input", () => {
-        state.editingElafgift = true;
-        state.elafgiftDraft = inputEl.value;
+      n1Input.addEventListener("input", () => {
+        state.n1Drafts[n1Id] = n1Input.value;
       });
+    });
 
-      bodyEl.querySelectorAll(".samlN1Input").forEach((n1Input) => {
-        const n1Id = n1Input.getAttribute("data-n1-id") || "";
-        n1Input.addEventListener("focus", () => {
-          state.n1Drafts[n1Id] = n1Input.value;
-        });
-        n1Input.addEventListener("input", () => {
-          state.n1Drafts[n1Id] = n1Input.value;
-        });
-      });
+    const applyAllRates = async (ev) => {
+      if (ev) ev.stopPropagation();
 
-      const applyAllRates = async (ev) => {
-        if (ev) ev.stopPropagation();
+      const rawElafgift = inputEl
+        ? inputEl.value
+        : state.editingElafgift
+        ? state.elafgiftDraft
+        : fmtInputValue(activeRates.elafgift);
+      const parsedElafgift = Number(String(rawElafgift).trim().replace(",", "."));
+      if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
+        state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
+        state.lastRateFeedbackError = true;
+        renderModal();
+        return;
+      }
 
-        const rawElafgift = inputEl
-          ? inputEl.value
-          : state.editingElafgift
-          ? state.elafgiftDraft
-          : fmtInputValue(activeRates.elafgift);
-        const parsedElafgift = Number(String(rawElafgift).trim().replace(",", "."));
-        if (!Number.isFinite(parsedElafgift) || parsedElafgift < 0) {
-          state.lastRateFeedback = "Indtast en gyldig elafgift (0 eller højere).";
+      const nextN1 = {
+        summer: { ...activeRates.n1.summer },
+        winter: { ...activeRates.n1.winter }
+      };
+
+      const entries = getAllSixN1Entries();
+      for (const item of entries) {
+        const domInput = bodyEl?.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
+        const rawVal = domInput
+          ? domInput.value
+          : item.id in state.n1Drafts
+          ? state.n1Drafts[item.id]
+          : fmtInputValue(item.rateExclVat);
+        const parsedVal = Number(String(rawVal).trim().replace(",", "."));
+        if (!Number.isFinite(parsedVal) || parsedVal < 0) {
+          state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
           state.lastRateFeedbackError = true;
           renderModal();
           return;
         }
+        nextN1[item.seasonKey][item.levelKey] = parsedVal;
+      }
 
-        const nextN1 = {
-          summer: { ...activeRates.n1.summer },
-          winter: { ...activeRates.n1.winter }
-        };
+      const res = await saveAllRates(parsedElafgift, nextN1);
+      state.editingElafgift = false;
+      state.elafgiftDraft = "";
+      state.n1Drafts = {};
+      state.lastRateFeedback = res.savedToCloud
+        ? "Gemt i skyen for alle"
+        : "Gemt lokalt (log ind for at gemme i skyen)";
+      state.lastRateFeedbackError = false;
+      state.todayRows = recalculateRows(state.todayRows);
+      state.tomorrowRows = recalculateRows(state.tomorrowRows);
+      renderCard();
+      renderModal();
+    };
 
-        const entries = getAllSixN1Entries();
-        for (const item of entries) {
-          const domInput = bodyEl.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
-          const rawVal = domInput
-            ? domInput.value
-            : item.id in state.n1Drafts
-            ? state.n1Drafts[item.id]
-            : fmtInputValue(item.rateExclVat);
-          const parsedVal = Number(String(rawVal).trim().replace(",", "."));
-          if (!Number.isFinite(parsedVal) || parsedVal < 0) {
-            state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
-            state.lastRateFeedbackError = true;
-            renderModal();
-            return;
-          }
-          nextN1[item.seasonKey][item.levelKey] = parsedVal;
-        }
-
-        const res = await saveAllRates(parsedElafgift, nextN1);
-        state.editingElafgift = false;
-        state.elafgiftDraft = "";
-        state.n1Drafts = {};
-        state.lastRateFeedback = res.savedToCloud
-          ? "Gemt i skyen for alle"
-          : "Gemt lokalt (log ind for at gemme i skyen)";
-        state.lastRateFeedbackError = false;
-        state.todayRows = recalculateRows(state.todayRows);
-        state.tomorrowRows = recalculateRows(state.tomorrowRows);
-        renderCard();
-        renderModal();
-      };
-
-      saveAllBtn?.addEventListener("click", applyAllRates);
-      inputEl?.addEventListener("keydown", (ev) => {
+    saveAllBtn?.addEventListener("click", applyAllRates);
+    inputEl?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        applyAllRates(ev);
+      }
+    });
+    bodyEl?.querySelectorAll(".samlN1Input").forEach((n1Input) => {
+      n1Input.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
           applyAllRates(ev);
         }
       });
-      bodyEl.querySelectorAll(".samlN1Input").forEach((n1Input) => {
-        n1Input.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter") {
-            ev.preventDefault();
-            applyAllRates(ev);
-          }
-        });
-      });
+    });
 
-      toggleN1Btn?.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        state.showN1ListInModal = !state.showN1ListInModal;
-        renderModal();
-      });
-    }
+    toggleN1Btn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      state.showN1ListInModal = !state.showN1ListInModal;
+      renderModal();
+    });
   }
 
   function renderCard() {
