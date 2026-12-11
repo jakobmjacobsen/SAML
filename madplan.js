@@ -484,35 +484,6 @@
     savePlan(plan, "Dag ryddet");
   }
 
-  function sendDishToShoppingList(dishName) {
-    const clean = String(dishName || "").trim();
-    if (!clean) return;
-    if (typeof window.samlAddSuggestion === "function") {
-      window.samlAddSuggestion(clean);
-      render(`Sendt til indkøb: "${clean}"`);
-      return;
-    }
-    try {
-      const shopKey = "saml_shopping_list_v1";
-      const raw = window.localStorage.getItem(shopKey);
-      const list = raw ? JSON.parse(raw) : [];
-      const meta = getActiveUserMeta();
-      list.unshift({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        text: clean,
-        qty: 1,
-        done: false,
-        ownerKey: meta.ownerKey,
-        ownerName: meta.ownerName
-      });
-      window.localStorage.setItem(shopKey, JSON.stringify(list));
-      window.dispatchEvent(new CustomEvent("samlShoppingListUpdated", { detail: { item: clean } }));
-      render(`Sendt til indkøb: "${clean}"`);
-    } catch {
-      render(`Sendt til indkøb: "${clean}"`);
-    }
-  }
-
   function renderAutocompleteDropdown(dateKey, query) {
     const matches = getMatchingHistorySuggestions(query, 6);
     if (!matches.length) return "";
@@ -715,7 +686,6 @@
           actionsHtml = `
             <button type="button" class="meal-mini-btn" data-action="edit-day" data-date="${escapeHtml(day.key)}">Ret ret</button>
             <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
-            <button type="button" class="meal-mini-btn" data-action="to-shop" data-dish="${escapeHtml(dishText)}" title="Send til indkøbsliste" aria-label="Send til indkøbsliste">Til indkøb</button>
             <button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>
           `;
         } else {
@@ -934,11 +904,6 @@
       }
       if (action === "clear-day" && dateKey) {
         clearDayPlan(dateKey);
-        return;
-      }
-      if (action === "to-shop") {
-        const dish = actionEl.getAttribute("data-dish") || "";
-        sendDishToShoppingList(dish);
       }
     });
 
