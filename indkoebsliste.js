@@ -419,6 +419,7 @@
 
     if (headerCountEl) {
       headerCountEl.textContent = `${totalCount} varer`;
+      headerCountEl.classList.toggle("has-items", totalCount > 0);
     }
     if (countSubEl) {
       countSubEl.textContent = `${totalCount} varer (${totalQty} stk)`;
