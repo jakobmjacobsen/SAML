@@ -463,6 +463,100 @@
           </div>
         </div>
       </section>
+
+      <section
+        id="mealBox"
+        class="module neon-selectable is-collapsed"
+        tabindex="0"
+        onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
+        aria-labelledby="meal-title"
+      >
+        <div class="module-header">
+          <div class="module-heading-inline">
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Madplan op"
+                onclick="samlMoveBox('mealBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Madplan ned"
+                onclick="samlMoveBox('mealBox', 1, event)"
+              >↓</button>
+            </div>
+            <h2 id="meal-title" class="module-title">Madplan</h2>
+            <span id="mealHeaderCount" class="shop-pill">0/10 dage</span>
+            <p id="mealCountSub" class="module-sub collapse-hide">0/10 dage planlagt</p>
+          </div>
+          <div class="module-actions">
+            <button
+              type="button"
+              id="collapse-mealBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('mealBox', event)"
+            >Åbn</button>
+          </div>
+        </div>
+
+        <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('mealBox'));">
+          <div class="meal-active-bar">
+            <span id="mealActiveDayLabel" class="meal-active-day">Valgt dag: --</span>
+            <div class="meal-top-actions">
+              <button
+                type="button"
+                id="mealEatOutBtn"
+                class="meal-out-toggle"
+                onclick="samlToggleMealEatOut(event)"
+              >Spiser ude</button>
+              <button
+                type="button"
+                class="meal-clear-day-btn"
+                onclick="samlClearMealDay(event)"
+              >Ryd dag</button>
+            </div>
+          </div>
+
+          <form class="meal-form" onsubmit="samlSaveMealDay(event)">
+            <input
+              id="mealInput"
+              class="meal-input"
+              type="text"
+              maxlength="120"
+              placeholder="Skriv dagens ret (f.eks. Pasta bolognese)..."
+              autocomplete="off"
+            />
+            <div class="meal-form-btns">
+              <button type="submit" class="meal-save-btn">Gem ret</button>
+              <button type="button" class="meal-shop-btn" onclick="samlSendMealToShop(event)">Til indkøb</button>
+            </div>
+          </form>
+
+          <div id="mealSuggestions" class="meal-suggestions">
+            <div class="meal-suggestions-head">
+              <span id="mealSuggestCount">Historik-forslag (0/200)</span>
+              <button
+                type="button"
+                id="mealSuggestToggle"
+                class="meal-suggest-toggle"
+                onclick="samlToggleMealSuggestions(event)"
+              >Skjul</button>
+            </div>
+            <div id="mealSuggestChips" class="meal-suggest-chips"></div>
+          </div>
+
+          <div id="mealTenDayList" class="meal-ten-day-list"></div>
+
+          <div class="meal-footer">
+            <span id="mealStatus" class="status"></span>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -969,5 +1063,6 @@
 
   <script src="elpriser.js?v=28"></script>
   <script src="indkoebsliste.js?v=28"></script>
+  <script src="madplan.js?v=28"></script>
 </body>
 </html>
