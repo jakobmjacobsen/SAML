@@ -971,7 +971,7 @@ body {
 
 .meal-day-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, auto);
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
@@ -1083,7 +1083,7 @@ body {
   background: rgba(255, 255, 255, 0.04);
   color: var(--text);
   border-radius: 7px;
-  padding: 4px 7px;
+  padding: 4px 8px;
   font-size: 0.68rem;
   font-weight: 700;
   cursor: pointer;
@@ -1130,9 +1130,9 @@ body {
   display: none;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .meal-day-row {
-    grid-template-columns: 68px minmax(0, 1fr);
+    grid-template-columns: 58px minmax(0, 1fr);
   }
 
   .meal-day-actions {
