@@ -1,4 +1,4 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter & op til 200 retter)
+// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter, op til 200 retter & Inspiration-popup)
 (function () {
   "use strict";
 
@@ -27,11 +27,13 @@
   let storageAvailable = true;
   let editingDateKey = null;
   let activeAcIndex = -1;
+  let inspirationOpen = false;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
   let unsubscribeTheme = null;
   let isApplyingRemote = false;
   let eventsBound = false;
+  let inspirationModalBound = false;
 
   let pointerDragState = null;
   let suppressNextClickUntil = 0;
@@ -260,20 +262,23 @@
     saveHistory(hist);
   }
 
-  function getAllHistoryAndStarterDishes() {
+  function getHistoryDetailedEntries() {
     const hist = loadHistory();
-    const sortedHist = sortHistoryEntries(hist)
-      .map(([, val]) => String(val.label || "").trim())
-      .filter(Boolean);
-
+    const sortedHist = sortHistoryEntries(hist);
     const seen = new Set();
-    const combined = [];
+    const list = [];
 
-    for (const dish of sortedHist) {
-      const low = dish.toLowerCase();
-      if (!seen.has(low)) {
+    for (const [, val] of sortedHist) {
+      const label = String(val.label || "").trim();
+      const low = label.toLowerCase();
+      if (label && !seen.has(low)) {
         seen.add(low);
-        combined.push(dish);
+        list.push({
+          label,
+          count: Math.max(1, Number(val.count || 1)),
+          lastUsed: Number(val.lastUsed || 0),
+          fromHistory: true
+        });
       }
     }
 
@@ -281,11 +286,20 @@
       const low = starter.toLowerCase();
       if (!seen.has(low)) {
         seen.add(low);
-        combined.push(starter);
+        list.push({
+          label: starter,
+          count: 0,
+          lastUsed: 0,
+          fromHistory: false
+        });
       }
     }
 
-    return combined;
+    return list;
+  }
+
+  function getAllHistoryAndStarterDishes() {
+    return getHistoryDetailedEntries().map((item) => item.label);
   }
 
   function getSuggestedDishes(limit) {
@@ -376,6 +390,12 @@
     return hasDraggableEntry(entry);
   }
 
+  function findFirstFreeDay() {
+    const days = getRollingTenDays();
+    const plan = loadPlan();
+    return days.find((day) => !isDayOccupied(plan[day.key])) || null;
+  }
+
   function getEntryLabel(entry) {
     if (!entry) return "";
     if (entry.eatingOut) return "Spiser ude";
@@ -459,20 +479,17 @@
     );
   }
 
-  window.samlAddMealToNextFreeDay = function (dishText) {
+  function addDishToFirstFreeDay(dishText) {
     const clean = String(dishText || "").trim();
-    if (!clean) {
-      return { ok: false, reason: "Ingen ret valgt" };
-    }
+    if (!clean) return;
 
-    const days = getRollingTenDays();
-    const plan = loadPlan();
-    const freeDay = days.find((day) => !isDayOccupied(plan[day.key]));
-
+    const freeDay = findFirstFreeDay();
     if (!freeDay) {
-      return { ok: false, reason: "Alle 10 dage i madplanen er optaget" };
+      render("Alle 10 dage i madplanen er optaget");
+      return;
     }
 
+    const plan = loadPlan();
     const meta = getActiveUserMeta();
     recordDishInHistory(clean);
     updateDayEntry(
@@ -486,16 +503,145 @@
         ownerName: meta.ownerName,
         updatedAt: Date.now()
       },
-      `"${clean}" sat på ${freeDay.fullLabel}`
+      `"${clean}" tilføjet på ${freeDay.fullLabel}`
     );
+  }
 
-    return {
-      ok: true,
-      dateKey: freeDay.key,
-      dayLabel: freeDay.fullLabel,
-      dish: clean
-    };
-  };
+  function ensureInspirationUi() {
+    const suggestHead = document.querySelector("#mealSuggestions .meal-suggestions-head");
+    if (suggestHead && !document.getElementById("mealInspirationBtn")) {
+      const inspBtn = document.createElement("button");
+      inspBtn.type = "button";
+      inspBtn.id = "mealInspirationBtn";
+      inspBtn.className = "meal-insp-btn";
+      inspBtn.textContent = "Inspiration";
+      inspBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openInspirationModal();
+      });
+
+      const toggleBtn = document.getElementById("mealSuggestToggle");
+      if (toggleBtn && toggleBtn.parentElement === suggestHead) {
+        suggestHead.insertBefore(inspBtn, toggleBtn);
+      } else {
+        suggestHead.appendChild(inspBtn);
+      }
+    }
+
+    let modal = document.getElementById("mealInspirationModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "mealInspirationModal";
+      modal.className = "meal-insp-backdrop";
+      modal.hidden = true;
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.setAttribute("aria-labelledby", "mealInspirationTitle");
+
+      modal.innerHTML = `
+        <div class="meal-insp-dialog">
+          <div class="meal-insp-head">
+            <div>
+              <h3 id="mealInspirationTitle" class="meal-insp-title">Inspiration</h3>
+              <p id="mealInspirationSub" class="meal-insp-sub"></p>
+            </div>
+            <button type="button" class="meal-insp-close" data-meal-insp-close aria-label="Luk Inspiration">×</button>
+          </div>
+          <div id="mealInspirationList" class="meal-insp-list"></div>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+    }
+
+    if (!inspirationModalBound && modal) {
+      inspirationModalBound = true;
+
+      modal.addEventListener("click", (ev) => {
+        const target = ev.target instanceof Element ? ev.target : null;
+        if (!target) return;
+
+        if (target === modal || target.closest("[data-meal-insp-close]")) {
+          closeInspirationModal();
+          return;
+        }
+
+        const addBtn = target.closest("[data-meal-insp-add]");
+        if (addBtn) {
+          const dish = addBtn.getAttribute("data-meal-insp-add") || "";
+          addDishToFirstFreeDay(dish);
+          if (inspirationOpen) {
+            renderInspirationModal();
+          }
+        }
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && inspirationOpen) {
+          closeInspirationModal();
+        }
+      });
+    }
+  }
+
+  function renderInspirationModal() {
+    ensureInspirationUi();
+    const subEl = document.getElementById("mealInspirationSub");
+    const listEl = document.getElementById("mealInspirationList");
+    if (!subEl || !listEl) return;
+
+    const freeDay = findFirstFreeDay();
+    subEl.textContent = freeDay
+      ? `Førstkommende ledige dag: ${freeDay.fullLabel}`
+      : "Alle 10 dage i madplanen er optaget";
+
+    const entries = getHistoryDetailedEntries();
+    if (!entries.length) {
+      listEl.innerHTML = `<div class="meal-suggest-empty">Ingen gemte retter endnu.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = entries
+      .map((item) => {
+        const metaLabel = item.fromHistory
+          ? `Brugt ${item.count} ${item.count === 1 ? "gang" : "gange"}`
+          : "Fra hukommelsen";
+        return `
+          <div class="meal-insp-row">
+            <div class="meal-insp-meta">
+              <span class="meal-insp-dish">${escapeHtml(item.label)}</span>
+              <span class="meal-insp-count">${escapeHtml(metaLabel)}</span>
+            </div>
+            <button
+              type="button"
+              class="meal-insp-add-btn"
+              data-meal-insp-add="${escapeHtml(item.label)}"
+              ${freeDay ? "" : "disabled"}
+            >Tilføj</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function openInspirationModal() {
+    inspirationOpen = true;
+    ensureInspirationUi();
+    renderInspirationModal();
+    const modal = document.getElementById("mealInspirationModal");
+    if (modal) {
+      modal.hidden = false;
+    }
+  }
+
+  function closeInspirationModal() {
+    inspirationOpen = false;
+    const modal = document.getElementById("mealInspirationModal");
+    if (modal) {
+      modal.hidden = true;
+    }
+  }
 
   function toggleDayEatingOut(dateKey) {
     if (!dateKey) return;
@@ -571,6 +717,7 @@
   }
 
   function renderSuggestions() {
+    ensureInspirationUi();
     const containerEl = document.getElementById("mealSuggestions");
     const chipsEl = document.getElementById("mealSuggestChips");
     const countEl = document.getElementById("mealSuggestCount");
@@ -612,6 +759,8 @@
   }
 
   function render(extraStatus) {
+    ensureInspirationUi();
+
     const listEl = document.getElementById("mealTenDayList");
     const subEl = document.getElementById("mealCountSub");
     const headerPill = document.getElementById("mealHeaderCount");
@@ -654,6 +803,10 @@
     }
 
     renderSuggestions();
+
+    if (inspirationOpen) {
+      renderInspirationModal();
+    }
 
     listEl.innerHTML = days
       .map((day) => {
@@ -913,6 +1066,9 @@
     renderSuggestions();
   };
 
+  window.samlOpenMealInspiration = openInspirationModal;
+  window.samlCloseMealInspiration = closeInspirationModal;
+
   function bindEvents() {
     if (eventsBound) return;
     const listEl = document.getElementById("mealTenDayList");
@@ -1037,6 +1193,7 @@
     memoryPlan = loadPlan();
     memoryHistory = trimHistoryToLimit(loadHistory());
     memoryPrefs = loadPrefs();
+    ensureInspirationUi();
     bindEvents();
     render();
 
