@@ -1,12 +1,28 @@
-// madplan.js — SAML Madplan (rullende 10 dage, brugerfarve, "Spiser ude", touch-drag for retter & op til 200 retter)
+// indkoebsliste.js — SAML indkøbsliste (lokal lagring + Firestore-synk + brugerfarve/navn + Inspiration-popup)
 (function () {
   "use strict";
 
-  const PLAN_KEY = "saml_meal_plan_v1";
-  const HISTORY_KEY = "saml_meal_history_v1";
-  const PREFS_KEY = "saml_meal_prefs_v1";
-  const VISIBLE_DAYS = 10;
+  const STORAGE_KEY = "saml_shopping_list_v1";
+  const HISTORY_KEY = "saml_shopping_history_v1";
+  const PREFS_KEY = "saml_shopping_prefs_v1";
+  const MEAL_PLAN_KEY = "saml_meal_plan_v1";
+  const MEAL_HISTORY_KEY = "saml_meal_history_v1";
   const MAX_HISTORY_ITEMS = 200;
+
+  const STARTER_SUGGESTIONS = [
+    "Mælk",
+    "Rugbrød",
+    "Smør",
+    "Æg",
+    "Ost",
+    "Kaffe",
+    "Agurk",
+    "Bananer",
+    "Hakket oksekød",
+    "Pasta",
+    "Tomater",
+    "Yoghurt"
+  ];
 
   const STARTER_DISHES = [
     "Lasagne",
@@ -19,26 +35,50 @@
     "Suppe med brød"
   ];
 
-  const WEEKDAYS_SHORT = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
+  const DEFAULT_COLOR_PALETTES = {
+    blue: {
+      border: "rgba(96, 165, 250, 0.36)",
+      itemBg: "rgba(96, 165, 250, 0.08)",
+      qty: "#93c5fd"
+    },
+    green: {
+      border: "rgba(46, 229, 157, 0.36)",
+      itemBg: "rgba(46, 229, 157, 0.08)",
+      qty: "#2ee59d"
+    },
+    purple: {
+      border: "rgba(167, 139, 250, 0.38)",
+      itemBg: "rgba(167, 139, 250, 0.09)",
+      qty: "#c4b5fd"
+    },
+    amber: {
+      border: "rgba(255, 209, 102, 0.38)",
+      itemBg: "rgba(255, 209, 102, 0.08)",
+      qty: "#ffd166"
+    },
+    rose: {
+      border: "rgba(255, 92, 119, 0.38)",
+      itemBg: "rgba(255, 92, 119, 0.08)",
+      qty: "#ff8fa3"
+    }
+  };
 
-  let memoryPlan = {};
+  let memoryFallback = [];
   let memoryHistory = {};
   let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
-  let editingDateKey = null;
-  let activeAcIndex = -1;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
-  let unsubscribeTheme = null;
+  let boundUserKey = "";
   let isApplyingRemote = false;
-  let eventsBound = false;
-
-  let pointerDragState = null;
-  let suppressNextClickUntil = 0;
+  let listListenerBound = false;
+  let chipsListenerBound = false;
+  let inspirationModalBound = false;
+  let inspirationOpen = false;
 
   function checkStorage() {
     try {
-      const testKey = "saml_meal_storage_test_v1";
+      const testKey = "saml_storage_test_v1";
       window.localStorage.setItem(testKey, "1");
       window.localStorage.removeItem(testKey);
       storageAvailable = true;
@@ -48,6 +88,150 @@
     return storageAvailable;
   }
 
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function createItemId() {
+    return `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function getActiveUser() {
+    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
+      return window.samlAuth.getCurrentUser();
+    }
+    return null;
+  }
+
+  function getUserSessionKey(user) {
+    if (!user) return "";
+    const uid = String(user.uid || "").trim().toLowerCase();
+    const email = String(user.email || "").trim().toLowerCase();
+    return uid || email;
+  }
+
+  function getActiveUserMeta() {
+    const user = getActiveUser();
+    if (!user) {
+      return { ownerKey: "", ownerName: "" };
+    }
+    const email = String(user.email || "").trim().toLowerCase();
+    const uid = String(user.uid || "").trim();
+    const theme = window.samlUserTheme;
+
+    const ownerKey =
+      theme && typeof theme.getUserKey === "function"
+        ? theme.getUserKey(user)
+        : email || uid;
+
+    const ownerName =
+      theme && typeof theme.formatUserName === "function"
+        ? theme.formatUserName(user)
+        : email
+          ? email.split("@")[0]
+          : "Bruger";
+
+    return {
+      ownerKey: String(ownerKey || "").trim().toLowerCase(),
+      ownerName: String(ownerName || "").trim()
+    };
+  }
+
+  function resolveItemOwnerName(item) {
+    const key = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
+    const theme = window.samlUserTheme;
+    if (key && theme && typeof theme.formatUserName === "function") {
+      const liveName = theme.formatUserName(key);
+      if (liveName && String(liveName).trim()) {
+        return String(liveName).trim();
+      }
+    }
+    return item && item.ownerName ? String(item.ownerName).trim() : "";
+  }
+
+  function getItemColorStyle(item) {
+    const theme = window.samlUserTheme;
+    const activeMeta = getActiveUserMeta();
+    const key =
+      (item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "") ||
+      activeMeta.ownerKey;
+
+    if (theme && typeof theme.getUserPalette === "function") {
+      const customPalette = theme.getUserPalette(key);
+      if (customPalette && typeof customPalette === "object") {
+        return customPalette;
+      }
+    }
+
+    let colorId = "blue";
+    if (theme && typeof theme.getUserColorId === "function") {
+      colorId = theme.getUserColorId(key) || "blue";
+    }
+
+    return DEFAULT_COLOR_PALETTES[colorId] || DEFAULT_COLOR_PALETTES.blue;
+  }
+
+  function parseQtyAndText(rawInput) {
+    const trimmed = String(rawInput || "").trim();
+    const match = trimmed.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
+    if (match) {
+      const qty = Math.max(1, parseInt(match[1], 10) || 1);
+      const text = match[2].trim();
+      return { qty, text: text || trimmed };
+    }
+    return { qty: 1, text: trimmed };
+  }
+
+  function normalizeItem(item) {
+    const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
+    const id = item && item.id ? String(item.id) : createItemId();
+    const text = item && item.text ? String(item.text).trim() : "";
+    const done = Boolean(item && item.done);
+    const ownerKey = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
+    const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
+
+    return {
+      id,
+      text,
+      qty,
+      done,
+      ownerKey,
+      ownerName
+    };
+  }
+
+  function sortHistoryEntries(historyObj) {
+    if (!historyObj || typeof historyObj !== "object") return [];
+    return Object.entries(historyObj)
+      .filter(
+        ([key, val]) =>
+          Boolean(String(key || "").trim()) && val && typeof val === "object"
+      )
+      .sort(([, a], [, b]) => {
+        const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
+        if (countDiff !== 0) return countDiff;
+        return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
+      });
+  }
+
+  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
+    const entries = sortHistoryEntries(historyObj).slice(0, maxItems);
+    const trimmed = {};
+    for (const [key, val] of entries) {
+      trimmed[key] = {
+        label: String(val.label || key).trim(),
+        count: Math.max(1, Number(val.count) || 1),
+        lastUsed: Number(val.lastUsed) || 0
+      };
+    }
+    return trimmed;
+  }
+
   function readJsonStorage(key, fallback) {
     if (!storageAvailable) return fallback;
     try {
@@ -55,7 +239,6 @@
       if (!raw) return fallback;
       return JSON.parse(raw);
     } catch {
-      storageAvailable = false;
       return fallback;
     }
   }
@@ -71,953 +254,725 @@
     }
   }
 
-  function escapeHtml(str) {
-    return String(str ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function pad2(n) {
-    return String(n).padStart(2, "0");
-  }
-
-  function toDateKey(dateObj) {
-    return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
-  }
-
-  function getRollingTenDays() {
-    const now = new Date();
-    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const days = [];
-    for (let i = 0; i < VISIBLE_DAYS; i++) {
-      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-      const key = toDateKey(d);
-      const wd = WEEKDAYS_SHORT[d.getDay()];
-      const dayMonth = `${d.getDate()}/${d.getMonth() + 1}`;
-      days.push({
-        index: i,
-        isToday: i === 0,
-        key,
-        weekday: wd,
-        dateShort: dayMonth,
-        fullLabel: `${wd} ${dayMonth}`
-      });
+  function syncRemoteState(patch) {
+    if (isApplyingRemote) return;
+    if (
+      window.samlFirestore &&
+      typeof window.samlFirestore.saveSharedPatch === "function"
+    ) {
+      Promise.resolve(window.samlFirestore.saveSharedPatch(patch)).catch(() => {});
     }
-    return days;
   }
 
-  function getActiveUser() {
-    if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
-      return window.samlAuth.getCurrentUser();
-    }
-    return null;
+  function loadItems() {
+    const rawItems = !storageAvailable
+      ? memoryFallback
+      : readJsonStorage(STORAGE_KEY, memoryFallback);
+    const list = Array.isArray(rawItems) ? rawItems : memoryFallback;
+    return list.map(normalizeItem).filter((x) => x.text);
   }
 
-  function getActiveUserMeta() {
-    const user = getActiveUser();
-    const theme = window.samlUserTheme;
-    let ownerKey = "";
-    let ownerName = "";
+  function saveItems(items, options = {}) {
+    const normalized = (Array.isArray(items) ? items : [])
+      .map(normalizeItem)
+      .filter((x) => x.text);
 
-    if (user) {
-      const email = String(user.email || "").trim().toLowerCase();
-      const uid = String(user.uid || "").trim().toLowerCase();
-      ownerKey =
-        theme && typeof theme.getUserKey === "function"
-          ? theme.getUserKey(user)
-          : email || uid;
-      ownerName =
-        theme && typeof theme.formatUserName === "function"
-          ? theme.formatUserName(user)
-          : email
-            ? email.split("@")[0]
-            : "Bruger";
-    } else if (theme) {
-      if (typeof theme.getActiveUserKey === "function") {
-        ownerKey = theme.getActiveUserKey();
-      }
-      if (typeof theme.formatUserName === "function") {
-        ownerName = theme.formatUserName(ownerKey);
-      }
+    memoryFallback = normalized.slice();
+    const ok = writeJsonStorage(STORAGE_KEY, normalized);
+
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingItems: normalized });
     }
 
-    return {
-      ownerKey: String(ownerKey || "").trim().toLowerCase(),
-      ownerName: String(ownerName || "").trim()
-    };
-  }
-
-  function resolveEntryOwnerName(entry) {
-    const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "";
-    const theme = window.samlUserTheme;
-    if (key && theme && typeof theme.formatUserName === "function") {
-      const liveName = theme.formatUserName(key);
-      if (liveName && String(liveName).trim()) {
-        return String(liveName).trim();
-      }
-    }
-    return entry && entry.ownerName ? String(entry.ownerName).trim() : "";
-  }
-
-  function getUserColorStyle(entry) {
-    const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : "";
-    if (!key) return null;
-
-    const theme = window.samlUserTheme;
-    if (!theme) return null;
-
-    let pal = null;
-    if (typeof theme.getUserPalette === "function") {
-      pal = theme.getUserPalette(key);
-    } else if (typeof theme.getPaletteForUser === "function") {
-      pal = theme.getPaletteForUser(key);
-    } else if (typeof theme.getUserColorId === "function" && typeof theme.getPaletteEntry === "function") {
-      pal = theme.getPaletteEntry(theme.getUserColorId(key));
-    }
-
-    if (!pal || typeof pal !== "object") return null;
-
-    const border = pal.border || "";
-    const itemBg = pal.itemBg || pal.badgeBg || "";
-    const text = pal.qty || pal.text || pal.badgeText || pal.swatch || "";
-    if (!border && !itemBg && !text) return null;
-
-    return {
-      border: border || "rgba(0, 245, 212, 0.35)",
-      itemBg: itemBg || "rgba(0, 245, 212, 0.08)",
-      text: text || "#00f5d4"
-    };
-  }
-
-  function loadPlan() {
-    const fallback = memoryPlan && typeof memoryPlan === "object" ? { ...memoryPlan } : {};
-    const parsed = readJsonStorage(PLAN_KEY, fallback);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
-  }
-
-  function savePlan(planObj, extraStatus) {
-    const cleanPlan = planObj && typeof planObj === "object" ? planObj : {};
-    memoryPlan = { ...cleanPlan };
-    const ok = writeJsonStorage(PLAN_KEY, cleanPlan);
-    syncRemoteState({ mealPlan: cleanPlan });
-    render(extraStatus);
     return ok;
   }
 
   function loadHistory() {
-    const fallback = memoryHistory && typeof memoryHistory === "object" ? { ...memoryHistory } : {};
-    const parsed = readJsonStorage(HISTORY_KEY, fallback);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : fallback;
+    const rawHist = !storageAvailable
+      ? memoryHistory
+      : readJsonStorage(HISTORY_KEY, memoryHistory);
+    return trimHistory(rawHist && typeof rawHist === "object" ? rawHist : memoryHistory);
   }
 
-  function sortHistoryEntries(histObj) {
-    return Object.entries(histObj || {})
-      .filter(([key, val]) => Boolean(String(key || "").trim()) && val && typeof val === "object")
-      .sort((a, b) => {
-        const aCount = Number(a[1]?.count || 1);
-        const bCount = Number(b[1]?.count || 1);
-        if (aCount !== bCount) return bCount - aCount;
-        const aTime = Number(a[1]?.lastUsed || 0);
-        const bTime = Number(b[1]?.lastUsed || 0);
-        return bTime - aTime;
-      });
-  }
-
-  function trimHistoryToLimit(histObj) {
-    const entries = sortHistoryEntries(histObj);
-    if (entries.length <= MAX_HISTORY_ITEMS) {
-      return histObj && typeof histObj === "object" ? histObj : {};
-    }
-    const next = {};
-    for (const [k, v] of entries.slice(0, MAX_HISTORY_ITEMS)) {
-      next[k] = v;
-    }
-    return next;
-  }
-
-  function saveHistory(histObj) {
-    const trimmed = trimHistoryToLimit(histObj);
+  function saveHistory(historyObj, options = {}) {
+    const trimmed = trimHistory(historyObj);
     memoryHistory = { ...trimmed };
     writeJsonStorage(HISTORY_KEY, trimmed);
-    syncRemoteState({ mealHistory: trimmed });
-    return trimmed;
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingHistory: trimmed });
+    }
   }
 
-  function recordDishInHistory(dishLabel) {
-    const clean = String(dishLabel || "").trim();
+  function recordHistory(text) {
+    const clean = String(text || "").trim();
     if (!clean) return;
     const key = clean.toLowerCase();
     const hist = loadHistory();
-    const existing = hist[key];
+    const current = hist[key] || { label: clean, count: 0, lastUsed: 0 };
     hist[key] = {
-      label: existing && existing.label ? existing.label : clean,
-      count: existing ? Number(existing.count || 0) + 1 : 1,
+      label: current.label || clean,
+      count: (Number(current.count) || 0) + 1,
       lastUsed: Date.now()
     };
     saveHistory(hist);
   }
 
-  function getAllHistoryAndStarterDishes() {
-    const hist = loadHistory();
-    const sortedHist = sortHistoryEntries(hist)
-      .map(([, val]) => String(val.label || "").trim())
-      .filter(Boolean);
-
-    const seen = new Set();
-    const combined = [];
-
-    for (const dish of sortedHist) {
-      const low = dish.toLowerCase();
-      if (!seen.has(low)) {
-        seen.add(low);
-        combined.push(dish);
-      }
-    }
-
-    for (const starter of STARTER_DISHES) {
-      const low = starter.toLowerCase();
-      if (!seen.has(low)) {
-        seen.add(low);
-        combined.push(starter);
-      }
-    }
-
-    return combined;
-  }
-
-  function getSuggestedDishes(limit) {
-    return getAllHistoryAndStarterDishes().slice(0, limit || 8);
-  }
-
-  function getMatchingHistorySuggestions(query, limit) {
-    const maxItems = limit || 6;
-    const q = String(query || "").trim().toLowerCase();
-    const pool = getAllHistoryAndStarterDishes();
-
-    if (!q) {
-      return pool.slice(0, maxItems);
-    }
-
-    const prefixMatches = [];
-    const substringMatches = [];
-
-    for (const dish of pool) {
-      const low = dish.toLowerCase();
-      if (low === q) continue;
-      if (low.startsWith(q)) {
-        prefixMatches.push(dish);
-      } else if (low.includes(q)) {
-        substringMatches.push(dish);
-      }
-    }
-
-    return [...prefixMatches, ...substringMatches].slice(0, maxItems);
-  }
-
-  function loadPrefs() {
-    const parsed = readJsonStorage(PREFS_KEY, memoryPrefs);
+  function normalizePrefs(prefs) {
     return {
       suggestionsOpen:
-        parsed && typeof parsed.suggestionsOpen === "boolean"
-          ? parsed.suggestionsOpen
+        prefs && typeof prefs.suggestionsOpen === "boolean"
+          ? prefs.suggestionsOpen
           : true
     };
   }
 
-  function savePrefs(prefsObj) {
-    const next = { suggestionsOpen: Boolean(prefsObj && prefsObj.suggestionsOpen) };
-    memoryPrefs = { ...next };
-    writeJsonStorage(PREFS_KEY, next);
+  function loadPrefs() {
+    const rawPrefs = !storageAvailable
+      ? memoryPrefs
+      : readJsonStorage(PREFS_KEY, memoryPrefs);
+    return normalizePrefs(rawPrefs && typeof rawPrefs === "object" ? rawPrefs : memoryPrefs);
   }
 
-  function syncRemoteState(patch) {
-    if (isApplyingRemote) return;
-    if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
-      window.samlFirestore.saveSharedPatch(patch).catch(() => {});
+  function savePrefs(prefs, options = {}) {
+    const normalized = normalizePrefs(prefs);
+    memoryPrefs = { ...normalized };
+    writeJsonStorage(PREFS_KEY, normalized);
+    if (!options.skipRemote) {
+      syncRemoteState({ shoppingPrefs: normalized });
     }
   }
 
-  function bindFirestoreSync(user) {
-    if (typeof unsubscribeRemote === "function") {
-      unsubscribeRemote();
-      unsubscribeRemote = null;
-    }
-    if (!user || !window.samlFirestore || typeof window.samlFirestore.subscribeSharedState !== "function") {
-      return;
-    }
-    unsubscribeRemote = window.samlFirestore.subscribeSharedState((remoteData) => {
-      if (!remoteData || typeof remoteData !== "object") return;
-      isApplyingRemote = true;
-      try {
-        if (remoteData.mealPlan && typeof remoteData.mealPlan === "object") {
-          memoryPlan = { ...remoteData.mealPlan };
-          writeJsonStorage(PLAN_KEY, memoryPlan);
-        }
-        if (remoteData.mealHistory && typeof remoteData.mealHistory === "object") {
-          memoryHistory = trimHistoryToLimit(remoteData.mealHistory);
-          writeJsonStorage(HISTORY_KEY, memoryHistory);
-        }
-        render();
-      } finally {
-        isApplyingRemote = false;
+  function getSortedSuggestionLabels(historyObj) {
+    const seen = new Set();
+    const result = [];
+
+    for (const [, val] of sortHistoryEntries(historyObj)) {
+      const label = String(val.label || "").trim();
+      const lower = label.toLowerCase();
+      if (label && !seen.has(lower)) {
+        seen.add(lower);
+        result.push(label);
       }
-    });
-  }
-
-  function hasDraggableEntry(entry) {
-    if (!entry) return false;
-    return Boolean(entry.eatingOut) || Boolean(String(entry.dish || "").trim());
-  }
-
-  function getEntryLabel(entry) {
-    if (!entry) return "";
-    if (entry.eatingOut) return "Spiser ude";
-    return String(entry.dish || "").trim();
-  }
-
-  function normalizeMovedEntry(entry, now) {
-    const isOut = Boolean(entry && entry.eatingOut);
-    return {
-      ...entry,
-      type: isOut ? "out" : "meal",
-      dish: isOut ? "" : String(entry && entry.dish ? entry.dish : "").trim(),
-      eatingOut: isOut,
-      updatedAt: now
-    };
-  }
-
-  function updateDayEntry(plan, dateKey, nextEntry, statusMsg) {
-    if (!dateKey) return;
-    if (nextEntry) {
-      plan[dateKey] = nextEntry;
-    } else {
-      delete plan[dateKey];
-    }
-    if (editingDateKey === dateKey) {
-      editingDateKey = null;
-      activeAcIndex = -1;
-    }
-    savePlan(plan, statusMsg);
-  }
-
-  function moveOrSwapDish(sourceKey, targetKey) {
-    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
-    const plan = loadPlan();
-    const sourceEntry = plan[sourceKey];
-    if (!hasDraggableEntry(sourceEntry)) return;
-
-    const targetEntry = plan[targetKey];
-    const targetHasEntry = hasDraggableEntry(targetEntry);
-    const sourceLabel = getEntryLabel(sourceEntry);
-    const now = Date.now();
-
-    if (targetHasEntry) {
-      const targetLabel = getEntryLabel(targetEntry);
-      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
-      plan[sourceKey] = normalizeMovedEntry(targetEntry, now);
-      if (editingDateKey === sourceKey) editingDateKey = targetKey;
-      savePlan(plan, `Byttede "${sourceLabel}" med "${targetLabel}"`);
-    } else {
-      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
-      delete plan[sourceKey];
-      if (editingDateKey === sourceKey) editingDateKey = targetKey;
-      savePlan(plan, `Flyttede "${sourceLabel}"`);
-    }
-  }
-
-  function setDayDish(dateKey, dishText) {
-    if (!dateKey) return;
-    const clean = String(dishText || "").trim();
-    const plan = loadPlan();
-    const meta = getActiveUserMeta();
-
-    if (!clean) {
-      updateDayEntry(plan, dateKey, null, "Dag ryddet");
-      return;
     }
 
-    recordDishInHistory(clean);
-    updateDayEntry(
-      plan,
-      dateKey,
-      {
-        type: "meal",
-        dish: clean,
-        eatingOut: false,
-        ownerKey: meta.ownerKey,
-        ownerName: meta.ownerName,
-        updatedAt: Date.now()
-      },
-      `Gemte: "${clean}"`
-    );
-  }
-
-  function toggleDayEatingOut(dateKey) {
-    if (!dateKey) return;
-    const plan = loadPlan();
-    const current = plan[dateKey];
-    const meta = getActiveUserMeta();
-
-    if (current && current.eatingOut) {
-      updateDayEntry(plan, dateKey, null, "Sat til hjemme");
-      return;
+    for (const starter of STARTER_SUGGESTIONS) {
+      const lower = starter.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        result.push(starter);
+      }
     }
 
-    updateDayEntry(
-      plan,
-      dateKey,
-      {
-        type: "out",
-        dish: "",
-        eatingOut: true,
-        ownerKey: meta.ownerKey,
-        ownerName: meta.ownerName,
-        updatedAt: Date.now()
-      },
-      "Sat til spiser ude"
-    );
+    return result.slice(0, 12);
   }
 
-  function clearDayPlan(dateKey) {
-    if (!dateKey) return;
-    updateDayEntry(loadPlan(), dateKey, null, "Dag ryddet");
+  function getMealHistoryEntries() {
+    const rawMealHist = readJsonStorage(MEAL_HISTORY_KEY, {});
+    const sorted = sortHistoryEntries(rawMealHist);
+    const seen = new Set();
+    const list = [];
+
+    for (const [, val] of sorted) {
+      const label = String(val.label || "").trim();
+      const lower = label.toLowerCase();
+      if (label && !seen.has(lower)) {
+        seen.add(lower);
+        list.push({
+          label,
+          count: Math.max(1, Number(val.count) || 1),
+          lastUsed: Number(val.lastUsed) || 0,
+          fromHistory: true
+        });
+      }
+    }
+
+    for (const starter of STARTER_DISHES) {
+      const lower = starter.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        list.push({
+          label: starter,
+          count: 0,
+          lastUsed: 0,
+          fromHistory: false
+        });
+      }
+    }
+
+    return list;
   }
 
-  function renderAutocompleteDropdown(dateKey, query) {
-    const matches = getMatchingHistorySuggestions(query, 6);
-    if (!matches.length) return "";
+  function getNextEmptyMealDayInfo() {
+    const plan = readJsonStorage(MEAL_PLAN_KEY, {});
+    const weekdays = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
+    const now = new Date();
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-    return `
-      <div class="meal-ac-dropdown">
-        ${matches
-          .map(
-            (dish, idx) =>
-              `<button type="button" class="meal-ac-item${idx === activeAcIndex ? " is-active" : ""}" data-ac-dish="${escapeHtml(dish)}" data-ac-date="${escapeHtml(dateKey)}">+ ${escapeHtml(dish)}</button>`
-          )
-          .join("")}
+    for (let i = 0; i < 10; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const entry = plan && typeof plan === "object" ? plan[key] : null;
+      const isOccupied = Boolean(
+        entry && (entry.eatingOut || String(entry.dish || "").trim())
+      );
+      if (!isOccupied) {
+        return {
+          key,
+          label: `${weekdays[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function ensureInspirationModal() {
+    let modal = document.getElementById("shopInspirationModal");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "shopInspirationModal";
+    modal.className = "shop-insp-backdrop";
+    modal.hidden = true;
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "shopInspirationTitle");
+
+    modal.innerHTML = `
+      <div class="shop-insp-dialog">
+        <div class="shop-insp-head">
+          <div>
+            <h3 id="shopInspirationTitle" class="shop-insp-title">Inspiration</h3>
+            <p id="shopInspirationSub" class="shop-insp-sub"></p>
+          </div>
+          <button type="button" class="shop-insp-close" data-insp-close aria-label="Luk Inspiration">×</button>
+        </div>
+        <div id="shopInspirationList" class="shop-insp-list"></div>
       </div>
     `;
-  }
 
-  function updateAutocompleteForInput(inputEl) {
-    if (!(inputEl instanceof HTMLInputElement)) return;
-    const dateKey = inputEl.getAttribute("data-inline-input") || "";
-    if (!dateKey) return;
+    document.body.appendChild(modal);
 
-    const wrapEl = inputEl.closest(".meal-inline-input-wrap");
-    if (!wrapEl) return;
+    if (!inspirationModalBound) {
+      inspirationModalBound = true;
 
-    const existing = wrapEl.querySelector(".meal-ac-dropdown");
-    const html = renderAutocompleteDropdown(dateKey, inputEl.value);
+      modal.addEventListener("click", (ev) => {
+        const target = ev.target instanceof Element ? ev.target : null;
+        if (!target) return;
 
-    if (!html) {
-      if (existing) existing.remove();
-      return;
-    }
-
-    const temp = document.createElement("div");
-    temp.innerHTML = html;
-    const nextDropdown = temp.firstElementChild;
-    if (existing && nextDropdown) {
-      existing.replaceWith(nextDropdown);
-    } else if (nextDropdown) {
-      wrapEl.appendChild(nextDropdown);
-    }
-  }
-
-  function renderSuggestions() {
-    const containerEl = document.getElementById("mealSuggestions");
-    const chipsEl = document.getElementById("mealSuggestChips");
-    const countEl = document.getElementById("mealSuggestCount");
-    const toggleBtn = document.getElementById("mealSuggestToggle");
-    if (!chipsEl) return;
-
-    const prefs = loadPrefs();
-    const histCount = Object.keys(loadHistory()).length;
-    const suggestions = getSuggestedDishes(8);
-
-    if (countEl) {
-      countEl.textContent = `Historik-forslag (${histCount}/${MAX_HISTORY_ITEMS})`;
-    }
-    if (toggleBtn) {
-      toggleBtn.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
-    }
-    if (containerEl) {
-      containerEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
-    }
-
-    if (!prefs.suggestionsOpen) {
-      chipsEl.innerHTML = "";
-      chipsEl.style.display = "none";
-      return;
-    }
-
-    chipsEl.style.display = "flex";
-    if (!suggestions.length) {
-      chipsEl.innerHTML = `<span class="meal-suggest-empty">Ingen gemte retter endnu.</span>`;
-      return;
-    }
-
-    chipsEl.innerHTML = suggestions
-      .map(
-        (dish) =>
-          `<button type="button" class="meal-chip" data-suggest-dish="${escapeHtml(dish)}">+ ${escapeHtml(dish)}</button>`
-      )
-      .join("");
-  }
-
-  function render(extraStatus) {
-    const listEl = document.getElementById("mealTenDayList");
-    const subEl = document.getElementById("mealCountSub");
-    const headerPill = document.getElementById("mealHeaderCount");
-    const statusEl = document.getElementById("mealStatus");
-
-    if (!listEl) return;
-
-    const days = getRollingTenDays();
-    const plan = loadPlan();
-
-    const todayObj = days[0];
-    const todayEntry = todayObj ? plan[todayObj.key] : null;
-    const todayDishText = todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish || "").trim() : "";
-    const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut);
-    const headerDishLabel = todayIsOut
-      ? "Spiser ude"
-      : todayDishText || "Ingen ret i dag";
-
-    const plannedCount = days.reduce((acc, d) => {
-      const entry = plan[d.key];
-      return acc + (entry && (entry.eatingOut || String(entry.dish || "").trim()) ? 1 : 0);
-    }, 0);
-
-    if (subEl) {
-      subEl.textContent = `${plannedCount}/10 dage planlagt`;
-    }
-    if (headerPill) {
-      headerPill.textContent = headerDishLabel;
-      headerPill.classList.toggle("has-items", Boolean(todayDishText || todayIsOut));
-    }
-
-    if (statusEl) {
-      if (extraStatus) {
-        statusEl.textContent = extraStatus;
-      } else if (!storageAvailable) {
-        statusEl.textContent = "Kun midlertidigt i denne fane";
-      } else {
-        statusEl.textContent = "";
-      }
-    }
-
-    renderSuggestions();
-
-    listEl.innerHTML = days
-      .map((day) => {
-        const entry = plan[day.key] || null;
-        const isEditing = editingDateKey === day.key;
-        const isEatingOut = Boolean(entry && entry.eatingOut);
-        const dishText = entry && !entry.eatingOut ? String(entry.dish || "").trim() : "";
-        const hasContent = isEatingOut || Boolean(dishText);
-
-        const palette = hasContent ? getUserColorStyle(entry) : null;
-        const ownerName = hasContent ? resolveEntryOwnerName(entry) : "";
-        const colorClass = palette ? " has-user-color" : "";
-        const todayClass = day.isToday ? " is-today" : "";
-        const styleAttr = palette
-          ? ` style="--item-user-border: ${escapeHtml(palette.border)}; --item-user-bg: ${escapeHtml(palette.itemBg)}; --item-user-text: ${escapeHtml(palette.text)};"`
-          : "";
-
-        const ownerTagHtml = ownerName
-          ? `<span class="meal-owner-tag">${escapeHtml(ownerName)}</span>`
-          : "";
-
-        const dragHandleHtml =
-          hasContent && !isEditing
-            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk til anden dag" aria-label="Træk til anden dag">⋮⋮</button>`
-            : "";
-
-        const clearBtnHtml = hasContent
-          ? `<button type="button" class="meal-mini-btn meal-mini-del" data-action="clear-day" data-date="${escapeHtml(day.key)}" title="Ryd dag" aria-label="Ryd dag">×</button>`
-          : "";
-
-        let contentHtml = "";
-        let actionsHtml = "";
-
-        if (isEditing) {
-          contentHtml = `
-            <div class="meal-inline-edit">
-              <div class="meal-inline-input-wrap">
-                <input
-                  type="text"
-                  class="meal-inline-input"
-                  data-inline-input="${escapeHtml(day.key)}"
-                  value="${escapeHtml(dishText)}"
-                  placeholder="Skriv eller vælg dagens ret..."
-                  autocomplete="off"
-                />
-                ${renderAutocompleteDropdown(day.key, dishText)}
-              </div>
-              <div class="meal-inline-btns">
-                <button type="button" class="meal-mini-btn meal-mini-save" data-action="save-inline" data-date="${escapeHtml(day.key)}">Gem</button>
-                <button type="button" class="meal-mini-btn" data-action="cancel-inline" data-date="${escapeHtml(day.key)}">Annuller</button>
-              </div>
-            </div>
-          `;
-          const outBtnLabel = isEatingOut ? "Hjemme" : "Spiser ude";
-          actionsHtml = `
-            <button type="button" class="meal-mini-btn${isEatingOut ? " is-on" : ""}" data-action="toggle-out" data-date="${escapeHtml(day.key)}">${outBtnLabel}</button>
-            ${clearBtnHtml}
-          `;
-        } else if (isEatingOut) {
-          contentHtml = `
-            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
-                ${dragHandleHtml}
-                <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
-              </span>
-              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-                ${ownerTagHtml}
-                ${clearBtnHtml}
-              </span>
-            </div>
-          `;
-        } else if (dishText) {
-          contentHtml = `
-            <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
-                ${dragHandleHtml}
-                <span class="meal-dish-text meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">${escapeHtml(dishText)}</span>
-              </span>
-              <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-                ${ownerTagHtml}
-                ${clearBtnHtml}
-              </span>
-            </div>
-          `;
-        } else {
-          contentHtml = `
-            <div class="meal-empty-actions" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <button type="button" class="meal-mini-btn meal-fill-btn" style="flex:1 1 auto;width:auto;text-align:left;" data-action="edit-day" data-date="${escapeHtml(day.key)}">Vælg ret</button>
-              <button type="button" class="meal-mini-btn" data-action="toggle-out" data-date="${escapeHtml(day.key)}">Spiser ude</button>
-            </div>
-          `;
+        if (target === modal || target.closest("[data-insp-close]")) {
+          closeInspirationModal();
+          return;
         }
 
+        const addBtn = target.closest("[data-insp-add]");
+        if (addBtn) {
+          const dish = addBtn.getAttribute("data-insp-add") || "";
+          addDishToNextMealDay(dish);
+        }
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && inspirationOpen) {
+          closeInspirationModal();
+        }
+      });
+    }
+
+    return modal;
+  }
+
+  function renderInspirationModal() {
+    const modal = ensureInspirationModal();
+    const subEl = document.getElementById("shopInspirationSub");
+    const listEl = document.getElementById("shopInspirationList");
+    if (!subEl || !listEl) return;
+
+    const nextDay = getNextEmptyMealDayInfo();
+    subEl.textContent = nextDay
+      ? `Næste ledige dag i madplanen: ${nextDay.label}`
+      : "Alle 10 dage i madplanen er udfyldt";
+
+    const dishes = getMealHistoryEntries();
+    if (!dishes.length) {
+      listEl.innerHTML = `<div class="shop-empty">Ingen retter i historikken endnu.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = dishes
+      .map((item) => {
+        const metaText = item.fromHistory
+          ? `Brugt ${item.count} ${item.count === 1 ? "gang" : "gange"}`
+          : "Forslag";
         return `
-          <div
-            class="meal-day-row${todayClass}${isEatingOut ? " is-eating-out" : ""}${colorClass}"
-            data-date-row="${escapeHtml(day.key)}"${styleAttr}
-          >
-            <div class="meal-day-col">
-              <span class="meal-day-name">${escapeHtml(day.weekday)}</span>
-              <span class="meal-day-date">${escapeHtml(day.dateShort)}</span>
+          <div class="shop-insp-row">
+            <div class="shop-insp-meta">
+              <span class="shop-insp-dish">${escapeHtml(item.label)}</span>
+              <span class="shop-insp-count">${escapeHtml(metaText)}</span>
             </div>
-            <div class="meal-day-content">
-              ${contentHtml}
-            </div>
-            <div class="meal-day-actions"${actionsHtml ? "" : ' style="display:none;"'}>${actionsHtml}</div>
+            <button
+              type="button"
+              class="shop-insp-add-btn"
+              data-insp-add="${escapeHtml(item.label)}"
+              ${nextDay ? "" : "disabled"}
+            >Tilføj til madplan</button>
           </div>
         `;
       })
       .join("");
   }
 
-  function focusInlineInput(dateKey) {
-    if (!dateKey) return;
-    const listEl = document.getElementById("mealTenDayList");
-    if (!listEl) return;
-    const inputs = listEl.querySelectorAll("[data-inline-input]");
-    for (const el of inputs) {
-      if (el.getAttribute("data-inline-input") === dateKey && el instanceof HTMLInputElement) {
-        el.focus();
-        const len = el.value.length;
-        try {
-          el.setSelectionRange(len, len);
-        } catch {}
-        break;
-      }
+  function openInspirationModal() {
+    inspirationOpen = true;
+    const modal = ensureInspirationModal();
+    renderInspirationModal();
+    modal.hidden = false;
+  }
+
+  function closeInspirationModal() {
+    inspirationOpen = false;
+    const modal = document.getElementById("shopInspirationModal");
+    if (modal) {
+      modal.hidden = true;
     }
   }
 
-  function clearDragHighlights() {
-    const listEl = document.getElementById("mealTenDayList");
-    if (listEl) {
-      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
-      listEl.querySelectorAll(".meal-drag-source").forEach((el) => el.classList.remove("meal-drag-source"));
-    }
-    if (pointerDragState && pointerDragState.ghostEl) {
-      pointerDragState.ghostEl.remove();
-    }
-    pointerDragState = null;
-  }
-
-  function findDayRowAtPoint(clientX, clientY) {
-    const listEl = document.getElementById("mealTenDayList");
-    if (!listEl) return null;
-    const rows = listEl.querySelectorAll("[data-date-row]");
-    for (const row of rows) {
-      const rect = row.getBoundingClientRect();
-      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
-        return row;
-      }
-    }
-    return null;
-  }
-
-  function createDragGhost(dishLabel, clientX, clientY) {
-    const ghost = document.createElement("div");
-    ghost.className = "meal-drag-ghost";
-    ghost.textContent = dishLabel;
-    ghost.style.left = `${clientX}px`;
-    ghost.style.top = `${clientY}px`;
-    document.body.appendChild(ghost);
-    return ghost;
-  }
-
-  function updateDragGhostPosition(ghostEl, clientX, clientY) {
-    if (!ghostEl) return;
-    ghostEl.style.left = `${clientX}px`;
-    ghostEl.style.top = `${clientY}px`;
-  }
-
-  function bindPointerDrag(listEl) {
-    listEl.addEventListener("pointerdown", (ev) => {
-      if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      const handle = target ? target.closest("[data-drag-source]") : null;
-      if (!handle) return;
-
-      const sourceKey = handle.getAttribute("data-drag-source") || "";
-      const plan = loadPlan();
-      const sourceEntry = plan[sourceKey];
-      if (!sourceKey || !hasDraggableEntry(sourceEntry)) return;
-
-      ev.preventDefault();
-      clearDragHighlights();
-
-      const sourceRow = listEl.querySelector(`[data-date-row="${CSS.escape(sourceKey)}"]`);
-      if (sourceRow) {
-        sourceRow.classList.add("meal-drag-source");
-      }
-
-      const dragLabel = getEntryLabel(sourceEntry);
-
-      pointerDragState = {
-        pointerId: ev.pointerId,
-        sourceKey,
-        dishLabel: dragLabel,
-        targetKey: null,
-        ghostEl: createDragGhost(dragLabel, ev.clientX, ev.clientY)
-      };
-
-      try {
-        handle.setPointerCapture(ev.pointerId);
-      } catch {}
-    });
-
-    listEl.addEventListener("pointermove", (ev) => {
-      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
-      ev.preventDefault();
-      updateDragGhostPosition(pointerDragState.ghostEl, ev.clientX, ev.clientY);
-
-      const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
-      const nextTargetKey = overRow ? overRow.getAttribute("data-date-row") : null;
-
-      listEl.querySelectorAll(".meal-drag-target").forEach((el) => el.classList.remove("meal-drag-target"));
-      if (nextTargetKey && nextTargetKey !== pointerDragState.sourceKey && overRow) {
-        overRow.classList.add("meal-drag-target");
-        pointerDragState.targetKey = nextTargetKey;
-      } else {
-        pointerDragState.targetKey = null;
-      }
-    });
-
-    function finishPointerDrag(ev) {
-      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
-      ev.preventDefault();
-
-      const sourceKey = pointerDragState.sourceKey;
-      const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
-      const targetKey =
-        (overRow ? overRow.getAttribute("data-date-row") : null) || pointerDragState.targetKey;
-
-      suppressNextClickUntil = Date.now() + 250;
-      clearDragHighlights();
-
-      if (sourceKey && targetKey && sourceKey !== targetKey) {
-        moveOrSwapDish(sourceKey, targetKey);
-      }
-    }
-
-    listEl.addEventListener("pointerup", finishPointerDrag);
-    listEl.addEventListener("pointercancel", finishPointerDrag);
-  }
-
-  function applySuggestionDish(dish) {
-    const clean = String(dish || "").trim();
+  function addDishToNextMealDay(dishLabel) {
+    const clean = String(dishLabel || "").trim();
     if (!clean) return;
-    const days = getRollingTenDays();
-    const targetDateKey = editingDateKey || (days[0] ? days[0].key : "");
-    if (!targetDateKey) return;
-    setDayDish(targetDateKey, clean);
+
+    if (typeof window.samlAddMealToNextFreeDay === "function") {
+      const result = window.samlAddMealToNextFreeDay(clean);
+      if (result && result.ok) {
+        renderInspirationModal();
+        render(`"${clean}" sat på ${result.dayLabel}`);
+        return;
+      }
+      render(result && result.reason ? result.reason : "Ingen ledige dage i madplanen");
+      renderInspirationModal();
+      return;
+    }
+
+    const nextDay = getNextEmptyMealDayInfo();
+    if (!nextDay) {
+      render("Ingen ledige dage i madplanen");
+      renderInspirationModal();
+      return;
+    }
+
+    const plan = readJsonStorage(MEAL_PLAN_KEY, {});
+    const safePlan = plan && typeof plan === "object" && !Array.isArray(plan) ? plan : {};
+    const meta = getActiveUserMeta();
+
+    safePlan[nextDay.key] = {
+      type: "meal",
+      dish: clean,
+      eatingOut: false,
+      ownerKey: meta.ownerKey,
+      ownerName: meta.ownerName,
+      updatedAt: Date.now()
+    };
+
+    writeJsonStorage(MEAL_PLAN_KEY, safePlan);
+    syncRemoteState({ mealPlan: safePlan });
+    renderInspirationModal();
+    render(`"${clean}" sat på ${nextDay.label}`);
   }
 
-  window.samlToggleMealSuggestions = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const current = loadPrefs();
-    savePrefs({ suggestionsOpen: !current.suggestionsOpen });
-    renderSuggestions();
-  };
+  function ensureInspirationButton() {
+    if (document.getElementById("shopInspirationBtn")) return;
+    const clearBtn = document.getElementById("shopClearBtn");
+    const addBtn = document.querySelector(".shop-add-btn");
+    const formEl = document.querySelector(".shop-form");
+    const footerEl = document.querySelector(".shop-footer");
 
-  function bindEvents() {
-    if (eventsBound) return;
-    const listEl = document.getElementById("mealTenDayList");
-    const suggestChipsEl = document.getElementById("mealSuggestChips");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "shopInspirationBtn";
+    btn.className = "shop-insp-btn";
+    btn.textContent = "Inspiration";
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      openInspirationModal();
+    });
+
+    if (clearBtn && clearBtn.parentElement) {
+      clearBtn.parentElement.insertBefore(btn, clearBtn);
+    } else if (addBtn && addBtn.parentElement) {
+      addBtn.parentElement.appendChild(btn);
+    } else if (footerEl) {
+      footerEl.appendChild(btn);
+    } else if (formEl) {
+      formEl.appendChild(btn);
+    }
+  }
+
+  function addItemToList(rawText, qty = 1) {
+    const clean = String(rawText || "").trim();
+    if (!clean) return false;
+    const safeQty = Math.max(1, parseInt(qty, 10) || 1);
+    recordHistory(clean);
+    const meta = getActiveUserMeta();
+    const items = loadItems();
+    items.unshift({
+      id: createItemId(),
+      text: clean,
+      qty: safeQty,
+      done: false,
+      ownerKey: meta.ownerKey,
+      ownerName: meta.ownerName
+    });
+    const ok = saveItems(items);
+    render(
+      safeQty > 1
+        ? ok
+          ? `Gemt: ${safeQty} × "${clean}"`
+          : `Tilføjet uden lagring: ${safeQty} × "${clean}"`
+        : ok
+          ? `Tilføjet: "${clean}"`
+          : `Tilføjet uden lagring: "${clean}"`
+    );
+    return true;
+  }
+
+  function renderSuggestions(items) {
+    const wrapEl = document.getElementById("shopSuggestions");
+    const countEl = document.getElementById("shopSuggestCount");
+    const toggleEl = document.getElementById("shopSuggestToggle");
+    const chipsEl = document.getElementById("shopSuggestChips");
+    if (!countEl || !toggleEl || !chipsEl) return;
+
+    const prefs = loadPrefs();
+    const labels = getSortedSuggestionLabels(loadHistory());
+    const activeTexts = new Set(
+      (Array.isArray(items) ? items : []).map((x) => String(x.text || "").toLowerCase())
+    );
+
+    if (wrapEl) {
+      wrapEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
+    }
+    countEl.textContent = `Forslag (${labels.length})`;
+    toggleEl.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
+
+    if (!prefs.suggestionsOpen) {
+      chipsEl.innerHTML = "";
+      return;
+    }
+
+    chipsEl.innerHTML = labels
+      .map((label) => {
+        const alreadyAdded = activeTexts.has(label.toLowerCase());
+        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" data-suggestion="${escapeHtml(label)}">+ ${escapeHtml(label)}</button>`;
+      })
+      .join("");
+  }
+
+  function render(statusText = "") {
+    ensureInspirationButton();
+
+    const items = loadItems();
+    const headerCountEl = document.getElementById("shopHeaderCount");
+    const countSubEl = document.getElementById("shopCountSub");
+    const listEl = document.getElementById("shopList");
+    const statusEl = document.getElementById("shopStatus");
+    const clearBtnEl = document.getElementById("shopClearBtn");
+
+    const totalCount = items.length;
+    const totalQty = items.reduce((sum, x) => sum + (Number(x.qty) || 1), 0);
+    const doneCount = items.filter((x) => x.done).length;
+
+    if (headerCountEl) {
+      headerCountEl.textContent = `${totalCount} varer`;
+      headerCountEl.classList.toggle("has-items", totalCount > 0);
+    }
+    if (countSubEl) {
+      countSubEl.textContent = `${totalCount} varer (${totalQty} stk)`;
+    }
+    if (clearBtnEl) {
+      clearBtnEl.disabled = doneCount === 0;
+    }
+    if (statusEl) {
+      statusEl.textContent =
+        statusText || (totalCount > 0 ? `Gemt (${totalCount} varer)` : "");
+    }
+
+    renderSuggestions(items);
+
+    if (inspirationOpen) {
+      renderInspirationModal();
+    }
+
     if (!listEl) return;
-    eventsBound = true;
 
-    bindPointerDrag(listEl);
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="shop-empty">Ingen varer på indkøbslisten endnu.</div>`;
+      return;
+    }
 
-    if (suggestChipsEl) {
-      suggestChipsEl.addEventListener("click", (ev) => {
-        if (Date.now() < suppressNextClickUntil) return;
-        const target = ev.target instanceof Element ? ev.target : null;
-        const chip = target ? target.closest("[data-suggest-dish]") : null;
-        if (!chip) return;
-        const dish = chip.getAttribute("data-suggest-dish") || "";
-        applySuggestionDish(dish);
+    listEl.innerHTML = items
+      .map((item) => {
+        const ownerName = resolveItemOwnerName(item);
+        const palette = getItemColorStyle(item);
+        const hasColor = Boolean(palette && palette.border && palette.itemBg);
+        const classes = ["shop-item"];
+        if (item.done) classes.push("is-done");
+        if (hasColor && !item.done) classes.push("has-user-color");
+
+        const cssVars = hasColor
+          ? `--item-user-border:${palette.border};--item-user-bg:${palette.itemBg};--item-user-text:${palette.qty};`
+          : "";
+
+        return `
+          <div class="${classes.join(" ")}" data-item-id="${escapeHtml(item.id)}" style="${cssVars}">
+            <label class="shop-check-label">
+              <input
+                type="checkbox"
+                class="shop-checkbox"
+                data-action="toggle"
+                ${item.done ? "checked" : ""}
+                aria-label="Markér ${escapeHtml(item.text)}"
+              />
+              <span class="shop-text">${escapeHtml(item.text)}</span>
+            </label>
+            ${
+              ownerName
+                ? `<span class="shop-owner-tag">${escapeHtml(ownerName)}</span>`
+                : ""
+            }
+            <div class="shop-qty-box">
+              <button type="button" class="shop-qty-btn" data-action="dec" aria-label="Mindsk antal">−</button>
+              <span class="shop-qty-val">${Number(item.qty) || 1} stk</span>
+              <button type="button" class="shop-qty-btn" data-action="inc" aria-label="Øg antal">+</button>
+              <button type="button" class="shop-del-btn" data-action="delete" aria-label="Slet vare">×</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function bindListEvents() {
+    if (!listListenerBound) {
+      const listEl = document.getElementById("shopList");
+      if (listEl) {
+        listListenerBound = true;
+
+        listEl.addEventListener("change", (ev) => {
+          const target = ev.target;
+          if (!target || target.getAttribute("data-action") !== "toggle") return;
+          const row = target.closest("[data-item-id]");
+          const id = row ? row.getAttribute("data-item-id") : "";
+          if (id) {
+            window.samlToggleShopItem(id);
+          }
+        });
+
+        listEl.addEventListener("click", (ev) => {
+          const actionEl =
+            ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
+          if (!actionEl) return;
+          const action = actionEl.getAttribute("data-action");
+          if (action === "toggle") return;
+          const row = actionEl.closest("[data-item-id]");
+          const id = row ? row.getAttribute("data-item-id") : "";
+          if (!id) return;
+
+          if (action === "dec") {
+            window.samlChangeShopQty(id, -1);
+          } else if (action === "inc") {
+            window.samlChangeShopQty(id, 1);
+          } else if (action === "delete") {
+            window.samlDeleteShopItem(id);
+          }
+        });
+      }
+    }
+
+    if (!chipsListenerBound) {
+      const chipsEl = document.getElementById("shopSuggestChips");
+      if (chipsEl) {
+        chipsListenerBound = true;
+        chipsEl.addEventListener("click", (ev) => {
+          const btn =
+            ev.target && ev.target.closest ? ev.target.closest("[data-suggestion]") : null;
+          if (!btn) return;
+          const label = btn.getAttribute("data-suggestion") || "";
+          if (label) {
+            window.samlAddSuggestion(label);
+          }
+        });
+      }
+    }
+  }
+
+  function applyRemoteData(data) {
+    if (!data || typeof data !== "object") return;
+    isApplyingRemote = true;
+    try {
+      if (Array.isArray(data.shoppingItems)) {
+        saveItems(data.shoppingItems, { skipRemote: true });
+      }
+      if (data.shoppingHistory && typeof data.shoppingHistory === "object") {
+        saveHistory(data.shoppingHistory, { skipRemote: true });
+      }
+      if (data.shoppingPrefs && typeof data.shoppingPrefs === "object") {
+        savePrefs(data.shoppingPrefs, { skipRemote: true });
+      }
+      if (data.mealHistory && typeof data.mealHistory === "object") {
+        writeJsonStorage(MEAL_HISTORY_KEY, data.mealHistory);
+      }
+      if (data.mealPlan && typeof data.mealPlan === "object") {
+        writeJsonStorage(MEAL_PLAN_KEY, data.mealPlan);
+      }
+    } finally {
+      isApplyingRemote = false;
+    }
+    render();
+  }
+
+  async function bindFirestoreSync(user) {
+    const activeUser = user !== undefined ? user : getActiveUser();
+    const fs = window.samlFirestore;
+    const sessionKey = getUserSessionKey(activeUser);
+
+    if (!activeUser || !fs) {
+      if (unsubscribeRemote) {
+        unsubscribeRemote();
+        unsubscribeRemote = null;
+      }
+      boundUserKey = "";
+      return;
+    }
+
+    if (boundUserKey === sessionKey && unsubscribeRemote) {
+      return;
+    }
+
+    if (unsubscribeRemote) {
+      unsubscribeRemote();
+      unsubscribeRemote = null;
+    }
+    boundUserKey = sessionKey;
+
+    try {
+      if (typeof fs.getSharedState === "function") {
+        const snap = await fs.getSharedState();
+        if (snap && boundUserKey === sessionKey) {
+          applyRemoteData(snap);
+        }
+      }
+    } catch {}
+
+    if (typeof fs.subscribeSharedState === "function") {
+      unsubscribeRemote = fs.subscribeSharedState((snap) => {
+        if (boundUserKey === sessionKey) {
+          applyRemoteData(snap);
+        }
       });
     }
+  }
 
-    listEl.addEventListener("click", (ev) => {
-      if (Date.now() < suppressNextClickUntil) return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
+  window.samlToggleSuggestions = function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const prefs = loadPrefs();
+    prefs.suggestionsOpen = !prefs.suggestionsOpen;
+    savePrefs(prefs);
+    render();
+  };
 
-      if (target.closest("[data-drag-source]")) return;
+  window.samlAddSuggestion = function (label) {
+    addItemToList(label, 1);
+  };
 
-      const acBtn = target.closest("[data-ac-dish]");
-      if (acBtn) {
-        const dish = acBtn.getAttribute("data-ac-dish") || "";
-        const dateKey = acBtn.getAttribute("data-ac-date") || editingDateKey;
-        if (dish && dateKey) {
-          setDayDish(dateKey, dish);
-        }
-        return;
-      }
+  window.samlAddShopItem = function (ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    const input = document.getElementById("shopInput");
+    if (!input) return;
 
-      const actionEl = target.closest("[data-action]");
-      if (!actionEl) return;
+    const raw = (input.value || "").trim();
+    if (!raw) return;
 
-      const action = actionEl.getAttribute("data-action");
-      const dateKey = actionEl.getAttribute("data-date");
+    const parsed = parseQtyAndText(raw);
+    if (!addItemToList(parsed.text, parsed.qty)) return;
 
-      if (action === "edit-day" && dateKey) {
-        editingDateKey = dateKey;
-        activeAcIndex = -1;
-        render();
-        focusInlineInput(dateKey);
-        return;
-      }
-      if (action === "cancel-inline") {
-        editingDateKey = null;
-        activeAcIndex = -1;
-        render();
-        return;
-      }
-      if (action === "save-inline" && dateKey) {
-        const input = listEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-        const val = input instanceof HTMLInputElement ? input.value : "";
-        setDayDish(dateKey, val);
-        return;
-      }
-      if (action === "toggle-out" && dateKey) {
-        toggleDayEatingOut(dateKey);
-        return;
-      }
-      if (action === "clear-day" && dateKey) {
-        clearDayPlan(dateKey);
-      }
+    input.value = "";
+    input.focus();
+  };
+
+  window.samlChangeShopQty = function (id, delta) {
+    const items = loadItems().map((x) => {
+      if (x.id !== id) return x;
+      return { ...x, qty: Math.max(1, x.qty + delta) };
     });
+    saveItems(items);
+    render();
+  };
 
-    listEl.addEventListener("input", (ev) => {
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target || !target.matches("[data-inline-input]")) return;
-      activeAcIndex = -1;
-      updateAutocompleteForInput(target);
-    });
+  window.samlToggleShopItem = function (id) {
+    const items = loadItems().map((x) =>
+      x.id === id ? { ...x, done: !x.done } : x
+    );
+    saveItems(items);
+    render();
+  };
 
-    listEl.addEventListener("keydown", (ev) => {
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
-      const dateKey = target.getAttribute("data-inline-input");
-      const matches = getMatchingHistorySuggestions(target.value, 6);
+  window.samlDeleteShopItem = function (id) {
+    const items = loadItems().filter((x) => x.id !== id);
+    saveItems(items);
+    render();
+  };
 
-      if (ev.key === "ArrowDown" && matches.length) {
-        ev.preventDefault();
-        activeAcIndex = (activeAcIndex + 1) % matches.length;
-        updateAutocompleteForInput(target);
-      } else if (ev.key === "ArrowUp" && matches.length) {
-        ev.preventDefault();
-        activeAcIndex = activeAcIndex <= 0 ? matches.length - 1 : activeAcIndex - 1;
-        updateAutocompleteForInput(target);
-      } else if (ev.key === "Enter") {
-        ev.preventDefault();
-        const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
-        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
-        activeAcIndex = -1;
-        if (dateKey) {
-          setDayDish(dateKey, chosen);
-        }
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        activeAcIndex = -1;
-        editingDateKey = null;
-        render();
-      }
-    });
+  window.samlClearDoneShopItems = function () {
+    const items = loadItems().filter((x) => !x.done);
+    saveItems(items);
+    render();
+  };
 
-    document.addEventListener("click", (ev) => {
-      if (!editingDateKey) return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
-      if (target.closest("[data-date-row]") || target.closest("[data-suggest-dish]")) return;
-      editingDateKey = null;
-      activeAcIndex = -1;
+  window.samlOpenShopInspiration = openInspirationModal;
+  window.samlCloseShopInspiration = closeInspirationModal;
+
+  window.addEventListener("resize", () => {
+    renderSuggestions(loadItems());
+  });
+
+  window.addEventListener("storage", (ev) => {
+    if (!ev || (ev.key !== MEAL_HISTORY_KEY && ev.key !== MEAL_PLAN_KEY)) return;
+    if (inspirationOpen) {
+      renderInspirationModal();
+    }
+  });
+
+  if (
+    window.samlUserTheme &&
+    typeof window.samlUserTheme.onUserColorsChange === "function"
+  ) {
+    window.samlUserTheme.onUserColorsChange(() => {
       render();
     });
   }
 
-  function init() {
-    checkStorage();
-    memoryPlan = loadPlan();
-    memoryHistory = trimHistoryToLimit(loadHistory());
-    memoryPrefs = loadPrefs();
-    bindEvents();
-    render();
-
-    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
-      if (typeof unsubscribeAuth === "function") {
-        unsubscribeAuth();
-      }
+  function ensureAuthListener() {
+    if (
+      window.samlAuth &&
+      typeof window.samlAuth.onAuthChange === "function" &&
+      !unsubscribeAuth
+    ) {
       unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
         bindFirestoreSync(user);
         render();
       });
-    } else {
-      bindFirestoreSync(getActiveUser());
     }
+  }
 
-    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
-      if (typeof unsubscribeTheme === "function") {
-        unsubscribeTheme();
-      }
-      unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
-        render();
-      });
-    }
+  function init() {
+    checkStorage();
+    ensureInspirationButton();
+    ensureInspirationModal();
+    bindListEvents();
+    render();
+    ensureAuthListener();
+    bindFirestoreSync();
   }
 
   if (document.readyState === "loading") {
@@ -1025,4 +980,10 @@
   } else {
     init();
   }
+
+  window.addEventListener("load", () => {
+    ensureAuthListener();
+    bindFirestoreSync();
+    render();
+  });
 })();
