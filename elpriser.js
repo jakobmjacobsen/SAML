@@ -606,37 +606,41 @@
     renderModal();
   }
 
-  function ensureCalcButton(card) {
-    if (!card) return;
-    let btn = card.querySelector("#samlCalcBtn");
-    if (!btn) {
-      btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = "samlCalcBtn";
-      btn.className = "calc-btn";
-      btn.style.cssText =
-        "appearance:none;border:1px solid rgba(123,97,255,0.45);background:rgba(123,97,255,0.16);color:#d8ceff;border-radius:8px;padding:3px 9px;font-size:0.7rem;font-weight:700;white-space:nowrap;cursor:pointer;touch-action:manipulation;";
-      btn.addEventListener("click", (ev) => {
+  function removeLegacyCalcButton(card) {
+    const root = card || document;
+    root.querySelectorAll("#samlCalcBtn").forEach((el) => el.remove());
+  }
+
+  function bindPricePillToCalc(card) {
+    removeLegacyCalcButton(card);
+    const pill =
+      (card && card.querySelector("#elHeaderPrice")) ||
+      document.getElementById("elHeaderPrice");
+    if (!pill) return;
+
+    pill.classList.add("is-clickable");
+    pill.setAttribute("role", "button");
+    if (!pill.hasAttribute("tabindex")) {
+      pill.setAttribute("tabindex", "0");
+    }
+    pill.setAttribute("title", "Åbn elpris-beregning");
+    pill.setAttribute("aria-label", "Åbn elpris-beregning");
+
+    if (pill.dataset.calcBound === "1") return;
+    pill.dataset.calcBound = "1";
+
+    pill.addEventListener("click", (ev) => {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      setModalOpen(true);
+    });
+
+    pill.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
         if (ev && ev.stopPropagation) ev.stopPropagation();
         setModalOpen(true);
-      });
-    } else {
-      btn.classList.remove("collapse-btn");
-      btn.classList.add("calc-btn");
-    }
-    btn.textContent = "Beregning";
-
-    const actions = card.querySelector(".module-actions");
-    if (actions) {
-      const firstAction = actions.querySelector("a, button:not(#samlCalcBtn)");
-      if (firstAction && firstAction.parentNode === actions) {
-        actions.insertBefore(btn, firstAction);
-      } else if (btn.parentNode !== actions) {
-        actions.appendChild(btn);
       }
-    } else if (btn.parentNode !== card) {
-      card.insertBefore(btn, card.firstChild);
-    }
+    });
   }
 
   function ensureModal() {
@@ -1055,7 +1059,7 @@
       const card = findElCard();
       if (!card) return;
 
-      ensureCalcButton(card);
+      bindPricePillToCalc(card);
 
       card.querySelectorAll(".module-heading-inline .badge").forEach((b) => {
         b.style.display = "none";
