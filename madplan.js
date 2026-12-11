@@ -508,6 +508,14 @@
     const activeDayObj = days.find((d) => d.key === activeKey) || days[0];
     const plan = loadPlan();
 
+    const todayObj = days[0];
+    const todayEntry = todayObj ? plan[todayObj.key] : null;
+    const todayDishText = todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish || "").trim() : "";
+    const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut);
+    const headerDishLabel = todayIsOut
+      ? "Spiser ude"
+      : todayDishText || "Ingen ret i dag";
+
     const plannedCount = days.reduce((acc, d) => {
       const entry = plan[d.key];
       return acc + (entry && (entry.eatingOut || String(entry.dish || "").trim()) ? 1 : 0);
@@ -517,8 +525,8 @@
       subEl.textContent = `${plannedCount}/10 dage planlagt`;
     }
     if (headerPill) {
-      headerPill.textContent = `${plannedCount}/10 dage`;
-      headerPill.classList.toggle("has-items", plannedCount > 0);
+      headerPill.textContent = headerDishLabel;
+      headerPill.classList.toggle("has-items", Boolean(todayDishText || todayIsOut));
     }
     if (activeDayLabelEl && activeDayObj) {
       activeDayLabelEl.textContent = `Valgt dag: ${activeDayObj.fullLabel}`;
