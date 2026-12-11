@@ -80,6 +80,12 @@
       .replace(/'/g, "&#39;");
   }
 
+  function capitalizeFirst(str) {
+    const clean = String(str ?? "").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    return clean.charAt(0).toLocaleUpperCase("da-DK") + clean.slice(1);
+  }
+
   function pad2(n) {
     return String(n).padStart(2, "0");
   }
@@ -247,13 +253,15 @@
   }
 
   function recordDishInHistory(dishLabel) {
-    const clean = String(dishLabel || "").trim();
+    const clean = capitalizeFirst(dishLabel);
     if (!clean) return;
     const key = clean.toLowerCase();
     const hist = loadHistory();
     const existing = hist[key];
+    const preferredLabel =
+      existing && existing.label ? capitalizeFirst(existing.label) : clean;
     hist[key] = {
-      label: existing && existing.label ? existing.label : clean,
+      label: preferredLabel,
       count: existing ? Number(existing.count || 0) + 1 : 1,
       lastUsed: Date.now()
     };
@@ -267,7 +275,7 @@
     const list = [];
 
     for (const [, val] of sortedHist) {
-      const label = String(val.label || "").trim();
+      const label = capitalizeFirst(val.label || "");
       const low = label.toLowerCase();
       if (label && !seen.has(low)) {
         seen.add(low);
@@ -281,11 +289,12 @@
     }
 
     for (const starter of STARTER_DISHES) {
-      const low = starter.toLowerCase();
+      const formattedStarter = capitalizeFirst(starter);
+      const low = formattedStarter.toLowerCase();
       if (!seen.has(low)) {
         seen.add(low);
         list.push({
-          label: starter,
+          label: formattedStarter,
           count: 0,
           lastUsed: 0,
           fromHistory: false
@@ -361,7 +370,7 @@
 
   function hasDraggableEntry(entry) {
     if (!entry) return false;
-    return Boolean(entry.eatingOut) || Boolean(String(entry.dish || "").trim());
+    return Boolean(entry.eatingOut) || Boolean(capitalizeFirst(entry.dish || ""));
   }
 
   function isDayOccupied(entry) {
@@ -377,7 +386,7 @@
   function getEntryLabel(entry) {
     if (!entry) return "";
     if (entry.eatingOut) return "Spiser ude";
-    return String(entry.dish || "").trim();
+    return capitalizeFirst(entry.dish || "");
   }
 
   function normalizeMovedEntry(entry, now) {
@@ -385,7 +394,7 @@
     return {
       ...entry,
       type: isOut ? "out" : "meal",
-      dish: isOut ? "" : String(entry && entry.dish ? entry.dish : "").trim(),
+      dish: isOut ? "" : capitalizeFirst(entry && entry.dish ? entry.dish : ""),
       eatingOut: isOut,
       updatedAt: now
     };
@@ -432,7 +441,7 @@
 
   function setDayDish(dateKey, dishText) {
     if (!dateKey) return;
-    const clean = String(dishText || "").trim();
+    const clean = capitalizeFirst(dishText);
     const plan = loadPlan();
     const meta = getActiveUserMeta();
 
@@ -458,7 +467,7 @@
   }
 
   function addDishToFirstFreeDay(dishText) {
-    const clean = String(dishText || "").trim();
+    const clean = capitalizeFirst(dishText);
     if (!clean) return;
 
     const freeDay = findFirstFreeDay();
@@ -715,7 +724,7 @@
 
     const todayObj = days[0];
     const todayEntry = todayObj ? plan[todayObj.key] : null;
-    const todayDishText = todayEntry && !todayEntry.eatingOut ? String(todayEntry.dish || "").trim() : "";
+    const todayDishText = todayEntry && !todayEntry.eatingOut ? capitalizeFirst(todayEntry.dish || "") : "";
     const todayIsOut = Boolean(todayEntry && todayEntry.eatingOut);
     const headerDishLabel = todayIsOut
       ? "Spiser ude"
@@ -723,7 +732,7 @@
 
     const plannedCount = days.reduce((acc, d) => {
       const entry = plan[d.key];
-      return acc + (entry && (entry.eatingOut || String(entry.dish || "").trim()) ? 1 : 0);
+      return acc + (entry && (entry.eatingOut || capitalizeFirst(entry.dish || "")) ? 1 : 0);
     }, 0);
 
     if (subEl) {
@@ -753,7 +762,7 @@
         const entry = plan[day.key] || null;
         const isEditing = editingDateKey === day.key;
         const isEatingOut = Boolean(entry && entry.eatingOut);
-        const dishText = entry && !entry.eatingOut ? String(entry.dish || "").trim() : "";
+        const dishText = entry && !entry.eatingOut ? capitalizeFirst(entry.dish || "") : "";
         const hasContent = isEatingOut || Boolean(dishText);
 
         const palette = hasContent ? getUserColorStyle(entry) : null;
@@ -976,163 +985,4 @@
       const sourceKey = pointerDragState.sourceKey;
       const overRow = findDayRowAtPoint(ev.clientX, ev.clientY);
       const targetKey =
-        (overRow ? overRow.getAttribute("data-date-row") : null) || pointerDragState.targetKey;
-
-      suppressNextClickUntil = Date.now() + 250;
-      clearDragHighlights();
-
-      if (sourceKey && targetKey && sourceKey !== targetKey) {
-        moveOrSwapDish(sourceKey, targetKey);
-      }
-    }
-
-    listEl.addEventListener("pointerup", finishPointerDrag);
-    listEl.addEventListener("pointercancel", finishPointerDrag);
-  }
-
-  window.samlOpenMealInspiration = openInspirationModal;
-  window.samlCloseMealInspiration = closeInspirationModal;
-
-  function bindEvents() {
-    if (eventsBound) return;
-    const listEl = document.getElementById("mealTenDayList");
-    if (!listEl) return;
-    eventsBound = true;
-
-    bindPointerDrag(listEl);
-
-    listEl.addEventListener("click", (ev) => {
-      if (Date.now() < suppressNextClickUntil) return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
-
-      if (target.closest("[data-drag-source]")) return;
-
-      const acBtn = target.closest("[data-ac-dish]");
-      if (acBtn) {
-        const dish = acBtn.getAttribute("data-ac-dish") || "";
-        const dateKey = acBtn.getAttribute("data-ac-date") || editingDateKey;
-        if (dish && dateKey) {
-          setDayDish(dateKey, dish);
-        }
-        return;
-      }
-
-      const actionEl = target.closest("[data-action]");
-      if (!actionEl) return;
-
-      const action = actionEl.getAttribute("data-action");
-      const dateKey = actionEl.getAttribute("data-date");
-
-      if (action === "edit-day" && dateKey) {
-        editingDateKey = dateKey;
-        activeAcIndex = -1;
-        render();
-        focusInlineInput(dateKey);
-        return;
-      }
-      if (action === "cancel-inline") {
-        editingDateKey = null;
-        activeAcIndex = -1;
-        render();
-        return;
-      }
-      if (action === "save-inline" && dateKey) {
-        const input = listEl.querySelector(`[data-inline-input="${CSS.escape(dateKey)}"]`);
-        const val = input instanceof HTMLInputElement ? input.value : "";
-        setDayDish(dateKey, val);
-        return;
-      }
-      if (action === "toggle-out" && dateKey) {
-        toggleDayEatingOut(dateKey);
-        return;
-      }
-      if (action === "clear-day" && dateKey) {
-        clearDayPlan(dateKey);
-      }
-    });
-
-    listEl.addEventListener("input", (ev) => {
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target || !target.matches("[data-inline-input]")) return;
-      activeAcIndex = -1;
-      updateAutocompleteForInput(target);
-    });
-
-    listEl.addEventListener("keydown", (ev) => {
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target || !target.matches("[data-inline-input]") || !(target instanceof HTMLInputElement)) return;
-      const dateKey = target.getAttribute("data-inline-input");
-      const matches = getMatchingHistorySuggestions(target.value, 6);
-
-      if (ev.key === "ArrowDown" && matches.length) {
-        ev.preventDefault();
-        activeAcIndex = (activeAcIndex + 1) % matches.length;
-        updateAutocompleteForInput(target);
-      } else if (ev.key === "ArrowUp" && matches.length) {
-        ev.preventDefault();
-        activeAcIndex = activeAcIndex <= 0 ? matches.length - 1 : activeAcIndex - 1;
-        updateAutocompleteForInput(target);
-      } else if (ev.key === "Enter") {
-        ev.preventDefault();
-        const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
-        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
-        activeAcIndex = -1;
-        if (dateKey) {
-          setDayDish(dateKey, chosen);
-        }
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        activeAcIndex = -1;
-        editingDateKey = null;
-        render();
-      }
-    });
-
-    document.addEventListener("click", (ev) => {
-      if (!editingDateKey) return;
-      const target = ev.target instanceof Element ? ev.target : null;
-      if (!target) return;
-      if (target.closest("[data-date-row]")) return;
-      editingDateKey = null;
-      activeAcIndex = -1;
-      render();
-    });
-  }
-
-  function init() {
-    checkStorage();
-    memoryPlan = loadPlan();
-    memoryHistory = trimHistoryToLimit(loadHistory());
-    ensureInspirationUi();
-    bindEvents();
-    render();
-
-    if (window.samlAuth && typeof window.samlAuth.onAuthChange === "function") {
-      if (typeof unsubscribeAuth === "function") {
-        unsubscribeAuth();
-      }
-      unsubscribeAuth = window.samlAuth.onAuthChange((user) => {
-        bindFirestoreSync(user);
-        render();
-      });
-    } else {
-      bindFirestoreSync(getActiveUser());
-    }
-
-    if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === "function") {
-      if (typeof unsubscribeTheme === "function") {
-        unsubscribeTheme();
-      }
-      unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
-        render();
-      });
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+        (overRow ? overRow.getAttribute("data-date-row
