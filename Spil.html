@@ -1,1 +1,341 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lyn-refleks — SAML Sandkasse</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --bonus: #facc15;
+      --good: #22c55e;
+      --bad: #ef4444;
+    }
 
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.25;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      display: block;
+      font-size: 1.05rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .arena {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      background: #091120;
+      border: 2px solid var(--surface-2);
+      border-radius: 16px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .target {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      margin-left: -30px;
+      margin-top: -30px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--accent);
+      color: #061322;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.22);
+      touch-action: manipulation;
+    }
+
+    .target.is-bonus {
+      background: var(--bonus);
+      box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 17, 32, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 10px;
+    }
+
+    .overlay.is-hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    .overlay p {
+      margin: 0;
+      max-width: 34ch;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 800;
+      background: var(--good);
+      color: #052e16;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .status {
+      min-height: 22px;
+      margin-top: 10px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="header">
+      <h1>Lyn-refleks</h1>
+      <p class="subtitle">Ram cirklerne på 20 sekunder — gul giver +2, ved siden af giver -1.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Point</span>
+        <span class="stat-value" id="scoreEl">0</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Tid</span>
+        <span class="stat-value" id="timeEl">20.0s</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Bedste</span>
+        <span class="stat-value" id="bestEl">0</span>
+      </div>
+    </div>
+
+    <div class="arena" id="arena">
+      <button type="button" class="target" id="targetBtn" aria-label="Ram cirklen">+1</button>
+      <div class="overlay" id="overlay">
+        <h2 id="overlayTitle">Klar til en hurtig runde?</h2>
+        <p id="overlayText">Tryk på cirklerne så hurtigt du kan, før tiden løber ud.</p>
+        <button type="button" class="btn" id="startBtn">Start spil</button>
+      </div>
+    </div>
+
+    <div class="status" id="statusEl">Selvstændig fil — rører ikke resten af din side.</div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DURATION_MS = 20000;
+      const BEST_KEY = "saml_sandbox_spil_best_v1";
+
+      const arena = document.getElementById("arena");
+      const targetBtn = document.getElementById("targetBtn");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayText = document.getElementById("overlayText");
+      const startBtn = document.getElementById("startBtn");
+      const scoreEl = document.getElementById("scoreEl");
+      const timeEl = document.getElementById("timeEl");
+      const bestEl = document.getElementById("bestEl");
+      const statusEl = document.getElementById("statusEl");
+
+      let score = 0;
+      let best = Number(localStorage.getItem(BEST_KEY) || "0") || 0;
+      let running = false;
+      let endTime = 0;
+      let tickTimer = null;
+      let moveTimer = null;
+      let isBonus = false;
+
+      bestEl.textContent = String(best);
+
+      function placeTarget() {
+        const rect = arena.getBoundingClientRect();
+        const pad = 42;
+        const maxX = Math.max(pad + 10, rect.width - pad);
+        const maxY = Math.max(pad + 10, rect.height - pad);
+        const x = pad + Math.random() * (maxX - pad);
+        const y = pad + Math.random() * (maxY - pad);
+
+        isBonus = Math.random() < 0.25;
+        targetBtn.classList.toggle("is-bonus", isBonus);
+        targetBtn.textContent = isBonus ? "+2" : "+1";
+        targetBtn.style.left = x + "px";
+        targetBtn.style.top = y + "px";
+        targetBtn.style.display = "flex";
+      }
+
+      function scheduleMove() {
+        window.clearTimeout(moveTimer);
+        const delay = Math.max(520, 1050 - Math.max(0, score) * 20);
+        moveTimer = window.setTimeout(() => {
+          if (!running) return;
+          placeTarget();
+          scheduleMove();
+        }, delay);
+      }
+
+      function stopGame() {
+        running = false;
+        window.clearInterval(tickTimer);
+        window.clearTimeout(moveTimer);
+        targetBtn.style.display = "none";
+        timeEl.textContent = "0.0s";
+
+        if (score > best) {
+          best = score;
+          localStorage.setItem(BEST_KEY, String(best));
+          bestEl.textContent = String(best);
+          statusEl.textContent = "Ny rekord i sandkassen!";
+        } else {
+          statusEl.textContent = "Runden er slut — klar til en ny?";
+        }
+
+        overlayTitle.textContent = "Tid udløbet: " + score + " point";
+        overlayText.textContent = "Bedste score indtil videre: " + best + " point.";
+        startBtn.textContent = "Spil igen";
+        overlay.classList.remove("is-hidden");
+      }
+
+      function startGame() {
+        score = 0;
+        scoreEl.textContent = "0";
+        statusEl.textContent = "Fuld fart på!";
+        overlay.classList.add("is-hidden");
+        running = true;
+        endTime = performance.now() + DURATION_MS;
+
+        placeTarget();
+        scheduleMove();
+
+        window.clearInterval(tickTimer);
+        tickTimer = window.setInterval(() => {
+          const leftMs = Math.max(0, endTime - performance.now());
+          timeEl.textContent = (leftMs / 1000).toFixed(1) + "s";
+          if (leftMs <= 0) {
+            stopGame();
+          }
+        }, 100);
+      }
+
+      targetBtn.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!running) return;
+
+        score += isBonus ? 2 : 1;
+        scoreEl.textContent = String(score);
+        statusEl.textContent = isBonus ? "Bonus! +2 point" : "Ramte! +1 point";
+        placeTarget();
+        scheduleMove();
+      });
+
+      arena.addEventListener("pointerdown", (event) => {
+        if (!running || event.target === targetBtn) return;
+        score = Math.max(0, score - 1);
+        scoreEl.textContent = String(score);
+        statusEl.textContent = "Forbi! -1 point";
+      });
+
+      startBtn.addEventListener("click", startBtnClick);
+
+      function startBtnClick() {
+        startGame();
+      }
+    })();
+  </script>
+</body>
+</html>
