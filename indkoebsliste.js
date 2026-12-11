@@ -1,4 +1,4 @@
-// indkoebsliste.js — SAML indkøbsliste (lokal lagring + Firestore-synk + brugerfarve/navn)
+// indkoebsliste.js — SAML indkøbsliste (lokal lagring + Firestore-synk + central brugerfarve/navn)
 (function () {
   "use strict";
 
@@ -21,12 +21,6 @@
     "Tomater",
     "Yoghurt"
   ];
-
-  const NEUTRAL_FALLBACK_PALETTE = {
-    border: "rgba(0, 245, 212, 0.25)",
-    itemBg: "rgba(255, 255, 255, 0.03)",
-    qty: "var(--neon-1)"
-  };
 
   let memoryFallback = [];
   let memoryHistory = {};
@@ -79,12 +73,25 @@
 
   function getActiveUserMeta() {
     const user = getActiveUser();
+    const theme = window.samlUserTheme;
+
     if (!user) {
-      return { ownerKey: "", ownerName: "" };
+      const fallbackKey =
+        theme && typeof theme.getActiveUserKey === "function"
+          ? theme.getActiveUserKey()
+          : "";
+      const fallbackName =
+        fallbackKey && theme && typeof theme.formatUserName === "function"
+          ? theme.formatUserName(fallbackKey)
+          : "";
+      return {
+        ownerKey: String(fallbackKey || "").trim().toLowerCase(),
+        ownerName: String(fallbackName || "").trim()
+      };
     }
+
     const email = String(user.email || "").trim().toLowerCase();
     const uid = String(user.uid || "").trim();
-    const theme = window.samlUserTheme;
 
     const ownerKey =
       theme && typeof theme.getUserKey === "function"
@@ -116,6 +123,17 @@
     return item && item.ownerName ? String(item.ownerName).trim() : "";
   }
 
+  function getFallbackUserPalette() {
+    const theme = window.samlUserTheme;
+    if (theme && typeof theme.getFallbackPalette === "function") {
+      return theme.getFallbackPalette();
+    }
+    if (theme && typeof theme.getPaletteEntry === "function") {
+      return theme.getPaletteEntry("blue");
+    }
+    return null;
+  }
+
   function getItemColorStyle(item) {
     const theme = window.samlUserTheme;
     const activeMeta = getActiveUserMeta();
@@ -123,8 +141,16 @@
       (item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "") ||
       activeMeta.ownerKey;
 
+    const basePalette = getFallbackUserPalette();
+
     if (!theme) {
-      return NEUTRAL_FALLBACK_PALETTE;
+      return basePalette
+        ? {
+            border: basePalette.border,
+            itemBg: basePalette.itemBg,
+            text: basePalette.qty || basePalette.badgeText || basePalette.swatch
+          }
+        : null;
     }
 
     let pal = null;
@@ -139,14 +165,19 @@
       pal = theme.getPaletteEntry(theme.getUserColorId(key));
     }
 
-    if (!pal || typeof pal !== "object") {
-      return NEUTRAL_FALLBACK_PALETTE;
+    const merged = {
+      ...(basePalette || {}),
+      ...(pal && typeof pal === "object" ? pal : {})
+    };
+
+    if (!merged.border && !merged.itemBg && !merged.qty && !merged.badgeText && !merged.swatch) {
+      return null;
     }
 
     return {
-      border: pal.border || NEUTRAL_FALLBACK_PALETTE.border,
-      itemBg: pal.itemBg || pal.badgeBg || NEUTRAL_FALLBACK_PALETTE.itemBg,
-      qty: pal.qty || pal.text || pal.badgeText || pal.swatch || NEUTRAL_FALLBACK_PALETTE.qty
+      border: merged.border || "",
+      itemBg: merged.itemBg || merged.badgeBg || "",
+      text: merged.qty || merged.badgeText || merged.swatch || ""
     };
   }
 
@@ -428,13 +459,17 @@
       .map((item) => {
         const ownerName = resolveItemOwnerName(item);
         const palette = getItemColorStyle(item);
-        const hasColor = Boolean(palette && palette.border && palette.itemBg);
+        const hasColor = Boolean(palette && (palette.border || palette.itemBg || palette.text));
         const classes = ["shop-item"];
         if (item.done) classes.push("is-done");
         if (hasColor && !item.done) classes.push("has-user-color");
 
         const cssVars = hasColor
-          ? `--item-user-border:${palette.border};--item-user-bg:${palette.itemBg};--item-user-text:${palette.qty || NEUTRAL_FALLBACK_PALETTE.qty};`
+          ? [
+              palette.border ? `--item-user-border:${palette.border};` : "",
+              palette.itemBg ? `--item-user-bg:${palette.itemBg};` : "",
+              palette.text ? `--item-user-text:${palette.text};` : ""
+            ].join("")
           : "";
 
         return `
