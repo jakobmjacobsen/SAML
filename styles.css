@@ -442,6 +442,7 @@ textarea {
   line-height: 1.2;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  text-align: center;
   overflow-wrap: normal;
   word-break: normal;
 }
@@ -456,7 +457,12 @@ textarea {
   line-height: 1.28;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  text-align: center;
+  text-align-last: center;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (max-width: 480px) {
@@ -478,8 +484,9 @@ textarea {
   }
 
   #powerBox .summary-grid > .stat-card .stat-slots {
-    font-size: 0.66rem;
-    line-height: 1.24;
+    font-size: 0.62rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -516,7 +523,8 @@ textarea {
   font-size: 0.72rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .tm-tier.cheap {
