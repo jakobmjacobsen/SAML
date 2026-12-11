@@ -4,7 +4,6 @@
 
   const PLAN_KEY = "saml_meal_plan_v1";
   const HISTORY_KEY = "saml_meal_history_v1";
-  const PREFS_KEY = "saml_meal_prefs_v1";
   const VISIBLE_DAYS = 10;
   const MAX_HISTORY_ITEMS = 200;
 
@@ -23,7 +22,6 @@
 
   let memoryPlan = {};
   let memoryHistory = {};
-  let memoryPrefs = { suggestionsOpen: true };
   let storageAvailable = true;
   let editingDateKey = null;
   let activeAcIndex = -1;
@@ -302,10 +300,6 @@
     return getHistoryDetailedEntries().map((item) => item.label);
   }
 
-  function getSuggestedDishes(limit) {
-    return getAllHistoryAndStarterDishes().slice(0, limit || 8);
-  }
-
   function getMatchingHistorySuggestions(query, limit) {
     const maxItems = limit || 6;
     const q = String(query || "").trim().toLowerCase();
@@ -329,22 +323,6 @@
     }
 
     return [...prefixMatches, ...substringMatches].slice(0, maxItems);
-  }
-
-  function loadPrefs() {
-    const parsed = readJsonStorage(PREFS_KEY, memoryPrefs);
-    return {
-      suggestionsOpen:
-        parsed && typeof parsed.suggestionsOpen === "boolean"
-          ? parsed.suggestionsOpen
-          : true
-    };
-  }
-
-  function savePrefs(prefsObj) {
-    const next = { suggestionsOpen: Boolean(prefsObj && prefsObj.suggestionsOpen) };
-    memoryPrefs = { ...next };
-    writeJsonStorage(PREFS_KEY, next);
   }
 
   function syncRemoteState(patch) {
@@ -508,8 +486,18 @@
   }
 
   function ensureInspirationUi() {
-    const suggestHead = document.querySelector("#mealSuggestions .meal-suggestions-head");
-    if (suggestHead && !document.getElementById("mealInspirationBtn")) {
+    const suggestBox = document.getElementById("mealSuggestions");
+    if (suggestBox) {
+      suggestBox.remove();
+    }
+
+    const mealBody = document.querySelector("#mealBox .module-body");
+    const tenDayList = document.getElementById("mealTenDayList");
+    if (mealBody && tenDayList && !document.getElementById("mealInspirationBar")) {
+      const bar = document.createElement("div");
+      bar.id = "mealInspirationBar";
+      bar.className = "meal-insp-bar";
+
       const inspBtn = document.createElement("button");
       inspBtn.type = "button";
       inspBtn.id = "mealInspirationBtn";
@@ -521,12 +509,8 @@
         openInspirationModal();
       });
 
-      const toggleBtn = document.getElementById("mealSuggestToggle");
-      if (toggleBtn && toggleBtn.parentElement === suggestHead) {
-        suggestHead.insertBefore(inspBtn, toggleBtn);
-      } else {
-        suggestHead.appendChild(inspBtn);
-      }
+      bar.appendChild(inspBtn);
+      mealBody.insertBefore(bar, tenDayList);
     }
 
     let modal = document.getElementById("mealInspirationModal");
@@ -716,48 +700,6 @@
     }
   }
 
-  function renderSuggestions() {
-    ensureInspirationUi();
-    const containerEl = document.getElementById("mealSuggestions");
-    const chipsEl = document.getElementById("mealSuggestChips");
-    const countEl = document.getElementById("mealSuggestCount");
-    const toggleBtn = document.getElementById("mealSuggestToggle");
-    if (!chipsEl) return;
-
-    const prefs = loadPrefs();
-    const histCount = Object.keys(loadHistory()).length;
-    const suggestions = getSuggestedDishes(8);
-
-    if (countEl) {
-      countEl.textContent = `Historik-forslag (${histCount}/${MAX_HISTORY_ITEMS})`;
-    }
-    if (toggleBtn) {
-      toggleBtn.textContent = prefs.suggestionsOpen ? "Skjul" : "Vis";
-    }
-    if (containerEl) {
-      containerEl.classList.toggle("is-collapsed", !prefs.suggestionsOpen);
-    }
-
-    if (!prefs.suggestionsOpen) {
-      chipsEl.innerHTML = "";
-      chipsEl.style.display = "none";
-      return;
-    }
-
-    chipsEl.style.display = "flex";
-    if (!suggestions.length) {
-      chipsEl.innerHTML = `<span class="meal-suggest-empty">Ingen gemte retter endnu.</span>`;
-      return;
-    }
-
-    chipsEl.innerHTML = suggestions
-      .map(
-        (dish) =>
-          `<button type="button" class="meal-chip" data-suggest-dish="${escapeHtml(dish)}">+ ${escapeHtml(dish)}</button>`
-      )
-      .join("");
-  }
-
   function render(extraStatus) {
     ensureInspirationUi();
 
@@ -801,8 +743,6 @@
         statusEl.textContent = "";
       }
     }
-
-    renderSuggestions();
 
     if (inspirationOpen) {
       renderInspirationModal();
@@ -1050,44 +990,16 @@
     listEl.addEventListener("pointercancel", finishPointerDrag);
   }
 
-  function applySuggestionDish(dish) {
-    const clean = String(dish || "").trim();
-    if (!clean) return;
-    const days = getRollingTenDays();
-    const targetDateKey = editingDateKey || (days[0] ? days[0].key : "");
-    if (!targetDateKey) return;
-    setDayDish(targetDateKey, clean);
-  }
-
-  window.samlToggleMealSuggestions = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const current = loadPrefs();
-    savePrefs({ suggestionsOpen: !current.suggestionsOpen });
-    renderSuggestions();
-  };
-
   window.samlOpenMealInspiration = openInspirationModal;
   window.samlCloseMealInspiration = closeInspirationModal;
 
   function bindEvents() {
     if (eventsBound) return;
     const listEl = document.getElementById("mealTenDayList");
-    const suggestChipsEl = document.getElementById("mealSuggestChips");
     if (!listEl) return;
     eventsBound = true;
 
     bindPointerDrag(listEl);
-
-    if (suggestChipsEl) {
-      suggestChipsEl.addEventListener("click", (ev) => {
-        if (Date.now() < suppressNextClickUntil) return;
-        const target = ev.target instanceof Element ? ev.target : null;
-        const chip = target ? target.closest("[data-suggest-dish]") : null;
-        if (!chip) return;
-        const dish = chip.getAttribute("data-suggest-dish") || "";
-        applySuggestionDish(dish);
-      });
-    }
 
     listEl.addEventListener("click", (ev) => {
       if (Date.now() < suppressNextClickUntil) return;
@@ -1181,7 +1093,7 @@
       if (!editingDateKey) return;
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target) return;
-      if (target.closest("[data-date-row]") || target.closest("[data-suggest-dish]")) return;
+      if (target.closest("[data-date-row]")) return;
       editingDateKey = null;
       activeAcIndex = -1;
       render();
@@ -1192,7 +1104,6 @@
     checkStorage();
     memoryPlan = loadPlan();
     memoryHistory = trimHistoryToLimit(loadHistory());
-    memoryPrefs = loadPrefs();
     ensureInspirationUi();
     bindEvents();
     render();
