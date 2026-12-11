@@ -418,15 +418,15 @@
 
     const summaryText =
       remainingCount === 0
-        ? "0 ting"
-        : `${remainingCount} ting (${remainingUnits} stk)`;
+        ? "0 varer"
+        : `${remainingCount} varer (${remainingUnits} stk)`;
 
     if (subEl) {
       subEl.textContent = summaryText;
     }
     if (headerPill) {
       headerPill.textContent =
-        remainingCount === 0 ? "0 ting" : `${remainingCount} ting`;
+        remainingCount === 0 ? "0 varer" : `${remainingCount} varer`;
       headerPill.classList.toggle("has-items", remainingCount > 0);
     }
     if (clearBtn) {
