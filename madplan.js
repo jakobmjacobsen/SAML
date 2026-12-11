@@ -367,8 +367,26 @@
     });
   }
 
-  function hasMealEntry(entry) {
-    return Boolean(entry && !entry.eatingOut && String(entry.dish || "").trim());
+  function hasDraggableEntry(entry) {
+    if (!entry) return false;
+    return Boolean(entry.eatingOut) || Boolean(String(entry.dish || "").trim());
+  }
+
+  function getEntryLabel(entry) {
+    if (!entry) return "";
+    if (entry.eatingOut) return "Spiser ude";
+    return String(entry.dish || "").trim();
+  }
+
+  function normalizeMovedEntry(entry, now) {
+    const isOut = Boolean(entry && entry.eatingOut);
+    return {
+      ...entry,
+      type: isOut ? "out" : "meal",
+      dish: isOut ? "" : String(entry && entry.dish ? entry.dish : "").trim(),
+      eatingOut: isOut,
+      updatedAt: now
+    };
   }
 
   function updateDayEntry(plan, dateKey, nextEntry, statusMsg) {
@@ -389,38 +407,24 @@
     if (!sourceKey || !targetKey || sourceKey === targetKey) return;
     const plan = loadPlan();
     const sourceEntry = plan[sourceKey];
-    if (!hasMealEntry(sourceEntry)) return;
+    if (!hasDraggableEntry(sourceEntry)) return;
 
     const targetEntry = plan[targetKey];
-    const targetIsMeal = hasMealEntry(targetEntry);
-    const dishLabel = String(sourceEntry.dish || "").trim();
+    const targetHasEntry = hasDraggableEntry(targetEntry);
+    const sourceLabel = getEntryLabel(sourceEntry);
     const now = Date.now();
 
-    if (targetIsMeal) {
-      plan[targetKey] = {
-        ...sourceEntry,
-        type: "meal",
-        eatingOut: false,
-        updatedAt: now
-      };
-      plan[sourceKey] = {
-        ...targetEntry,
-        type: "meal",
-        eatingOut: false,
-        updatedAt: now
-      };
+    if (targetHasEntry) {
+      const targetLabel = getEntryLabel(targetEntry);
+      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
+      plan[sourceKey] = normalizeMovedEntry(targetEntry, now);
       if (editingDateKey === sourceKey) editingDateKey = targetKey;
-      savePlan(plan, `Byttede "${dishLabel}" med "${String(targetEntry.dish || "").trim()}"`);
+      savePlan(plan, `Byttede "${sourceLabel}" med "${targetLabel}"`);
     } else {
-      plan[targetKey] = {
-        ...sourceEntry,
-        type: "meal",
-        eatingOut: false,
-        updatedAt: now
-      };
+      plan[targetKey] = normalizeMovedEntry(sourceEntry, now);
       delete plan[sourceKey];
       if (editingDateKey === sourceKey) editingDateKey = targetKey;
-      savePlan(plan, `Flyttede "${dishLabel}"`);
+      savePlan(plan, `Flyttede "${sourceLabel}"`);
     }
   }
 
@@ -630,8 +634,8 @@
           : "";
 
         const dragHandleHtml =
-          dishText && !isEditing
-            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk ret til anden dag" aria-label="Træk ret til anden dag">⋮⋮</button>`
+          hasContent && !isEditing
+            ? `<button type="button" class="meal-drag-handle" data-drag-source="${escapeHtml(day.key)}" title="Træk til anden dag" aria-label="Træk til anden dag">⋮⋮</button>`
             : "";
 
         const clearBtnHtml = hasContent
@@ -669,7 +673,10 @@
         } else if (isEatingOut) {
           contentHtml = `
             <div class="meal-entry-main" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-              <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
+              <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;">
+                ${dragHandleHtml}
+                <span class="meal-out-badge meal-clickable-slot" data-action="edit-day" data-date="${escapeHtml(day.key)}">Spiser ude</span>
+              </span>
               <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${ownerTagHtml}
                 ${clearBtnHtml}
@@ -785,7 +792,7 @@
       const sourceKey = handle.getAttribute("data-drag-source") || "";
       const plan = loadPlan();
       const sourceEntry = plan[sourceKey];
-      if (!sourceKey || !hasMealEntry(sourceEntry)) return;
+      if (!sourceKey || !hasDraggableEntry(sourceEntry)) return;
 
       ev.preventDefault();
       clearDragHighlights();
@@ -795,12 +802,14 @@
         sourceRow.classList.add("meal-drag-source");
       }
 
+      const dragLabel = getEntryLabel(sourceEntry);
+
       pointerDragState = {
         pointerId: ev.pointerId,
         sourceKey,
-        dishLabel: String(sourceEntry.dish || "").trim(),
+        dishLabel: dragLabel,
         targetKey: null,
-        ghostEl: createDragGhost(String(sourceEntry.dish || "").trim(), ev.clientX, ev.clientY)
+        ghostEl: createDragGhost(dragLabel, ev.clientX, ev.clientY)
       };
 
       try {
