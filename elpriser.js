@@ -153,14 +153,6 @@
       await fs.saveSharedState(payload);
       return { savedToCloud: true };
     }
-    if (typeof fs.updateSharedState === "function") {
-      await fs.updateSharedState(payload);
-      return { savedToCloud: true };
-    }
-    if (typeof fs.setSharedState === "function") {
-      await fs.setSharedState(payload, { merge: true });
-      return { savedToCloud: true };
-    }
     return { savedToCloud: false, reason: "missing_write_method" };
   }
 
@@ -587,14 +579,15 @@
       btn.type = "button";
       btn.id = "samlCalcBtn";
       btn.className = "collapse-btn";
+      btn.style.touchAction = "manipulation";
       btn.textContent = "Beregning";
       btn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
+        if (ev && ev.stopPropagation) ev.stopPropagation();
         setModalOpen(true);
       });
     }
 
-    const actions = card.querySelector(".module-actions, .card-header, .box-header, header");
+    const actions = card.querySelector(".module-actions");
     if (actions) {
       const firstAction = actions.querySelector("a, button:not(#samlCalcBtn)");
       if (firstAction && firstAction.parentNode === actions) {
@@ -630,7 +623,7 @@
       <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:440px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid rgba(0,245,212,0.34);background:#0e1322;color:#f3f6ff;box-shadow:0 20px 50px rgba(0,0,0,0.72);overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#141b30;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;">
           <h3 id="samlCalcModalTitle" style="margin:0;font-size:14px;font-weight:800;letter-spacing:0.02em;color:#f3f6ff;">Elpris-beregning</h3>
-          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#f3f6ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">Luk</button>
+          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#f3f6ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;">Luk</button>
         </div>
         <div id="samlCalcModalBody" style="padding:14px 16px;overflow-y:auto;flex:1;min-height:0;"></div>
         <div id="samlCalcModalFooter" style="padding:10px 16px 14px;background:#141b30;border-top:1px solid rgba(255,255,255,0.1);display:none;flex-direction:column;gap:6px;flex-shrink:0;"></div>
@@ -645,7 +638,7 @@
     });
 
     backdrop.querySelector("#samlCalcCloseBtn")?.addEventListener("click", (ev) => {
-      ev.stopPropagation();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       setModalOpen(false);
     });
 
@@ -741,7 +734,7 @@
                     data-season="${item.seasonKey}"
                     data-level="${item.levelKey}"
                     value="${inputVal}"
-                    aria-label="${item.seasonName} ${item.levelName} ekskl. moms i kr."
+                    aria-label="${item.seasonName}${item.levelName} ekskl. moms i kr."
                     style="width:68px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
                   />
                   <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
@@ -798,7 +791,7 @@
       <button
         type="button"
         id="samlSaveAllRatesBtn"
-        style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;"
+        style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;"
       >Gem ændringer</button>
       ${state.lastRateFeedback ? `<span id="samlElafgiftStatus" style="font-size:11px;color:${feedbackColor};text-align:center;">${state.lastRateFeedback}</span>` : ""}
     `;
@@ -810,7 +803,7 @@
       <button
         type="button"
         id="samlToggleManualRatesBtn"
-        style="appearance:none;width:100%;margin-top:8px;border:1px solid rgba(255,255,255,0.14);background:#141b30;color:#f3f6ff;border-radius:9px;padding:8px 11px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"
+        style="appearance:none;width:100%;margin-top:8px;border:1px solid rgba(255,255,255,0.14);background:#141b30;color:#f3f6ff;border-radius:9px;padding:8px 11px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;touch-action:manipulation;"
       >
         <span>Manuelle satser (ekskl. moms)</span>
         <span style="color:#9aa6c7;">${state.showManualRatesInModal ? "Skjul ▴" : "Vis ▾"}</span>
@@ -938,308 +931,4 @@
             .trim()
             .replace(",", ".")
         );
-        if (!Number.isFinite(parsedTransmission) || parsedTransmission < 0) {
-          state.lastRateFeedback = "Indtast en gyldig Transmissionstarif (0 eller højere).";
-          state.lastRateFeedbackError = true;
-          renderModal();
-          return;
-        }
-
-        const nextN1 = {
-          summer: { ...activeRates.n1.summer },
-          winter: { ...activeRates.n1.winter }
-        };
-
-        const entries = getAllSixN1Entries();
-        for (const item of entries) {
-          const domInput = bodyEl?.querySelector(`.samlN1Input[data-n1-id="${item.id}"]`);
-          const rawVal = domInput
-            ? domInput.value
-            : item.id in state.n1Drafts
-            ? state.n1Drafts[item.id]
-            : fmtInputValue(item.rateExclVat);
-          const parsedVal = Number(String(rawVal).trim().replace(",", "."));
-          if (!Number.isFinite(parsedVal) || parsedVal < 0) {
-            state.lastRateFeedback = `Ugyldig sats for ${item.seasonName} · ${item.levelName}.`;
-            state.lastRateFeedbackError = true;
-            renderModal();
-            return;
-          }
-          nextN1[item.seasonKey][item.levelKey] = parsedVal;
-        }
-
-        const res = await saveAllRates(
-          parsedElafgift,
-          {
-            systemTariff: parsedSystem,
-            transmissionTariff: parsedTransmission
-          },
-          nextN1
-        );
-        state.manualDrafts = {};
-        state.n1Drafts = {};
-        state.lastRateFeedback = res.savedToCloud
-          ? "Gemt i skyen for alle"
-          : "Gemt lokalt (log ind for at gemme i skyen)";
-        state.lastRateFeedbackError = false;
-        state.todayRows = recalculateRows(state.todayRows);
-        state.tomorrowRows = recalculateRows(state.tomorrowRows);
-        renderCard();
-        renderModal();
-      };
-
-      saveAllBtn?.addEventListener("click", applyAllRates);
-      bodyEl?.querySelectorAll(".samlManualRateInput, .samlN1Input").forEach((inp) => {
-        inp.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter") {
-            ev.preventDefault();
-            applyAllRates(ev);
-          }
-        });
-      });
-
-      toggleManualBtn?.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        state.showManualRatesInModal = !state.showManualRatesInModal;
-        if (!state.showManualRatesInModal) {
-          state.lastRateFeedback = "";
-          state.lastRateFeedbackError = false;
-        }
-        renderModal();
-      });
-    } catch (err) {
-      console.error("fejl i renderModal:", err);
-    }
-  }
-
-  function renderCard() {
-    try {
-      const card = findElCard();
-      if (!card) return;
-
-      ensureCalcButton(card);
-
-      card.querySelectorAll(".module-heading-inline .badge").forEach((b) => {
-        b.style.display = "none";
-      });
-
-      const now = new Date();
-      const todayAnnotated = annotate(state.todayRows);
-      const currentRow = findCurrentRow(todayAnnotated.items, now);
-
-      const headerPriceEl = document.getElementById("elHeaderPrice");
-      if (headerPriceEl) {
-        if (currentRow) {
-          const spanText = fmtHourSpan(currentRow);
-          headerPriceEl.textContent = spanText
-            ? `${fmtKr(currentRow.dkk, 2)} · ${spanText}`
-            : fmtKr(currentRow.dkk, 2);
-        } else {
-          headerPriceEl.textContent = "--";
-        }
-        headerPriceEl.classList.remove("price-cheap", "price-mid", "price-high");
-        if (currentRow?.tier === "cheap") headerPriceEl.classList.add("price-cheap");
-        else if (currentRow?.tier === "high") headerPriceEl.classList.add("price-high");
-        else headerPriceEl.classList.add("price-mid");
-      }
-
-      const nowCardEl = document.getElementById("nowCard");
-      if (nowCardEl) {
-        nowCardEl.style.display = "none";
-      }
-
-      const cheapCardEl = document.getElementById("cheapCard");
-      const midCardEl = document.getElementById("midCard");
-      const highCardEl = document.getElementById("highCard");
-      if (cheapCardEl) {
-        const lbl = cheapCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Lav";
-        cheapCardEl.classList.toggle("is-current-tier", currentRow?.tier === "cheap");
-      }
-      if (midCardEl) {
-        const lbl = midCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Mellem";
-        midCardEl.classList.toggle("is-current-tier", currentRow?.tier === "mid");
-      }
-      if (highCardEl) {
-        const lbl = highCardEl.querySelector(".stat-label");
-        if (lbl) lbl.textContent = "Høj";
-        highCardEl.classList.toggle("is-current-tier", currentRow?.tier === "high");
-      }
-
-      const cheapValEl = document.getElementById("cheapVal");
-      const cheapSlotEl = document.getElementById("cheapSlot");
-      if (cheapValEl) cheapValEl.textContent = rangeText(todayAnnotated.cheap);
-      if (cheapSlotEl) cheapSlotEl.textContent = intervalsText(todayAnnotated.cheap);
-
-      const midValEl = document.getElementById("midVal");
-      const midSlotEl = document.getElementById("midSlot");
-      if (midValEl) midValEl.textContent = rangeText(todayAnnotated.mid);
-      if (midSlotEl) midSlotEl.textContent = intervalsText(todayAnnotated.mid);
-
-      const highValEl = document.getElementById("highVal");
-      const highSlotEl = document.getElementById("highSlot");
-      if (highValEl) highValEl.textContent = rangeText(todayAnnotated.high);
-      if (highSlotEl) highSlotEl.textContent = intervalsText(todayAnnotated.high);
-
-      const pastItems = [];
-      const activeItems = [];
-      todayAnnotated.items.forEach((r) => {
-        const isNow = now >= r.start && now < r.end;
-        const isPast = !isNow && now >= r.end;
-        if (isPast) pastItems.push(r);
-        else activeItems.push({ row: r, isNow });
-      });
-
-      const pastSection = document.getElementById("pastSection");
-      const pastList = document.getElementById("pastHoursList");
-      const pastLabel = document.getElementById("pastLabel");
-      if (pastSection && pastList && pastLabel) {
-        if (pastItems.length > 0) {
-          pastSection.style.display = "block";
-          pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-          pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-        } else {
-          pastSection.style.display = "none";
-          pastList.innerHTML = "";
-        }
-      }
-
-      const hoursListEl = document.getElementById("hoursList");
-      if (hoursListEl) {
-        hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
-      }
-
-      const tmOverviewEl = document.getElementById("tomorrowOverview");
-      const tmListEl = document.getElementById("tomorrowHoursList");
-      if (state.tomorrowRows.length > 0) {
-        const tmAnnotated = annotate(state.tomorrowRows);
-        if (tmOverviewEl) {
-          tmOverviewEl.innerHTML = `
-            <div class="tomorrow-title">I morgen</div>
-            <div class="tomorrow-tiers">
-              <div class="tm-tier cheap"><span class="tm-lbl">Lav:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
-              <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
-              <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
-            </div>
-          `;
-        }
-        if (tmListEl) {
-          tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
-        }
-      } else {
-        if (tmOverviewEl) {
-          tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
-        }
-        if (tmListEl) tmListEl.innerHTML = "";
-      }
-
-      const statusEl = document.getElementById("statusMsg");
-      if (statusEl) {
-        const baseText = state.loading
-          ? "Henter priser..."
-          : `Opdateret ${fmtTimeOnly(state.lastUpdatedAt)}`;
-        statusEl.textContent = state.lastError ? `${baseText} · ${state.lastError}` : baseText;
-      }
-
-      if (state.modalOpen && !hasActiveDrafts()) {
-        renderModal();
-      }
-    } catch (err) {
-      console.error("fejl i renderCard:", err);
-    }
-  }
-
-  async function loadPrices(force = false) {
-    const now = new Date();
-    const todayKey = toDayKey(now);
-    const tomorrowDate = addDays(now, 1);
-    const tomorrowKey = toDayKey(tomorrowDate);
-
-    if (!force && state.todayKey === todayKey && state.todayRows.length && state.tomorrowKey === tomorrowKey) {
-      renderCard();
-      return;
-    }
-
-    state.loading = true;
-    state.lastError = "";
-    renderCard();
-
-    try {
-      const [todayRes, tomorrowRes] = await Promise.all([
-        fetchDay(now),
-        fetchDay(tomorrowDate)
-      ]);
-
-      state.todayKey = todayKey;
-      state.tomorrowKey = tomorrowKey;
-      state.todayRows = todayRes.rows;
-      state.tomorrowRows = tomorrowRes.missing ? [] : tomorrowRes.rows;
-      state.lastError = todayRes.error || tomorrowRes.error || "";
-    } catch (err) {
-      state.todayRows = state.todayRows.length ? state.todayRows : fallbackRowsForDate(now);
-      state.lastError = err?.message || "Kunne ikke hente priser";
-    } finally {
-      state.loading = false;
-      state.lastUpdatedAt = new Date();
-      renderCard();
-    }
-  }
-
-  function tickMinute() {
-    const now = new Date();
-    const minuteKey = `${toDayKey(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    if (minuteKey !== state.lastMinuteKey) {
-      state.lastMinuteKey = minuteKey;
-      renderCard();
-    }
-    if (toDayKey(now) !== state.todayKey) {
-      loadPrices(true);
-    }
-  }
-
-  window.samlTogglePower = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const box = document.getElementById("powerBox");
-    const btn = document.getElementById("openBtn");
-    if (!box || !btn) return;
-    const isOpen = box.classList.toggle("is-open");
-    btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
-    if (window.samlSelectBox) window.samlSelectBox(box);
-  };
-
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
-  };
-
-  window.samlLoadPrices = loadPrices;
-
-  function init() {
-    if (state.initialized) return;
-    state.initialized = true;
-
-    loadPrices(true);
-    initCloudSync();
-    window.addEventListener("load", initCloudSync, { once: true });
-    setInterval(tickMinute, 15 * 1000);
-    setInterval(() => loadPrices(false), REFRESH_INTERVAL_MS);
-
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) {
-        tickMinute();
-        loadPrices(false);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-})();
+        if (!Number.isFinite(
