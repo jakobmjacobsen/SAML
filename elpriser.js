@@ -1325,19 +1325,8 @@
 
       const tmOverviewEl = document.getElementById("tomorrowOverview");
       if (tmOverviewEl) {
-        if (hasTomorrow) {
-          const tmAnnotated = annotate(state.tomorrowRows);
-          tmOverviewEl.innerHTML = `
-            <div class="tomorrow-title">I morgen</div>
-            <div class="tomorrow-tiers">
-              <div class="tm-tier cheap"><span class="tm-lbl">Lav:</span> ${rangeText(tmAnnotated.cheap)} (${intervalsText(tmAnnotated.cheap)})</div>
-              <div class="tm-tier mid"><span class="tm-lbl">Mellem:</span> ${rangeText(tmAnnotated.mid)} (${intervalsText(tmAnnotated.mid)})</div>
-              <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
-            </div>
-          `;
-        } else {
-          tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
-        }
+        tmOverviewEl.style.display = "none";
+        tmOverviewEl.innerHTML = "";
       }
 
       bindClockInteractions(card);
