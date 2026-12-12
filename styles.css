@@ -1953,6 +1953,13 @@ textarea {
   min-width: 0;
 }
 
+.board-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
 .board-check-label {
   display: flex;
   align-items: center;
