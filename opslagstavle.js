@@ -1,4 +1,4 @@
-// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, redigering, fremhævning i top & private noter)
+// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, redigering, træk-og-slip, fremhævning & private noter)
 (() => {
   "use strict";
 
@@ -12,6 +12,8 @@
   let unsubscribeTheme = null;
   let isApplyingRemote = false;
   let lastStatus = "";
+  let pointerDragState = null;
+  let suppressNextClickUntil = 0;
 
   function checkStorage() {
     try {
@@ -143,7 +145,7 @@
     };
   }
 
-  function normalizeItem(raw) {
+  function normalizeItem(raw, index = 0) {
     if (!raw || typeof raw !== "object") return null;
     const text = String(raw.text || "").trim();
     if (!text) return null;
@@ -163,7 +165,8 @@
       privateOwnerKey,
       ownerKey,
       ownerName: String(raw.ownerName || "").trim(),
-      createdAt: Number(raw.createdAt) || Date.now()
+      createdAt: Number(raw.createdAt) || Date.now(),
+      sortOrder: Number.isFinite(Number(raw.sortOrder)) ? Number(raw.sortOrder) : index
     };
   }
 
@@ -181,8 +184,18 @@
       .sort((a, b) => {
         if (a.done !== b.done) return a.done ? 1 : -1;
         if (!a.done && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
         return b.createdAt - a.createdAt;
       });
+  }
+
+  function isSameGroup(a, b) {
+    if (!a || !b) return false;
+    if (Boolean(a.done) !== Boolean(b.done)) return false;
+    if (!a.done) {
+      return Boolean(a.pinned) === Boolean(b.pinned);
+    }
+    return true;
   }
 
   function loadItems() {
@@ -191,7 +204,7 @@
       const raw = window.localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return memoryItems.slice();
-      const clean = parsed.map(normalizeItem).filter(Boolean);
+      const clean = parsed.map((item, idx) => normalizeItem(item, idx)).filter(Boolean);
       memoryItems = clean.slice();
       return clean;
     } catch {
@@ -202,7 +215,7 @@
 
   function saveItems(items, options = {}) {
     const normalized = (Array.isArray(items) ? items : [])
-      .map(normalizeItem)
+      .map((item, idx) => normalizeItem(item, idx))
       .filter(Boolean);
     memoryItems = normalized.slice();
 
@@ -238,6 +251,83 @@
         input.setSelectionRange(len, len);
       } catch {}
     }
+  }
+
+  function moveNoteInVisibleOrder(sourceId, targetId) {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+
+    const allItems = loadItems();
+    const sourceItem = allItems.find((x) => x.id === sourceId);
+    const targetItem = allItems.find((x) => x.id === targetId);
+    if (!sourceItem || !targetItem) return;
+
+    // Fremhævede forbliver øverst: må kun flyttes mellem fremhævede, og ikke-fremhævede kun mellem ikke-fremhævede
+    if (!isSameGroup(sourceItem, targetItem)) {
+      return;
+    }
+
+    const groupItems = getSortedVisibleItems(allItems).filter((x) => isSameGroup(x, sourceItem));
+    const fromIdx = groupItems.findIndex((x) => x.id === sourceId);
+    const toIdx = groupItems.findIndex((x) => x.id === targetId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+
+    const reordered = groupItems.slice();
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    const baseOrders = groupItems.map((x) => x.sortOrder);
+    const orderMap = new Map();
+    reordered.forEach((item, i) => {
+      orderMap.set(item.id, baseOrders[i]);
+    });
+
+    const nextItems = allItems.map((item) =>
+      orderMap.has(item.id) ? { ...item, sortOrder: orderMap.get(item.id) } : item
+    );
+
+    saveItems(nextItems);
+    render(`Flyttede "${moved.text}"`);
+  }
+
+  function clearDragHighlights() {
+    const listEl = document.getElementById("boardList");
+    if (listEl) {
+      listEl.querySelectorAll(".board-drag-target").forEach((el) => el.classList.remove("board-drag-target"));
+      listEl.querySelectorAll(".board-drag-source").forEach((el) => el.classList.remove("board-drag-source"));
+    }
+    if (pointerDragState && pointerDragState.ghostEl) {
+      pointerDragState.ghostEl.remove();
+    }
+    pointerDragState = null;
+  }
+
+  function findNoteRowAtPoint(clientX, clientY) {
+    const listEl = document.getElementById("boardList");
+    if (!listEl) return null;
+    const rows = listEl.querySelectorAll("[data-note-id]");
+    for (const row of rows) {
+      const rect = row.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  function createDragGhost(label, clientX, clientY) {
+    const ghost = document.createElement("div");
+    ghost.className = "board-drag-ghost";
+    ghost.textContent = label;
+    ghost.style.left = `${clientX}px`;
+    ghost.style.top = `${clientY}px`;
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function updateDragGhostPosition(ghostEl, clientX, clientY) {
+    if (!ghostEl) return;
+    ghostEl.style.left = `${clientX}px`;
+    ghostEl.style.top = `${clientY}px`;
   }
 
   function render(statusOverride) {
@@ -352,6 +442,13 @@
           `
           : `
             <div class="board-item-top">
+              <button
+                type="button"
+                class="board-drag-handle"
+                data-drag-source="${escapeHtml(item.id)}"
+                title="Træk for at ændre rækkefølge"
+                aria-label="Træk note ${escapeHtml(item.text)}"
+              >☰</button>
               <label class="board-check-label">
                 <input
                   type="checkbox"
@@ -409,6 +506,11 @@
 
     const meta = getActiveUserMeta();
     const items = loadItems();
+    const minSortOrder = items.reduce(
+      (min, x) => Math.min(min, Number.isFinite(Number(x.sortOrder)) ? Number(x.sortOrder) : 0),
+      0
+    );
+
     items.unshift({
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       text,
@@ -418,7 +520,8 @@
       privateOwnerKey: "",
       ownerKey: meta.ownerKey,
       ownerName: meta.ownerName,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      sortOrder: minSortOrder - 1
     });
 
     const ok = saveItems(items);
@@ -528,11 +631,91 @@
     render("Krydsede noter ryddet");
   };
 
+  function bindPointerDrag(listEl) {
+    listEl.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === "mouse") return;
+      const target = ev.target instanceof Element ? ev.target : null;
+      const handle = target ? target.closest("[data-drag-source]") : null;
+      if (!handle) return;
+
+      const sourceId = handle.getAttribute("data-drag-source") || "";
+      const sourceItem = loadItems().find((x) => x.id === sourceId);
+      if (!sourceId || !sourceItem) return;
+
+      ev.preventDefault();
+      clearDragHighlights();
+
+      const sourceRow = listEl.querySelector(`[data-note-id="${CSS.escape(sourceId)}"]`);
+      if (sourceRow) {
+        sourceRow.classList.add("board-drag-source");
+      }
+
+      pointerDragState = {
+        pointerId: ev.pointerId,
+        sourceId,
+        targetId: null,
+        ghostEl: createDragGhost(sourceItem.text, ev.clientX, ev.clientY)
+      };
+
+      try {
+        handle.setPointerCapture(ev.pointerId);
+      } catch {}
+    });
+
+    listEl.addEventListener("pointermove", (ev) => {
+      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
+      ev.preventDefault();
+      updateDragGhostPosition(pointerDragState.ghostEl, ev.clientX, ev.clientY);
+
+      const allItems = loadItems();
+      const sourceItem = allItems.find((x) => x.id === pointerDragState.sourceId);
+      const overRow = findNoteRowAtPoint(ev.clientX, ev.clientY);
+      const candidateId = overRow ? overRow.getAttribute("data-note-id") : null;
+      const targetItem = candidateId ? allItems.find((x) => x.id === candidateId) : null;
+
+      const validTarget =
+        Boolean(candidateId && targetItem && sourceItem) &&
+        candidateId !== pointerDragState.sourceId &&
+        isSameGroup(sourceItem, targetItem);
+
+      listEl.querySelectorAll(".board-drag-target").forEach((el) => el.classList.remove("board-drag-target"));
+      if (validTarget && overRow) {
+        overRow.classList.add("board-drag-target");
+        pointerDragState.targetId = candidateId;
+      } else {
+        pointerDragState.targetId = null;
+      }
+    });
+
+    function finishPointerDrag(ev) {
+      if (!pointerDragState || ev.pointerId !== pointerDragState.pointerId) return;
+      ev.preventDefault();
+
+      const sourceId = pointerDragState.sourceId;
+      const overRow = findNoteRowAtPoint(ev.clientX, ev.clientY);
+      const targetId =
+        (overRow ? overRow.getAttribute("data-note-id") : null) || pointerDragState.targetId;
+
+      suppressNextClickUntil = Date.now() + 250;
+      clearDragHighlights();
+
+      if (sourceId && targetId && sourceId !== targetId) {
+        moveNoteInVisibleOrder(sourceId, targetId);
+      }
+    }
+
+    listEl.addEventListener("pointerup", finishPointerDrag);
+    listEl.addEventListener("pointercancel", finishPointerDrag);
+  }
+
   function bindListEvents() {
     const listEl = document.getElementById("boardList");
     if (!listEl) return;
 
+    bindPointerDrag(listEl);
+
     listEl.addEventListener("change", (ev) => {
+      if (Date.now() < suppressNextClickUntil) return;
       const target = ev.target instanceof Element ? ev.target : null;
       if (!target || target.getAttribute("data-action") !== "toggle-done") return;
       const row = target.closest("[data-note-id]");
@@ -543,6 +726,7 @@
     });
 
     listEl.addEventListener("click", (ev) => {
+      if (Date.now() < suppressNextClickUntil) return;
       const actionEl =
         ev.target instanceof Element ? ev.target.closest("[data-action]") : null;
       if (!actionEl) return;
