@@ -608,8 +608,8 @@
 
   function pointerTrianglePoints(cx, cy, rTip, rBase, angleDeg) {
     const tip = polarToCartesian(cx, cy, rTip, angleDeg);
-    const left = polarToCartesian(cx, cy, rBase, angleDeg - 4.5);
-    const right = polarToCartesian(cx, cy, rBase, angleDeg + 4.5);
+    const left = polarToCartesian(cx, cy, rBase, angleDeg - 4.2);
+    const right = polarToCartesian(cx, cy, rBase, angleDeg + 4.2);
     return `${tip.x.toFixed(2)},${tip.y.toFixed(2)} ${left.x.toFixed(2)},${left.y.toFixed(2)} ${right.x.toFixed(2)},${right.y.toFixed(2)}`;
   }
 
@@ -617,7 +617,7 @@
     const cx = 140;
     const cy = 140;
     const rOuter = 104;
-    const rInner = 60;
+    const rInner = 61;
     const rTickLabel = 123;
     const stepDeg = 360 / 24;
 
@@ -643,8 +643,8 @@
     const tickLabels = [];
 
     for (let h = 0; h < 24; h++) {
-      const startDeg = h * stepDeg + 1.1;
-      const endDeg = (h + 1) * stepDeg - 1.1;
+      const startDeg = h * stepDeg + 1.25;
+      const endDeg = (h + 1) * stepDeg - 1.25;
       const midDeg = h * stepDeg + stepDeg / 2;
       const row = byHour.get(h) || null;
       const tier = row?.tier || "mid";
@@ -680,7 +680,7 @@
 
     const pointerHour = isToday ? nowHour : activeHour;
     const pointerMidDeg = pointerHour * stepDeg + stepDeg / 2;
-    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 9, pointerMidDeg);
+    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 8.5, pointerMidDeg);
 
     const focusRow = byHour.get(activeHour) || currentRow || items[0] || null;
     const focusTier = focusRow?.tier || "mid";
@@ -692,7 +692,25 @@
     return `
       <div class="price-clock-wrap">
         <svg class="price-clock-svg" viewBox="0 0 280 280" aria-label="24-timers elprisur">
+          <defs>
+            <radialGradient id="clockCenterGlowCheap" cx="50%" cy="50%" r="65%">
+              <stop offset="0%" stop-color="rgba(46, 229, 157, 0.24)" />
+              <stop offset="72%" stop-color="rgba(46, 229, 157, 0.08)" />
+              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            </radialGradient>
+            <radialGradient id="clockCenterGlowMid" cx="50%" cy="50%" r="65%">
+              <stop offset="0%" stop-color="rgba(255, 209, 102, 0.24)" />
+              <stop offset="72%" stop-color="rgba(255, 209, 102, 0.08)" />
+              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            </radialGradient>
+            <radialGradient id="clockCenterGlowHigh" cx="50%" cy="50%" r="65%">
+              <stop offset="0%" stop-color="rgba(255, 92, 119, 0.26)" />
+              <stop offset="72%" stop-color="rgba(255, 92, 119, 0.09)" />
+              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            </radialGradient>
+          </defs>
           <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}"></circle>
+          <circle class="clock-inner-ring" cx="${cx}" cy="${cy}" r="${rInner - 1}"></circle>
           ${sectors.join("")}
           <polygon class="clock-pointer" points="${pointerPts}"></polygon>
           ${tickLabels.join("")}
