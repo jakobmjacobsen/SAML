@@ -840,24 +840,48 @@ textarea {
   opacity: 1;
 }
 
+/* Hele midten af urskiven lyser op med samme farve & glød som top-kategorierne */
 .clock-center-bg {
-  fill: #0b1020;
-  stroke: rgba(0, 245, 212, 0.35);
-  stroke-width: 1.6;
+  fill: #0d1324;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 2;
+  transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+}
+
+.clock-center-bg.tier-cheap {
+  fill: rgba(46, 229, 157, 0.22);
+  stroke: var(--good);
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 12px rgba(46, 229, 157, 0.42));
+}
+
+.clock-center-bg.tier-mid {
+  fill: rgba(255, 209, 102, 0.22);
+  stroke: var(--mid);
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.42));
+}
+
+.clock-center-bg.tier-high {
+  fill: rgba(255, 92, 119, 0.24);
+  stroke: var(--high);
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 14px rgba(255, 92, 119, 0.48));
 }
 
 .clock-center-span {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  fill: var(--muted);
+  fill: var(--text);
+  opacity: 0.92;
   text-anchor: middle;
   dominant-baseline: central;
   font-variant-numeric: tabular-nums;
 }
 
 .clock-center-price {
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 900;
   fill: var(--text);
   text-anchor: middle;
@@ -875,14 +899,6 @@ textarea {
 
 .clock-center-price.tier-high {
   fill: var(--high);
-}
-
-.clock-center-tag {
-  font-size: 9.5px;
-  font-weight: 800;
-  fill: var(--neon-1);
-  text-anchor: middle;
-  dominant-baseline: central;
 }
 
 .clock-pointer {
