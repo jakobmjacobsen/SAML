@@ -628,8 +628,9 @@
     const stepDeg = 360 / 24;
 
     const currentRow = isToday ? findCurrentRow(items, now) : null;
-    const defaultHour = currentRow
-      ? currentRow.start.getHours()
+    const nowHour = currentRow ? currentRow.start.getHours() : now.getHours();
+    const defaultHour = isToday
+      ? nowHour
       : (items[0]?.start?.getHours() ?? 0);
 
     const activeHour =
@@ -670,7 +671,6 @@
         `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`
       );
 
-      // Vis hver anden time (00, 02, 04 ... 22) på yderkanten plus den valgte/nuværende time, så tallene står rent uden at klumpe
       const showLabel = h % 2 === 0 || isNow || isSelected;
       if (showLabel) {
         const pos = polarToCartesian(cx, cy, rTickLabel, midDeg);
@@ -684,8 +684,9 @@
       }
     }
 
-    const activeMidDeg = activeHour * stepDeg + stepDeg / 2;
-    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 9, activeMidDeg);
+    const pointerHour = isToday ? nowHour : activeHour;
+    const pointerMidDeg = pointerHour * stepDeg + stepDeg / 2;
+    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 9, pointerMidDeg);
 
     const focusRow = byHour.get(activeHour) || currentRow || items[0] || null;
     const focusTier = focusRow?.tier || "mid";
@@ -710,10 +711,6 @@
           <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 1}">${focusPrice}</text>
           <text class="clock-center-tag" x="${cx}" y="${cy + 20}">${focusTag}</text>
         </svg>
-        <div class="price-clock-readout tier-${focusTier}" id="clockReadout">
-          <span>Mellem kl. ${focusSpan}</span>
-          <strong>${focusPrice} · ${tierLabelDa(focusTier)}</strong>
-        </div>
       </div>
     `;
   }
