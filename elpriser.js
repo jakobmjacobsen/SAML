@@ -642,6 +642,7 @@
     });
 
     const sectors = [];
+    const nowSectors = [];
     const tickLabels = [];
 
     for (let h = 0; h < 24; h++) {
@@ -663,9 +664,13 @@
       const spanText = `${pad2(h)}–${pad2((h + 1) % 24)}`;
       const priceText = row ? fmtKr(row.dkk, 2) : "--";
 
-      sectors.push(
-        `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`
-      );
+      const sectorMarkup = `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`;
+
+      if (isNow) {
+        nowSectors.push(sectorMarkup);
+      } else {
+        sectors.push(sectorMarkup);
+      }
 
       // Kun hver 2. time på urskiven (00, 02, 04 ... 22)
       if (h % 2 === 0) {
@@ -710,6 +715,7 @@
             <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}" fill="url(#samlClockBevelGrad)"></circle>
             <circle class="clock-well-ring" cx="${cx}" cy="${cy}" r="${rInner - 1}"></circle>
             ${sectors.join("")}
+            ${nowSectors.join("")}
             <polygon class="clock-pointer" points="${pointerPts}"></polygon>
             ${tickLabels.join("")}
           </svg>
