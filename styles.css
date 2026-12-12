@@ -625,17 +625,9 @@ textarea {
   display: block;
 }
 
-.tomorrow-section {
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid var(--border);
-}
-
+.tomorrow-section,
 .tomorrow-heading {
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: var(--text);
-  margin: 0 0 6px;
+  display: none !important;
 }
 
 .status {
@@ -755,7 +747,7 @@ textarea {
 .clock-sector {
   cursor: pointer;
   touch-action: manipulation;
-  transition: opacity 0.16s ease, filter 0.16s ease;
+  transition: opacity 0.16s ease, filter 0.16s ease, transform 0.16s ease;
 }
 
 .clock-sector.tier-cheap {
@@ -784,28 +776,31 @@ textarea {
   filter: brightness(1.16);
 }
 
+/* Aktuel time stikker en smule ud fra urets midte og lyser op i sin kategori */
+.clock-sector.is-now {
+  opacity: 1;
+  stroke-width: 2.35;
+  transform-box: view-box;
+  transform-origin: 140px 140px;
+  transform: scale(1.045);
+}
+
 .clock-sector.is-now.tier-cheap {
   fill: rgba(46, 229, 157, 0.45);
   stroke: var(--good);
-  stroke-width: 2.2;
-  opacity: 1;
-  filter: drop-shadow(0 0 8px rgba(46, 229, 157, 0.45));
+  filter: drop-shadow(0 0 10px rgba(46, 229, 157, 0.5));
 }
 
 .clock-sector.is-now.tier-mid {
   fill: rgba(255, 209, 102, 0.45);
   stroke: var(--mid);
-  stroke-width: 2.2;
-  opacity: 1;
-  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.45));
+  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.5));
 }
 
 .clock-sector.is-now.tier-high {
   fill: rgba(255, 92, 119, 0.46);
   stroke: var(--high);
-  stroke-width: 2.2;
-  opacity: 1;
-  filter: drop-shadow(0 0 9px rgba(255, 92, 119, 0.5));
+  filter: drop-shadow(0 0 11px rgba(255, 92, 119, 0.55));
 }
 
 .clock-sector.is-selected:not(.is-now) {
