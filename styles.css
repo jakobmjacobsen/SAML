@@ -723,11 +723,10 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px 10px 10px;
+  padding: 12px 10px;
   border-radius: 14px;
   background:
-    radial-gradient(circle at 50% 45%, rgba(0, 245, 212, 0.08), transparent 62%),
+    radial-gradient(circle at 50% 50%, rgba(0, 245, 212, 0.08), transparent 64%),
     linear-gradient(180deg, rgba(20, 27, 48, 0.95), rgba(9, 13, 25, 0.98));
   border: 1px solid rgba(0, 245, 212, 0.2);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
@@ -774,23 +773,44 @@ textarea {
 }
 
 .clock-sector.is-past {
-  opacity: 0.26;
+  opacity: 0.46;
 }
 
 .clock-sector:hover {
   filter: brightness(1.18);
 }
 
-.clock-sector.is-now {
-  stroke: var(--neon-1);
-  stroke-width: 2.5;
-  filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.65));
+/* Samme markante lys omkring aktuel time som i top-kategorierne */
+.clock-sector.is-now.tier-cheap {
+  fill: rgba(46, 229, 157, 0.52);
+  stroke: var(--good);
+  stroke-width: 2.8;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px rgba(46, 229, 157, 0.72));
 }
 
-.clock-sector.is-selected {
+.clock-sector.is-now.tier-mid {
+  fill: rgba(255, 209, 102, 0.52);
+  stroke: var(--mid);
+  stroke-width: 2.8;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.72));
+}
+
+.clock-sector.is-now.tier-high {
+  fill: rgba(255, 92, 119, 0.54);
+  stroke: var(--high);
+  stroke-width: 2.8;
+  opacity: 1;
+  filter: drop-shadow(0 0 12px rgba(255, 92, 119, 0.78));
+}
+
+/* Valgt timefelt (når brugeren klikker en anden time end nu) */
+.clock-sector.is-selected:not(.is-now) {
   stroke: #ffffff;
-  stroke-width: 2.6;
-  filter: brightness(1.24) drop-shadow(0 0 8px rgba(255, 255, 255, 0.35));
+  stroke-width: 2.4;
+  opacity: 1;
+  filter: brightness(1.22);
 }
 
 .clock-hour-label {
@@ -804,17 +824,20 @@ textarea {
 }
 
 .clock-hour-label.is-past {
-  opacity: 0.38;
+  opacity: 0.55;
 }
 
 .clock-hour-label.is-now {
   fill: var(--neon-1);
-  font-size: 10px;
+  font-size: 10.5px;
+  font-weight: 900;
+  opacity: 1;
 }
 
-.clock-hour-label.is-selected {
+.clock-hour-label.is-selected:not(.is-now) {
   fill: #ffffff;
   font-size: 10px;
+  opacity: 1;
 }
 
 .clock-center-bg {
@@ -865,39 +888,6 @@ textarea {
 .clock-pointer {
   fill: var(--neon-1);
   filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.75));
-}
-
-.price-clock-readout {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: rgba(7, 9, 17, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.price-clock-readout.tier-cheap {
-  border-color: var(--cheap-border);
-  background: rgba(46, 229, 157, 0.1);
-  color: var(--good);
-}
-
-.price-clock-readout.tier-mid {
-  border-color: var(--mid-border);
-  background: rgba(255, 209, 102, 0.1);
-  color: var(--mid);
-}
-
-.price-clock-readout.tier-high {
-  border-color: var(--high-border);
-  background: rgba(255, 92, 119, 0.12);
-  color: var(--high);
 }
 
 /* Indkøbsliste-modul */
