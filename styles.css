@@ -747,7 +747,7 @@ textarea {
 .clock-sector {
   cursor: pointer;
   touch-action: manipulation;
-  transition: opacity 0.16s ease, filter 0.16s ease, transform 0.16s ease;
+  transition: opacity 0.16s ease, filter 0.16s ease;
 }
 
 .clock-sector.tier-cheap {
@@ -776,31 +776,34 @@ textarea {
   filter: brightness(1.16);
 }
 
-/* Aktuel time stikker en smule ud fra urets midte og lyser op i sin kategori */
+/* Lysende kant og glød omkring den aktuelle time */
 .clock-sector.is-now {
   opacity: 1;
-  stroke-width: 2.35;
-  transform-box: view-box;
-  transform-origin: 140px 140px;
-  transform: scale(1.045);
+  stroke-width: 3;
 }
 
 .clock-sector.is-now.tier-cheap {
-  fill: rgba(46, 229, 157, 0.45);
+  fill: rgba(46, 229, 157, 0.48);
   stroke: var(--good);
-  filter: drop-shadow(0 0 10px rgba(46, 229, 157, 0.5));
+  filter:
+    drop-shadow(0 0 8px rgba(46, 229, 157, 0.85))
+    drop-shadow(0 0 18px rgba(46, 229, 157, 0.45));
 }
 
 .clock-sector.is-now.tier-mid {
-  fill: rgba(255, 209, 102, 0.45);
+  fill: rgba(255, 209, 102, 0.48);
   stroke: var(--mid);
-  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.5));
+  filter:
+    drop-shadow(0 0 8px rgba(255, 209, 102, 0.85))
+    drop-shadow(0 0 18px rgba(255, 209, 102, 0.45));
 }
 
 .clock-sector.is-now.tier-high {
-  fill: rgba(255, 92, 119, 0.46);
+  fill: rgba(255, 92, 119, 0.5);
   stroke: var(--high);
-  filter: drop-shadow(0 0 11px rgba(255, 92, 119, 0.55));
+  filter:
+    drop-shadow(0 0 9px rgba(255, 92, 119, 0.9))
+    drop-shadow(0 0 20px rgba(255, 92, 119, 0.5));
 }
 
 .clock-sector.is-selected:not(.is-now) {
