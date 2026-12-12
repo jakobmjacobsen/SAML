@@ -645,7 +645,7 @@ textarea {
   margin-top: 8px;
 }
 
-/* 24-timers 3D glas-prisur (#powerBox) */
+/* 24-timers 3D glas-prisur (#powerBox) — skarp tekst uden 3D-sløring på tekst/glaskerne */
 .clock-toolbar {
   display: flex;
   align-items: center;
@@ -711,7 +711,6 @@ textarea {
   box-shadow:
     inset 0 6px 18px rgba(0, 0, 0, 0.65),
     inset 0 -2px 6px rgba(255, 255, 255, 0.04);
-  perspective: 950px;
 }
 
 .price-clock-stage {
@@ -719,9 +718,7 @@ textarea {
   width: min(100%, 284px);
   height: 284px;
   flex: 0 0 284px;
-  transform: rotateX(7deg);
-  transform-style: preserve-3d;
-  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.65));
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.55));
 }
 
 @media (max-width: 360px) {
@@ -847,32 +844,30 @@ textarea {
   filter: drop-shadow(0 2px 5px rgba(0, 245, 212, 0.45));
 }
 
-/* Centreret 3D glas-skive låst midt i uret */
+/* Centreret glaskerne med skarp tekst */
 .clock-glass-core {
   position: absolute;
   top: 50%;
   left: 50%;
   z-index: 2;
-  width: 122px;
-  height: 122px;
+  width: 124px;
+  height: 124px;
   margin: 0;
   border-radius: 50%;
-  transform: translate(-50%, -50%) translateZ(14px);
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   padding: 10px 8px;
   text-align: center;
   overflow: hidden;
-  backdrop-filter: blur(11px) saturate(140%);
-  -webkit-backdrop-filter: blur(11px) saturate(140%);
   pointer-events: none;
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Blød 3D glas-refleks i øverste halvdel */
+/* Blød glas-refleks i øverste halvdel uden at sløre indholdet */
 .clock-glass-core::before {
   content: "";
   position: absolute;
@@ -880,14 +875,14 @@ textarea {
   border-radius: 50%;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.06) 42%,
-    rgba(255, 255, 255, 0) 64%
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 44%,
+    rgba(255, 255, 255, 0) 65%
   );
   pointer-events: none;
 }
 
-/* Indre skyggekant på glasset for 3D-tykkelse */
+/* Indre dybde-skyggekant på glaskernen */
 .clock-glass-core::after {
   content: "";
   position: absolute;
@@ -899,30 +894,30 @@ textarea {
 }
 
 .clock-glass-core.tier-cheap {
-  background: radial-gradient(circle at 50% 35%, rgba(46, 229, 157, 0.3), rgba(12, 18, 32, 0.86) 76%);
+  background: radial-gradient(circle at 50% 35%, rgba(46, 229, 157, 0.22), #0b111e 76%);
   border: 2px solid rgba(46, 229, 157, 0.85);
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.65),
-    0 0 20px rgba(46, 229, 157, 0.36),
-    inset 0 2px 2px rgba(255, 255, 255, 0.28);
+    0 0 18px rgba(46, 229, 157, 0.32),
+    inset 0 2px 2px rgba(255, 255, 255, 0.22);
 }
 
 .clock-glass-core.tier-mid {
-  background: radial-gradient(circle at 50% 35%, rgba(255, 209, 102, 0.3), rgba(12, 18, 32, 0.86) 76%);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 209, 102, 0.22), #0b111e 76%);
   border: 2px solid rgba(255, 209, 102, 0.85);
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.65),
-    0 0 20px rgba(255, 209, 102, 0.36),
-    inset 0 2px 2px rgba(255, 255, 255, 0.28);
+    0 0 18px rgba(255, 209, 102, 0.32),
+    inset 0 2px 2px rgba(255, 255, 255, 0.22);
 }
 
 .clock-glass-core.tier-high {
-  background: radial-gradient(circle at 50% 35%, rgba(255, 92, 119, 0.32), rgba(12, 18, 32, 0.86) 76%);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 92, 119, 0.24), #0b111e 76%);
   border: 2px solid rgba(255, 92, 119, 0.88);
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.7),
-    0 0 22px rgba(255, 92, 119, 0.42),
-    inset 0 2px 2px rgba(255, 255, 255, 0.28);
+    0 10px 24px rgba(0, 0, 0, 0.68),
+    0 0 20px rgba(255, 92, 119, 0.36),
+    inset 0 2px 2px rgba(255, 255, 255, 0.22);
 }
 
 .clock-center-span,
@@ -940,57 +935,55 @@ textarea {
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.04em;
-  color: rgba(243, 246, 255, 0.86);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  color: rgba(243, 246, 255, 0.9);
 }
 
 .clock-center-price {
   font-size: 1.04rem;
   font-weight: 900;
-  line-height: 1.12;
+  line-height: 1.15;
 }
 
 .clock-glass-core.tier-cheap .clock-center-price {
   color: var(--good);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 12px rgba(46, 229, 157, 0.42);
 }
 
 .clock-glass-core.tier-mid .clock-center-price {
   color: var(--mid);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 209, 102, 0.42);
 }
 
 .clock-glass-core.tier-high .clock-center-price {
   color: var(--high);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 14px rgba(255, 92, 119, 0.48);
 }
 
+/* Knap midt under prisen i urskiven — samme pill-stil som resten af appen */
 .clock-glass-now-btn {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
   z-index: 3;
-  margin-top: 3px;
-  padding: 2px 8px;
+  margin-top: 4px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 245, 212, 0.52);
-  background: rgba(7, 10, 20, 0.72);
-  color: var(--neon-1);
-  font-size: 0.63rem;
+  border: 1.5px solid rgba(123, 97, 255, 0.75);
+  background: #231e46;
+  color: #f3f6ff;
+  font-size: 0.68rem;
   font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
   cursor: pointer;
   touch-action: manipulation;
   pointer-events: auto;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 
 .clock-glass-now-btn:hover,
 .clock-glass-now-btn:active {
   border-color: var(--neon-1);
-  background: rgba(0, 245, 212, 0.2);
+  background: #2c2558;
+  color: var(--neon-1);
   transform: translateY(-1px);
 }
 
