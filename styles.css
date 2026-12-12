@@ -622,70 +622,7 @@ textarea {
 }
 
 .hours-list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-
-@media (max-width: 380px) {
-  .hours-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.hour-item {
-  background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
-  padding: 6px 7px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.hour-item.is-past {
-  opacity: 0.65;
-}
-
-.hour-item.is-now {
-  border-width: 1.5px;
-  border-color: var(--neon-1);
-  box-shadow: 0 0 10px rgba(0, 245, 212, 0.28);
-  opacity: 1;
-}
-
-.hour-item.tier-cheap {
-  border-color: var(--cheap-border);
-  background: var(--cheap-bg);
-}
-
-.hour-item.tier-mid {
-  border-color: var(--mid-border);
-  background: var(--mid-bg);
-}
-
-.hour-item.tier-high {
-  border-color: var(--high-border);
-  background: var(--high-bg);
-}
-
-.hour-item.is-now.tier-cheap {
-  border-color: var(--good);
-}
-
-.hour-item.is-now.tier-mid {
-  border-color: var(--mid);
-}
-
-.hour-item.is-now.tier-high {
-  border-color: var(--high);
+  display: block;
 }
 
 .tomorrow-section {
@@ -708,65 +645,108 @@ textarea {
   margin-top: 8px;
 }
 
-/* 24-timers elpris-ur (#powerBox) */
+/* 24-timers neon-prisur (#powerBox) */
+.clock-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
 .clock-day-switch {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(7, 9, 17, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .clock-day-btn {
   appearance: none;
   -webkit-appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--surface-2);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: 7px;
   padding: 4px 10px;
   font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.clock-day-btn:hover:not(:disabled),
+.clock-day-btn:active:not(:disabled) {
+  color: var(--text);
+}
+
+.clock-day-btn.is-active {
+  border-color: rgba(0, 245, 212, 0.55);
+  background: rgba(0, 245, 212, 0.16);
+  color: var(--neon-1);
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.22);
+}
+
+.clock-day-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.clock-now-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid rgba(123, 97, 255, 0.42);
+  background: rgba(123, 97, 255, 0.14);
+  color: #d4cbff;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 0.7rem;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.clock-day-btn:hover:not(:disabled),
-.clock-day-btn:active:not(:disabled) {
-  border-color: rgba(0, 245, 212, 0.45);
-  color: var(--text);
-}
-
-.clock-day-btn.is-active {
-  border-color: rgba(0, 245, 212, 0.55);
-  background: rgba(0, 245, 212, 0.15);
+.clock-now-btn:hover,
+.clock-now-btn:active {
+  border-color: var(--neon-1);
+  background: rgba(0, 245, 212, 0.16);
   color: var(--neon-1);
-}
-
-.clock-day-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .price-clock-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px 8px 6px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  gap: 10px;
+  padding: 12px 10px 10px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(0, 245, 212, 0.08), transparent 62%),
+    linear-gradient(180deg, rgba(20, 27, 48, 0.95), rgba(9, 13, 25, 0.98));
+  border: 1px solid rgba(0, 245, 212, 0.2);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
 }
 
 .price-clock-svg {
   width: 100%;
-  max-width: 296px;
+  max-width: 316px;
   height: auto;
   display: block;
   overflow: visible;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.clock-outer-ring {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 1;
 }
 
 .clock-sector {
@@ -776,43 +756,47 @@ textarea {
 }
 
 .clock-sector.tier-cheap {
-  fill: rgba(46, 229, 157, 0.22);
-  stroke: rgba(46, 229, 157, 0.65);
-  stroke-width: 1.2;
+  fill: rgba(46, 229, 157, 0.36);
+  stroke: rgba(46, 229, 157, 0.85);
+  stroke-width: 1.25;
 }
 
 .clock-sector.tier-mid {
-  fill: rgba(255, 209, 102, 0.22);
-  stroke: rgba(255, 209, 102, 0.65);
-  stroke-width: 1.2;
+  fill: rgba(255, 209, 102, 0.34);
+  stroke: rgba(255, 209, 102, 0.85);
+  stroke-width: 1.25;
 }
 
 .clock-sector.tier-high {
-  fill: rgba(255, 92, 119, 0.24);
-  stroke: rgba(255, 92, 119, 0.68);
-  stroke-width: 1.2;
+  fill: rgba(255, 92, 119, 0.38);
+  stroke: rgba(255, 92, 119, 0.88);
+  stroke-width: 1.25;
 }
 
 .clock-sector.is-past {
-  opacity: 0.34;
+  opacity: 0.26;
+}
+
+.clock-sector:hover {
+  filter: brightness(1.18);
 }
 
 .clock-sector.is-now {
   stroke: var(--neon-1);
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.45));
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.65));
 }
 
 .clock-sector.is-selected {
   stroke: #ffffff;
-  stroke-width: 2.4;
-  filter: brightness(1.2);
+  stroke-width: 2.6;
+  filter: brightness(1.24) drop-shadow(0 0 8px rgba(255, 255, 255, 0.35));
 }
 
 .clock-hour-label {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
-  fill: var(--text);
+  fill: #e8eefc;
   text-anchor: middle;
   dominant-baseline: central;
   pointer-events: none;
@@ -820,22 +804,29 @@ textarea {
 }
 
 .clock-hour-label.is-past {
-  opacity: 0.45;
+  opacity: 0.38;
 }
 
 .clock-hour-label.is-now {
   fill: var(--neon-1);
+  font-size: 10px;
+}
+
+.clock-hour-label.is-selected {
+  fill: #ffffff;
+  font-size: 10px;
 }
 
 .clock-center-bg {
-  fill: var(--surface);
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 1.4;
+  fill: #0b1020;
+  stroke: rgba(0, 245, 212, 0.35);
+  stroke-width: 1.6;
 }
 
 .clock-center-span {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   fill: var(--muted);
   text-anchor: middle;
   dominant-baseline: central;
@@ -843,7 +834,7 @@ textarea {
 }
 
 .clock-center-price {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   fill: var(--text);
   text-anchor: middle;
@@ -871,33 +862,41 @@ textarea {
   dominant-baseline: central;
 }
 
+.clock-pointer {
+  fill: var(--neon-1);
+  filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.75));
+}
+
 .price-clock-readout {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 9px;
-  border-radius: 9px;
-  background: rgba(7, 9, 17, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.74rem;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(7, 9, 17, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .price-clock-readout.tier-cheap {
   border-color: var(--cheap-border);
+  background: rgba(46, 229, 157, 0.1);
   color: var(--good);
 }
 
 .price-clock-readout.tier-mid {
   border-color: var(--mid-border);
+  background: rgba(255, 209, 102, 0.1);
   color: var(--mid);
 }
 
 .price-clock-readout.tier-high {
   border-color: var(--high-border);
+  background: rgba(255, 92, 119, 0.12);
   color: var(--high);
 }
 
