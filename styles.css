@@ -85,8 +85,7 @@ textarea {
 .meal-insp-add-btn,
 .board-add-btn,
 .board-mini-btn,
-.board-clear-btn,
-.board-drag-handle {
+.board-clear-btn {
   appearance: none;
   -webkit-appearance: none;
   touch-action: manipulation;
@@ -191,18 +190,17 @@ textarea {
 
 .module.is-collapsed .module-body,
 .module.is-collapsed .collapse-hide,
-.order-controls,
-.move-btn,
 #powerBox .module-heading-inline .badge,
 #powerBox #nowCard {
   display: none;
 }
 
-/* Træk-og-slip */
+/* Samlet træk-og-slip på tværs af moduler, madplan og opslagstavle */
 .box-drag-handle,
 .meal-drag-handle,
 .board-drag-handle {
   appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -633,11 +631,6 @@ textarea {
 
 .hours-list {
   display: block;
-}
-
-.tomorrow-section,
-.tomorrow-heading {
-  display: none !important;
 }
 
 .status {
@@ -1964,11 +1957,12 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
   width: 100%;
 }
 
 .board-edit-row .board-input {
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
   padding: 6px 9px;
   font-size: 0.78rem;
