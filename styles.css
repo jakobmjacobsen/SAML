@@ -85,7 +85,8 @@ textarea {
 .meal-insp-add-btn,
 .board-add-btn,
 .board-mini-btn,
-.board-clear-btn {
+.board-clear-btn,
+.board-drag-handle {
   appearance: none;
   -webkit-appearance: none;
   touch-action: manipulation;
@@ -199,7 +200,8 @@ textarea {
 
 /* Træk-og-slip */
 .box-drag-handle,
-.meal-drag-handle {
+.meal-drag-handle,
+.board-drag-handle {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -222,7 +224,9 @@ textarea {
 .box-drag-handle:hover,
 .box-drag-handle:active,
 .meal-drag-handle:hover,
-.meal-drag-handle:active {
+.meal-drag-handle:active,
+.board-drag-handle:hover,
+.board-drag-handle:active {
   color: var(--neon-1);
   border-color: rgba(0, 245, 212, 0.48);
   background: rgba(0, 245, 212, 0.12);
@@ -230,19 +234,22 @@ textarea {
 }
 
 .box-drag-source,
-.meal-drag-source {
+.meal-drag-source,
+.board-drag-source {
   opacity: 0.55;
   border-style: dashed !important;
 }
 
 .box-drag-target,
-.meal-drag-target {
+.meal-drag-target,
+.board-drag-target {
   border: 2px solid var(--neon-1) !important;
   background: rgba(0, 245, 212, 0.14) !important;
   box-shadow: 0 0 16px rgba(0, 245, 212, 0.42), inset 0 0 10px rgba(0, 245, 212, 0.16) !important;
 }
 
-.meal-drag-ghost {
+.meal-drag-ghost,
+.board-drag-ghost {
   position: fixed;
   z-index: 9999;
   pointer-events: none;
@@ -1958,6 +1965,13 @@ textarea {
   align-items: center;
   gap: 6px;
   width: 100%;
+}
+
+.board-edit-row .board-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px;
+  font-size: 0.78rem;
 }
 
 .board-check-label {
