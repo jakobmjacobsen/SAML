@@ -708,6 +708,199 @@ textarea {
   margin-top: 8px;
 }
 
+/* 24-timers elpris-ur (#powerBox) */
+.clock-day-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.clock-day-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.clock-day-btn:hover:not(:disabled),
+.clock-day-btn:active:not(:disabled) {
+  border-color: rgba(0, 245, 212, 0.45);
+  color: var(--text);
+}
+
+.clock-day-btn.is-active {
+  border-color: rgba(0, 245, 212, 0.55);
+  background: rgba(0, 245, 212, 0.15);
+  color: var(--neon-1);
+}
+
+.clock-day-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.price-clock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 6px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.price-clock-svg {
+  width: 100%;
+  max-width: 296px;
+  height: auto;
+  display: block;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.clock-sector {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+
+.clock-sector.tier-cheap {
+  fill: rgba(46, 229, 157, 0.22);
+  stroke: rgba(46, 229, 157, 0.65);
+  stroke-width: 1.2;
+}
+
+.clock-sector.tier-mid {
+  fill: rgba(255, 209, 102, 0.22);
+  stroke: rgba(255, 209, 102, 0.65);
+  stroke-width: 1.2;
+}
+
+.clock-sector.tier-high {
+  fill: rgba(255, 92, 119, 0.24);
+  stroke: rgba(255, 92, 119, 0.68);
+  stroke-width: 1.2;
+}
+
+.clock-sector.is-past {
+  opacity: 0.34;
+}
+
+.clock-sector.is-now {
+  stroke: var(--neon-1);
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.45));
+}
+
+.clock-sector.is-selected {
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  filter: brightness(1.2);
+}
+
+.clock-hour-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-hour-label.is-past {
+  opacity: 0.45;
+}
+
+.clock-hour-label.is-now {
+  fill: var(--neon-1);
+}
+
+.clock-center-bg {
+  fill: var(--surface);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1.4;
+}
+
+.clock-center-span {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--muted);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-center-price {
+  font-size: 15px;
+  font-weight: 900;
+  fill: var(--text);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-center-price.tier-cheap {
+  fill: var(--good);
+}
+
+.clock-center-price.tier-mid {
+  fill: var(--mid);
+}
+
+.clock-center-price.tier-high {
+  fill: var(--high);
+}
+
+.clock-center-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  fill: var(--neon-1);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.price-clock-readout {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(7, 9, 17, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.price-clock-readout.tier-cheap {
+  border-color: var(--cheap-border);
+  color: var(--good);
+}
+
+.price-clock-readout.tier-mid {
+  border-color: var(--mid-border);
+  color: var(--mid);
+}
+
+.price-clock-readout.tier-high {
+  border-color: var(--high-border);
+  color: var(--high);
+}
+
 /* Indkøbsliste-modul */
 .shop-form {
   display: flex;
