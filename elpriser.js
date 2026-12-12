@@ -641,6 +641,7 @@
 
     const sectors = [];
     const tickLabels = [];
+    const subTicks = [];
 
     for (let h = 0; h < 24; h++) {
       const startDeg = h * stepDeg + 1.25;
@@ -663,6 +664,12 @@
 
       sectors.push(
         `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`
+      );
+
+      const tInner = polarToCartesian(cx, cy, rOuter + 1.5, h * stepDeg);
+      const tOuter = polarToCartesian(cx, cy, rOuter + 4.5, h * stepDeg);
+      subTicks.push(
+        `<line class="clock-subtick" x1="${tInner.x.toFixed(1)}" y1="${tInner.y.toFixed(1)}" x2="${tOuter.x.toFixed(1)}" y2="${tOuter.y.toFixed(1)}"></line>`
       );
 
       const showLabel = h % 2 === 0 || isNow || isSelected;
@@ -693,30 +700,31 @@
       <div class="price-clock-wrap">
         <svg class="price-clock-svg" viewBox="0 0 280 280" aria-label="24-timers elprisur">
           <defs>
-            <radialGradient id="clockCenterGlowCheap" cx="50%" cy="50%" r="65%">
-              <stop offset="0%" stop-color="rgba(46, 229, 157, 0.24)" />
-              <stop offset="72%" stop-color="rgba(46, 229, 157, 0.08)" />
-              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            <radialGradient id="clockCenterGlowCheap" cx="50%" cy="46%" r="68%">
+              <stop offset="0%" stop-color="rgba(46, 229, 157, 0.34)" />
+              <stop offset="62%" stop-color="rgba(46, 229, 157, 0.14)" />
+              <stop offset="100%" stop-color="rgba(10, 17, 32, 0.96)" />
             </radialGradient>
-            <radialGradient id="clockCenterGlowMid" cx="50%" cy="50%" r="65%">
-              <stop offset="0%" stop-color="rgba(255, 209, 102, 0.24)" />
-              <stop offset="72%" stop-color="rgba(255, 209, 102, 0.08)" />
-              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            <radialGradient id="clockCenterGlowMid" cx="50%" cy="46%" r="68%">
+              <stop offset="0%" stop-color="rgba(255, 209, 102, 0.34)" />
+              <stop offset="62%" stop-color="rgba(255, 209, 102, 0.14)" />
+              <stop offset="100%" stop-color="rgba(10, 17, 32, 0.96)" />
             </radialGradient>
-            <radialGradient id="clockCenterGlowHigh" cx="50%" cy="50%" r="65%">
-              <stop offset="0%" stop-color="rgba(255, 92, 119, 0.26)" />
-              <stop offset="72%" stop-color="rgba(255, 92, 119, 0.09)" />
-              <stop offset="100%" stop-color="rgba(9, 14, 29, 0.96)" />
+            <radialGradient id="clockCenterGlowHigh" cx="50%" cy="46%" r="68%">
+              <stop offset="0%" stop-color="rgba(255, 92, 119, 0.38)" />
+              <stop offset="62%" stop-color="rgba(255, 92, 119, 0.16)" />
+              <stop offset="100%" stop-color="rgba(10, 17, 32, 0.96)" />
             </radialGradient>
           </defs>
           <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}"></circle>
-          <circle class="clock-inner-ring" cx="${cx}" cy="${cy}" r="${rInner - 1}"></circle>
+          ${subTicks.join("")}
           ${sectors.join("")}
           <polygon class="clock-pointer" points="${pointerPts}"></polygon>
           ${tickLabels.join("")}
-          <circle class="clock-center-bg tier-${focusTier}" cx="${cx}" cy="${cy}" r="${rInner - 4}"></circle>
-          <text class="clock-center-span" x="${cx}" y="${cy - 10}">${focusSpan}</text>
-          <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 11}">${focusPrice}</text>
+          <circle class="clock-center-bg tier-${focusTier}" cx="${cx}" cy="${cy}" r="${rInner - 3.5}"></circle>
+          <circle class="clock-center-halo tier-${focusTier}" cx="${cx}" cy="${cy}" r="${rInner - 7.5}"></circle>
+          <text class="clock-center-span" x="${cx}" y="${cy - 10.5}">${focusSpan}</text>
+          <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 10.5}">${focusPrice}</text>
         </svg>
       </div>
     `;
