@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, 3D glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -608,8 +608,8 @@
 
   function pointerTrianglePoints(cx, cy, rTip, rBase, angleDeg) {
     const tip = polarToCartesian(cx, cy, rTip, angleDeg);
-    const left = polarToCartesian(cx, cy, rBase, angleDeg - 4);
-    const right = polarToCartesian(cx, cy, rBase, angleDeg + 4);
+    const left = polarToCartesian(cx, cy, rBase, angleDeg - 4.2);
+    const right = polarToCartesian(cx, cy, rBase, angleDeg + 4.2);
     return `${tip.x.toFixed(2)},${tip.y.toFixed(2)} ${left.x.toFixed(2)},${left.y.toFixed(2)} ${right.x.toFixed(2)},${right.y.toFixed(2)}`;
   }
 
@@ -617,7 +617,7 @@
     const cx = 140;
     const cy = 140;
     const rOuter = 104;
-    const rInner = 61;
+    const rInner = 60;
     const rTickLabel = 123;
     const stepDeg = 360 / 24;
 
@@ -680,7 +680,7 @@
 
     const pointerHour = isToday ? nowHour : activeHour;
     const pointerMidDeg = pointerHour * stepDeg + stepDeg / 2;
-    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 8, pointerMidDeg);
+    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 8.5, pointerMidDeg);
 
     const focusRow = byHour.get(activeHour) || currentRow || items[0] || null;
     const focusTier = focusRow?.tier || "mid";
@@ -693,7 +693,16 @@
       <div class="price-clock-wrap">
         <div class="price-clock-stage">
           <svg class="price-clock-svg" viewBox="0 0 280 280" aria-label="24-timers elprisur">
+            <defs>
+              <radialGradient id="samlClockBevelGrad" cx="50%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.08"></stop>
+                <stop offset="72%" stop-color="#000000" stop-opacity="0.12"></stop>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.55"></stop>
+              </radialGradient>
+            </defs>
             <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}"></circle>
+            <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}" fill="url(#samlClockBevelGrad)"></circle>
+            <circle class="clock-well-ring" cx="${cx}" cy="${cy}" r="${rInner - 1}"></circle>
             ${sectors.join("")}
             <polygon class="clock-pointer" points="${pointerPts}"></polygon>
             ${tickLabels.join("")}
