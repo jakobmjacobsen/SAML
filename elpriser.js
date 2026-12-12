@@ -613,12 +613,6 @@
     return `${tip.x.toFixed(2)},${tip.y.toFixed(2)} ${left.x.toFixed(2)},${left.y.toFixed(2)} ${right.x.toFixed(2)},${right.y.toFixed(2)}`;
   }
 
-  function tierLabelDa(tier) {
-    if (tier === "cheap") return "Lav pris";
-    if (tier === "high") return "Høj pris";
-    return "Mellem pris";
-  }
-
   function buildClockSvgHtml(items, now, isToday) {
     const cx = 140;
     const cy = 140;
@@ -694,10 +688,6 @@
       ? fmtHourSpan(focusRow)
       : `${pad2(activeHour)}–${pad2((activeHour + 1) % 24)}`;
     const focusPrice = focusRow ? fmtKr(focusRow.dkk, 2) : "--";
-    const isFocusNow = Boolean(isToday && focusRow && now >= focusRow.start && now < focusRow.end);
-    const focusTag = isFocusNow
-      ? `Nu · ${tierLabelDa(focusTier)}`
-      : `${isToday ? "I dag" : "I morgen"} · ${tierLabelDa(focusTier)}`;
 
     return `
       <div class="price-clock-wrap">
@@ -706,10 +696,9 @@
           ${sectors.join("")}
           <polygon class="clock-pointer" points="${pointerPts}"></polygon>
           ${tickLabels.join("")}
-          <circle class="clock-center-bg" cx="${cx}" cy="${cy}" r="${rInner - 4}"></circle>
-          <text class="clock-center-span" x="${cx}" y="${cy - 18}">${focusSpan}</text>
-          <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 1}">${focusPrice}</text>
-          <text class="clock-center-tag" x="${cx}" y="${cy + 20}">${focusTag}</text>
+          <circle class="clock-center-bg tier-${focusTier}" cx="${cx}" cy="${cy}" r="${rInner - 4}"></circle>
+          <text class="clock-center-span" x="${cx}" y="${cy - 10}">${focusSpan}</text>
+          <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 11}">${focusPrice}</text>
         </svg>
       </div>
     `;
