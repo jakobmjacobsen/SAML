@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -689,13 +689,6 @@
       : `${pad2(activeHour)}–${pad2((activeHour + 1) % 24)}`;
     const focusPrice = focusRow ? fmtKr(focusRow.dkk, 2) : "--";
 
-    const ringStrokeMap = {
-      cheap: "#2ee59d",
-      mid: "#ffd166",
-      high: "#ff5c77"
-    };
-    const centerRingColor = ringStrokeMap[focusTier] || "rgba(255, 255, 255, 0.16)";
-
     return `
       <div class="price-clock-wrap">
         <div class="price-clock-stage">
@@ -704,17 +697,8 @@
             ${sectors.join("")}
             <polygon class="clock-pointer" points="${pointerPts}"></polygon>
             ${tickLabels.join("")}
-            <circle
-              class="clock-center-bg tier-${focusTier}"
-              cx="${cx}"
-              cy="${cy}"
-              r="${rInner - 4}"
-              fill="#0e1322"
-              stroke="${centerRingColor}"
-              stroke-width="2"
-            ></circle>
           </svg>
-          <div class="clock-center-readout" aria-live="polite">
+          <div class="clock-glass-core tier-${focusTier}" aria-live="polite">
             <div class="clock-center-span">${focusSpan}</div>
             <div class="clock-center-price">${focusPrice}</div>
           </div>
