@@ -1,4 +1,4 @@
-// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, fremhævning i top & private noter)
+// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, redigering, fremhævning i top & private noter)
 (() => {
   "use strict";
 
@@ -6,6 +6,7 @@
 
   let memoryItems = [];
   let storageAvailable = true;
+  let editingNoteId = null;
   let unsubscribeFirestore = null;
   let unsubscribeAuth = null;
   let unsubscribeTheme = null;
@@ -226,9 +227,26 @@
     return ok;
   }
 
+  function focusEditInput(noteId) {
+    const listEl = document.getElementById("boardList");
+    if (!listEl || !noteId) return;
+    const input = listEl.querySelector(`[data-edit-input="${CSS.escape(noteId)}"]`);
+    if (input instanceof HTMLInputElement) {
+      input.focus();
+      const len = input.value.length;
+      try {
+        input.setSelectionRange(len, len);
+      } catch {}
+    }
+  }
+
   function render(statusOverride) {
     const allItems = loadItems();
     const visible = getSortedVisibleItems(allItems);
+
+    if (editingNoteId && !visible.some((x) => x.id === editingNoteId)) {
+      editingNoteId = null;
+    }
 
     const headerCountEl = document.getElementById("boardHeaderCount");
     const subCountEl = document.getElementById("boardCountSub");
@@ -285,6 +303,7 @@
 
     listEl.innerHTML = visible
       .map((item) => {
+        const isEditing = editingNoteId === item.id;
         const ownerName = resolveItemOwnerName(item);
         const palette = !item.done ? getItemColorStyle(item) : null;
         const hasColor = Boolean(palette && (palette.border || palette.itemBg || palette.text));
@@ -316,8 +335,22 @@
           tags.push(`<span class="board-tag board-owner-tag">${escapeHtml(ownerName)}</span>`);
         }
 
-        return `
-          <div class="${classes.join(" ")}" data-note-id="${escapeHtml(item.id)}"${styleAttr}>
+        const bodyHtml = isEditing
+          ? `
+            <div class="board-edit-row">
+              <input
+                type="text"
+                class="board-input"
+                maxlength="240"
+                data-edit-input="${escapeHtml(item.id)}"
+                value="${escapeHtml(item.text)}"
+                autocomplete="off"
+              />
+              <button type="button" class="board-mini-btn" data-action="save-edit">Gem</button>
+              <button type="button" class="board-mini-btn" data-action="cancel-edit">Annuller</button>
+            </div>
+          `
+          : `
             <div class="board-item-top">
               <label class="board-check-label">
                 <input
@@ -331,7 +364,17 @@
               </label>
               <div class="board-meta">${tags.join("")}</div>
             </div>
+          `;
+
+        return `
+          <div class="${classes.join(" ")}" data-note-id="${escapeHtml(item.id)}"${styleAttr}>
+            ${bodyHtml}
             <div class="board-item-actions">
+              <button
+                type="button"
+                class="board-mini-btn"
+                data-action="start-edit"
+              >Rediger</button>
               <button
                 type="button"
                 class="board-mini-btn${item.pinned ? " is-active-pin" : ""}"
@@ -384,6 +427,39 @@
     render(ok ? `Gemt note: "${text}"` : `Tilføjet uden lagring: "${text}"`);
   };
 
+  window.samlStartEditBoardNote = function (id) {
+    if (!id) return;
+    editingNoteId = id;
+    render("");
+    focusEditInput(id);
+  };
+
+  window.samlCancelEditBoardNote = function () {
+    editingNoteId = null;
+    render("");
+  };
+
+  window.samlSaveEditBoardNote = function (id) {
+    if (!id) return;
+    const listEl = document.getElementById("boardList");
+    const input = listEl
+      ? listEl.querySelector(`[data-edit-input="${CSS.escape(id)}"]`)
+      : null;
+    const nextText = input instanceof HTMLInputElement ? input.value.trim() : "";
+
+    editingNoteId = null;
+    if (!nextText) {
+      render("Tom tekst blev ikke gemt");
+      return;
+    }
+
+    const items = loadItems().map((x) =>
+      x.id === id ? { ...x, text: nextText } : x
+    );
+    saveItems(items);
+    render(`Opdateret note: "${nextText}"`);
+  };
+
   window.samlToggleBoardDone = function (id) {
     const items = loadItems().map((x) =>
       x.id === id ? { ...x, done: !x.done } : x
@@ -433,6 +509,7 @@
   };
 
   window.samlDeleteBoardNote = function (id) {
+    if (editingNoteId === id) editingNoteId = null;
     const items = loadItems().filter((x) => x.id !== id);
     saveItems(items);
     render("Note slettet");
@@ -445,6 +522,7 @@
         .map((x) => x.id)
     );
     if (!visibleDoneIds.size) return;
+    if (visibleDoneIds.has(editingNoteId)) editingNoteId = null;
     const items = loadItems().filter((x) => !visibleDoneIds.has(x.id));
     saveItems(items);
     render("Krydsede noter ryddet");
@@ -474,12 +552,31 @@
       const id = row ? row.getAttribute("data-note-id") : "";
       if (!id) return;
 
-      if (action === "toggle-pin") {
+      if (action === "start-edit") {
+        window.samlStartEditBoardNote(id);
+      } else if (action === "save-edit") {
+        window.samlSaveEditBoardNote(id);
+      } else if (action === "cancel-edit") {
+        window.samlCancelEditBoardNote();
+      } else if (action === "toggle-pin") {
         window.samlToggleBoardPin(id);
       } else if (action === "toggle-private") {
         window.samlToggleBoardPrivate(id);
       } else if (action === "delete") {
         window.samlDeleteBoardNote(id);
+      }
+    });
+
+    listEl.addEventListener("keydown", (ev) => {
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (!target || !target.matches("[data-edit-input]")) return;
+      const id = target.getAttribute("data-edit-input") || "";
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        window.samlSaveEditBoardNote(id);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        window.samlCancelEditBoardNote();
       }
     });
   }
