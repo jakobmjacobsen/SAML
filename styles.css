@@ -645,7 +645,7 @@ textarea {
   margin-top: 8px;
 }
 
-/* 24-timers prisur (#powerBox) — mørk kerne, farvet ring, lys skrift og CSS-centrering */
+/* 24-timers glas-prisur (#powerBox) */
 .clock-toolbar {
   display: flex;
   align-items: center;
@@ -732,7 +732,7 @@ textarea {
 .price-clock-stage {
   position: relative;
   width: 100%;
-  max-width: 288px;
+  max-width: 292px;
   aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
@@ -760,21 +760,21 @@ textarea {
 }
 
 .clock-sector.tier-cheap {
-  fill: rgba(46, 229, 157, 0.2);
-  stroke: rgba(46, 229, 157, 0.58);
-  stroke-width: 1.1;
+  fill: rgba(46, 229, 157, 0.22);
+  stroke: rgba(46, 229, 157, 0.62);
+  stroke-width: 1.15;
 }
 
 .clock-sector.tier-mid {
-  fill: rgba(255, 209, 102, 0.2);
-  stroke: rgba(255, 209, 102, 0.58);
-  stroke-width: 1.1;
+  fill: rgba(255, 209, 102, 0.22);
+  stroke: rgba(255, 209, 102, 0.62);
+  stroke-width: 1.15;
 }
 
 .clock-sector.tier-high {
-  fill: rgba(255, 92, 119, 0.22);
-  stroke: rgba(255, 92, 119, 0.62);
-  stroke-width: 1.1;
+  fill: rgba(255, 92, 119, 0.24);
+  stroke: rgba(255, 92, 119, 0.65);
+  stroke-width: 1.15;
 }
 
 .clock-sector.is-past {
@@ -786,21 +786,21 @@ textarea {
 }
 
 .clock-sector.is-now.tier-cheap {
-  fill: rgba(46, 229, 157, 0.38);
+  fill: rgba(46, 229, 157, 0.42);
   stroke: var(--good);
   stroke-width: 2.2;
   opacity: 1;
 }
 
 .clock-sector.is-now.tier-mid {
-  fill: rgba(255, 209, 102, 0.38);
+  fill: rgba(255, 209, 102, 0.42);
   stroke: var(--mid);
   stroke-width: 2.2;
   opacity: 1;
 }
 
 .clock-sector.is-now.tier-high {
-  fill: rgba(255, 92, 119, 0.4);
+  fill: rgba(255, 92, 119, 0.44);
   stroke: var(--high);
   stroke-width: 2.2;
   opacity: 1;
@@ -836,65 +836,107 @@ textarea {
   opacity: 1;
 }
 
-/* Mørk midte med farvet kant/ring i prisniveauets farve */
-.clock-center-bg {
-  fill: var(--surface);
-  stroke: rgba(255, 255, 255, 0.16);
-  stroke-width: 2;
-  transition: stroke 0.18s ease, box-shadow 0.18s ease;
-}
-
-.clock-center-bg.tier-cheap {
-  stroke: var(--good);
-}
-
-.clock-center-bg.tier-mid {
-  stroke: var(--mid);
-}
-
-.clock-center-bg.tier-high {
-  stroke: var(--high);
-}
-
 .clock-pointer {
   fill: var(--neon-1);
 }
 
-/* Centreret HTML/CSS-lag midt i uret — lys/hvid tekst på mørk kerne */
-.clock-center-readout {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 112px;
-  height: 112px;
+/* Centreret glas-skive i midten af uret */
+.clock-glass-core {
+  position: relative;
+  z-index: 2;
+  width: 118px;
+  height: 118px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
+  padding: 8px;
   text-align: center;
+  overflow: hidden;
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  pointer-events: none;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Blød glas-refleks i øverste halvdel */
+.clock-glass-core::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 44%,
+    rgba(255, 255, 255, 0) 62%
+  );
   pointer-events: none;
 }
 
-.clock-center-span {
+.clock-glass-core.tier-cheap {
+  background: radial-gradient(circle at 50% 42%, rgba(46, 229, 157, 0.26), rgba(14, 19, 34, 0.84) 76%);
+  border: 2px solid rgba(46, 229, 157, 0.82);
+  box-shadow:
+    0 0 18px rgba(46, 229, 157, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.clock-glass-core.tier-mid {
+  background: radial-gradient(circle at 50% 42%, rgba(255, 209, 102, 0.26), rgba(14, 19, 34, 0.84) 76%);
+  border: 2px solid rgba(255, 209, 102, 0.82);
+  box-shadow:
+    0 0 18px rgba(255, 209, 102, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.clock-glass-core.tier-high {
+  background: radial-gradient(circle at 50% 42%, rgba(255, 92, 119, 0.28), rgba(14, 19, 34, 0.84) 76%);
+  border: 2px solid rgba(255, 92, 119, 0.85);
+  box-shadow:
+    0 0 20px rgba(255, 92, 119, 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+}
+
+.clock-center-span,
+.clock-center-price {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   margin: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
+.clock-center-span {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: rgba(243, 246, 255, 0.82);
+}
+
 .clock-center-price {
-  margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 900;
   line-height: 1.15;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+}
+
+.clock-glass-core.tier-cheap .clock-center-price {
+  color: var(--good);
+  text-shadow: 0 0 12px rgba(46, 229, 157, 0.38);
+}
+
+.clock-glass-core.tier-mid .clock-center-price {
+  color: var(--mid);
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.38);
+}
+
+.clock-glass-core.tier-high .clock-center-price {
+  color: var(--high);
+  text-shadow: 0 0 14px rgba(255, 92, 119, 0.44);
 }
 
 /* Indkøbsliste-modul */
