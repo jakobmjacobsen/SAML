@@ -632,6 +632,8 @@
         ? state.selectedHour
         : defaultHour;
 
+    const isAtNow = Boolean(isToday && activeHour === nowHour);
+
     const byHour = new Map();
     items.forEach((r) => {
       if (r?.start instanceof Date) {
@@ -689,6 +691,10 @@
       : `${pad2(activeHour)}–${pad2((activeHour + 1) % 24)}`;
     const focusPrice = focusRow ? fmtKr(focusRow.dkk, 2) : "--";
 
+    const jumpToNowHtml = isAtNow
+      ? ""
+      : `<button type="button" class="clock-glass-now-btn" data-clock-now="1">Hop til nu</button>`;
+
     return `
       <div class="price-clock-wrap">
         <div class="price-clock-stage">
@@ -707,9 +713,10 @@
             <polygon class="clock-pointer" points="${pointerPts}"></polygon>
             ${tickLabels.join("")}
           </svg>
-          <div class="clock-glass-core tier-${focusTier}" aria-live="polite">
+          <div class="clock-glass-core tier-${focusTier}${isAtNow ? "" : " has-now-btn"}" aria-live="polite">
             <div class="clock-center-span">${focusSpan}</div>
             <div class="clock-center-price">${focusPrice}</div>
+            ${jumpToNowHtml}
           </div>
         </div>
       </div>
@@ -1308,7 +1315,6 @@
               <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
               <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
             </div>
-            <button type="button" class="clock-now-btn" data-clock-now="1">Hop til nu</button>
           </div>
           ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
         `;
