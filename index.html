@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -521,6 +521,70 @@
 
           <div class="meal-footer">
             <span id="mealStatus" class="status"></span>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="boardBox"
+        class="module neon-selectable is-collapsed"
+        tabindex="0"
+        onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
+        aria-labelledby="board-title"
+      >
+        <div class="module-header">
+          <div class="module-heading-inline">
+            <div class="order-controls" onclick="event.stopPropagation()">
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt op"
+                aria-label="Flyt Opslagstavle op"
+                onclick="samlMoveBox('boardBox', -1, event)"
+              >↑</button>
+              <button
+                type="button"
+                class="move-btn"
+                title="Flyt ned"
+                aria-label="Flyt Opslagstavle ned"
+                onclick="samlMoveBox('boardBox', 1, event)"
+              >↓</button>
+            </div>
+            <h2 id="board-title" class="module-title">Opslagstavle</h2>
+            <span id="boardHeaderCount" class="shop-pill">0 noter</span>
+            <p id="boardCountSub" class="module-sub collapse-hide">0 noter</p>
+          </div>
+          <div class="module-actions">
+            <button
+              type="button"
+              id="collapse-boardBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('boardBox', event)"
+            >Åbn</button>
+          </div>
+        </div>
+
+        <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('boardBox'));">
+          <form class="board-form" onsubmit="samlAddBoardNote(event)">
+            <input
+              id="boardInput"
+              class="board-input"
+              type="text"
+              maxlength="240"
+              placeholder="Skriv en note eller huskekage..."
+              autocomplete="off"
+            />
+            <button type="submit" class="board-add-btn">Tilføj</button>
+          </form>
+
+          <div id="boardList" class="board-list"></div>
+
+          <div class="board-footer">
+            <span id="boardStatus" class="status"></span>
+            <button type="button" id="boardClearBtn" class="board-clear-btn" onclick="samlClearDoneBoardNotes()">
+              Ryd krydsede
+            </button>
           </div>
         </div>
       </section>
@@ -1109,6 +1173,7 @@
   <script src="elpriser.js?v=29"></script>
   <script src="indkoebsliste.js?v=34"></script>
   <script src="madplan.js?v=33"></script>
+  <script src="opslagstavle.js?v=1"></script>
   <script src="boks-grid.js?v=2"></script>
   <script src="boks-auto-luk.js?v=2"></script>
 </body>
