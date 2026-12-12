@@ -698,30 +698,6 @@ textarea {
   cursor: default;
 }
 
-.clock-now-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  border: 1px solid rgba(123, 97, 255, 0.42);
-  background: rgba(123, 97, 255, 0.14);
-  color: #d4cbff;
-  border-radius: 8px;
-  padding: 4px 9px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.12s ease;
-}
-
-.clock-now-btn:hover,
-.clock-now-btn:active {
-  border-color: var(--neon-1);
-  background: rgba(0, 245, 212, 0.16);
-  color: var(--neon-1);
-  transform: translateY(-1px);
-}
-
 .price-clock-wrap {
   display: flex;
   flex-direction: column;
@@ -877,8 +853,8 @@ textarea {
   top: 50%;
   left: 50%;
   z-index: 2;
-  width: 118px;
-  height: 118px;
+  width: 122px;
+  height: 122px;
   margin: 0;
   border-radius: 50%;
   transform: translate(-50%, -50%) translateZ(14px);
@@ -886,8 +862,8 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 8px;
+  gap: 2px;
+  padding: 10px 8px;
   text-align: center;
   overflow: hidden;
   backdrop-filter: blur(11px) saturate(140%);
@@ -960,18 +936,18 @@ textarea {
 }
 
 .clock-center-span {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.1;
   letter-spacing: 0.04em;
   color: rgba(243, 246, 255, 0.86);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
 .clock-center-price {
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 900;
-  line-height: 1.15;
+  line-height: 1.12;
 }
 
 .clock-glass-core.tier-cheap .clock-center-price {
@@ -987,6 +963,35 @@ textarea {
 .clock-glass-core.tier-high .clock-center-price {
   color: var(--high);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 14px rgba(255, 92, 119, 0.48);
+}
+
+.clock-glass-now-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  z-index: 3;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 245, 212, 0.52);
+  background: rgba(7, 10, 20, 0.72);
+  color: var(--neon-1);
+  font-size: 0.63rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.clock-glass-now-btn:hover,
+.clock-glass-now-btn:active {
+  border-color: var(--neon-1);
+  background: rgba(0, 245, 212, 0.2);
+  transform: translateY(-1px);
 }
 
 /* Indkøbsliste-modul */
