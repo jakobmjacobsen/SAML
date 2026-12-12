@@ -667,8 +667,8 @@
         `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`
       );
 
-      const showLabel = h % 2 === 0 || isNow || isSelected;
-      if (showLabel) {
+      // Kun hver 2. time på urskiven (00, 02, 04 ... 22)
+      if (h % 2 === 0) {
         const pos = polarToCartesian(cx, cy, rTickLabel, midDeg);
         const lblClasses = ["clock-hour-label"];
         if (isPast) lblClasses.push("is-past");
