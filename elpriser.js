@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, kompakt 3-kolonne Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -115,6 +115,8 @@
     tomorrowRows: [],
     todayKey: "",
     tomorrowKey: "",
+    clockDay: "today", // "today" | "tomorrow"
+    selectedHour: null, // 0..23; null => følger aktuel time på "today" eller første time på "tomorrow"
     modalOpen: false,
     showManualRatesInModal: false,
     manualDrafts: {},
@@ -580,14 +582,131 @@
       .join(", ");
   }
 
-  function hourCardHtml(r, isNow, isPast) {
-    const classes = ["hour-item", `tier-${r.tier}`];
-    if (isNow) classes.push("is-now");
-    if (isPast) classes.push("is-past");
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    return {
+      x: cx + r * Math.cos(rad),
+      y: cy + r * Math.sin(rad)
+    };
+  }
+
+  function ringSectorPath(cx, cy, rInner, rOuter, startAngle, endAngle) {
+    const outerStart = polarToCartesian(cx, cy, rOuter, startAngle);
+    const outerEnd = polarToCartesian(cx, cy, rOuter, endAngle);
+    const innerEnd = polarToCartesian(cx, cy, rInner, endAngle);
+    const innerStart = polarToCartesian(cx, cy, rInner, startAngle);
+    const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+
+    return [
+      `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+      `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+      `L ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+      `A ${rInner} ${rInner} 0 ${largeArc} 0 ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+      "Z"
+    ].join(" ");
+  }
+
+  function tierLabelDa(tier) {
+    if (tier === "cheap") return "Lav pris";
+    if (tier === "high") return "Høj pris";
+    return "Mellem pris";
+  }
+
+  function buildClockSvgHtml(items, now, isToday) {
+    const cx = 130;
+    const cy = 130;
+    const rOuter = 116;
+    const rInner = 64;
+    const rLabel = 101;
+    const stepDeg = 360 / 24;
+
+    const currentRow = isToday ? findCurrentRow(items, now) : null;
+    const defaultHour = currentRow
+      ? currentRow.start.getHours()
+      : (items[0]?.start?.getHours() ?? 0);
+
+    const activeHour =
+      typeof state.selectedHour === "number" && state.selectedHour >= 0 && state.selectedHour <= 23
+        ? state.selectedHour
+        : defaultHour;
+
+    const byHour = new Map();
+    items.forEach((r) => {
+      if (r?.start instanceof Date) {
+        byHour.set(r.start.getHours(), r);
+      }
+    });
+
+    const sectors = [];
+    const hourLabels = [];
+
+    for (let h = 0; h < 24; h++) {
+      const startDeg = h * stepDeg + 0.8;
+      const endDeg = (h + 1) * stepDeg - 0.8;
+      const midDeg = h * stepDeg + stepDeg / 2;
+      const row = byHour.get(h) || null;
+      const tier = row?.tier || "mid";
+      const isNow = Boolean(isToday && row && now >= row.start && now < row.end);
+      const isPast = Boolean(isToday && row && !isNow && now >= row.end);
+      const isSelected = h === activeHour;
+
+      const sectorClasses = ["clock-sector", `tier-${tier}`];
+      if (isPast) sectorClasses.push("is-past");
+      if (isNow) sectorClasses.push("is-now");
+      if (isSelected) sectorClasses.push("is-selected");
+
+      const dAttr = ringSectorPath(cx, cy, rInner, rOuter, startDeg, endDeg);
+      const spanText = `${pad2(h)}–${pad2((h + 1) % 24)}`;
+      const priceText = row ? fmtKr(row.dkk, 2) : "--";
+
+      sectors.push(
+        `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Klokken ${spanText}: ${priceText}"></path>`
+      );
+
+      // Markør for timen mellem h og h+1 på ydersiden
+      const markerPos = polarToCartesian(cx, cy, rLabel, startDeg);
+      const labelClasses = ["clock-hour-label"];
+      if (isPast) labelClasses.push("is-past");
+      if (isNow) labelClasses.push("is-now");
+
+      hourLabels.push(
+        `<text class="${labelClasses.join(" ")}" x="${markerPos.x.toFixed(1)}" y="${markerPos.y.toFixed(1)}">${pad2(h)}</text>`
+      );
+
+      // Vis pris-label i selve feltet når det er valgt eller aktuelt
+      if (isSelected || isNow) {
+        const midPos = polarToCartesian(cx, cy, (rInner + rOuter) / 2, midDeg);
+        hourLabels.push(
+          `<text class="clock-center-tag" x="${midPos.x.toFixed(1)}" y="${midPos.y.toFixed(1)}">${row ? row.dkk.toFixed(2).replace(".", ",") : ""}</text>`
+        );
+      }
+    }
+
+    const focusRow = byHour.get(activeHour) || currentRow || items[0] || null;
+    const focusTier = focusRow?.tier || "mid";
+    const focusSpan = focusRow
+      ? fmtHourSpan(focusRow)
+      : `${pad2(activeHour)}–${pad2((activeHour + 1) % 24)}`;
+    const focusPrice = focusRow ? fmtKr(focusRow.dkk, 2) : "--";
+    const isFocusNow = Boolean(isToday && focusRow && now >= focusRow.start && now < focusRow.end);
+    const focusTag = isFocusNow
+      ? `Nu · ${tierLabelDa(focusTier)}`
+      : `${isToday ? "I dag" : "I morgen"} · ${tierLabelDa(focusTier)}`;
+
     return `
-      <div class="${classes.join(" ")}">
-        <span>${fmtTimeOnly(r.start)}${isNow ? " · Nu" : ""}</span>
-        <span>${fmtKr(r.dkk)}</span>
+      <div class="price-clock-wrap">
+        <svg class="price-clock-svg" viewBox="0 0 260 260" aria-label="24-timers elprisur">
+          ${sectors.join("")}
+          ${hourLabels.join("")}
+          <circle class="clock-center-bg" cx="${cx}" cy="${cy}" r="${rInner - 4}"></circle>
+          <text class="clock-center-span" x="${cx}" y="${cy - 18}">${focusSpan}</text>
+          <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 1}">${focusPrice}</text>
+          <text class="clock-center-tag" x="${cx}" y="${cy + 20}">${focusTag}</text>
+        </svg>
+        <div class="price-clock-readout tier-${focusTier}" id="clockReadout">
+          <span>Mellem kl. ${focusSpan}</span>
+          <strong>${focusPrice} · ${tierLabelDa(focusTier)}</strong>
+        </div>
       </div>
     `;
   }
@@ -1062,6 +1181,45 @@
     }
   }
 
+  function bindClockInteractions(card) {
+    card.querySelectorAll("[data-clock-day]").forEach((btn) => {
+      if (btn.dataset.clockBound === "1") return;
+      btn.dataset.clockBound = "1";
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (btn.disabled) return;
+        const nextDay = btn.getAttribute("data-clock-day");
+        if (nextDay === "today" || nextDay === "tomorrow") {
+          state.clockDay = nextDay;
+          state.selectedHour = null;
+          renderCard();
+        }
+      });
+    });
+
+    card.querySelectorAll("[data-clock-hour]").forEach((sector) => {
+      if (sector.dataset.clockBound === "1") return;
+      sector.dataset.clockBound = "1";
+
+      const selectHour = (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        const h = Number(sector.getAttribute("data-clock-hour"));
+        if (Number.isInteger(h) && h >= 0 && h <= 23) {
+          state.selectedHour = h;
+          renderCard();
+        }
+      };
+
+      sector.addEventListener("click", selectHour);
+      sector.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          selectHour(ev);
+        }
+      });
+    });
+  }
+
   function renderCard() {
     try {
       const card = findElCard();
@@ -1116,39 +1274,41 @@
         if (slotEl) slotEl.textContent = intervalsText(t.list);
       }
 
-      const pastItems = [];
-      const activeItems = [];
-      todayAnnotated.items.forEach((r) => {
-        const isNow = now >= r.start && now < r.end;
-        const isPast = !isNow && now >= r.end;
-        if (isPast) pastItems.push(r);
-        else activeItems.push({ row: r, isNow });
-      });
-
-      const pastSection = document.getElementById("pastSection");
-      const pastList = document.getElementById("pastHoursList");
-      const pastLabel = document.getElementById("pastLabel");
-      if (pastSection && pastList && pastLabel) {
-        if (pastItems.length > 0) {
-          pastSection.style.display = "block";
-          pastLabel.textContent = `Passerede timer (${pastItems.length})`;
-          pastList.innerHTML = pastItems.map((r) => hourCardHtml(r, false, true)).join("");
-        } else {
-          pastSection.style.display = "none";
-          pastList.innerHTML = "";
-        }
+      const hasTomorrow = state.tomorrowRows.length > 0;
+      if (!hasTomorrow && state.clockDay === "tomorrow") {
+        state.clockDay = "today";
       }
+
+      const isShowingTomorrow = state.clockDay === "tomorrow" && hasTomorrow;
+      const clockSourceRows = isShowingTomorrow ? state.tomorrowRows : state.todayRows;
+      const clockAnnotated = annotate(clockSourceRows);
 
       const hoursListEl = document.getElementById("hoursList");
       if (hoursListEl) {
-        hoursListEl.innerHTML = activeItems.map((item) => hourCardHtml(item.row, item.isNow, false)).join("");
+        hoursListEl.style.display = "block";
+        hoursListEl.innerHTML = `
+          <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
+            <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
+            <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
+          </div>
+          ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
+        `;
+      }
+
+      // Skjul den gamle passerede-liste og morgendagens time-liste, da uret erstatter listerne
+      const pastSection = document.getElementById("pastSection");
+      if (pastSection) pastSection.style.display = "none";
+
+      const tmListEl = document.getElementById("tomorrowHoursList");
+      if (tmListEl) {
+        tmListEl.style.display = "none";
+        tmListEl.innerHTML = "";
       }
 
       const tmOverviewEl = document.getElementById("tomorrowOverview");
-      const tmListEl = document.getElementById("tomorrowHoursList");
-      if (state.tomorrowRows.length > 0) {
-        const tmAnnotated = annotate(state.tomorrowRows);
-        if (tmOverviewEl) {
+      if (tmOverviewEl) {
+        if (hasTomorrow) {
+          const tmAnnotated = annotate(state.tomorrowRows);
           tmOverviewEl.innerHTML = `
             <div class="tomorrow-title">I morgen</div>
             <div class="tomorrow-tiers">
@@ -1157,16 +1317,12 @@
               <div class="tm-tier high"><span class="tm-lbl">Høj:</span> ${rangeText(tmAnnotated.high)} (${intervalsText(tmAnnotated.high)})</div>
             </div>
           `;
-        }
-        if (tmListEl) {
-          tmListEl.innerHTML = tmAnnotated.items.map((r) => hourCardHtml(r, false, false)).join("");
-        }
-      } else {
-        if (tmOverviewEl) {
+        } else {
           tmOverviewEl.innerHTML = `<div class="tomorrow-title">I morgen</div><div>Ikke offentliggjort endnu (vises typisk efter kl. 13:00).</div>`;
         }
-        if (tmListEl) tmListEl.innerHTML = "";
       }
+
+      bindClockInteractions(card);
 
       const statusEl = document.getElementById("statusMsg");
       if (statusEl) {
