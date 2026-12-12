@@ -1335,11 +1335,13 @@
         tmOverviewEl.innerHTML = "";
       }
 
-      const tmSectionEl = document.getElementById("tomorrowSection");
-      if (tmSectionEl) {
-        tmSectionEl.style.display = "none";
-        tmSectionEl.innerHTML = "";
-      }
+      // Skjuler <div class="tomorrow-section"> og overskriften i index.html
+      card.querySelectorAll(".tomorrow-section, .tomorrow-heading").forEach((el) => {
+        el.style.display = "none";
+        if (el.classList.contains("tomorrow-section")) {
+          el.innerHTML = "";
+        }
+      });
 
       bindClockInteractions(card);
 
