@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, 24-timers neon-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
@@ -606,6 +606,13 @@
     ].join(" ");
   }
 
+  function pointerTrianglePoints(cx, cy, rTip, rBase, angleDeg) {
+    const tip = polarToCartesian(cx, cy, rTip, angleDeg);
+    const left = polarToCartesian(cx, cy, rBase, angleDeg - 4.5);
+    const right = polarToCartesian(cx, cy, rBase, angleDeg + 4.5);
+    return `${tip.x.toFixed(2)},${tip.y.toFixed(2)} ${left.x.toFixed(2)},${left.y.toFixed(2)} ${right.x.toFixed(2)},${right.y.toFixed(2)}`;
+  }
+
   function tierLabelDa(tier) {
     if (tier === "cheap") return "Lav pris";
     if (tier === "high") return "Høj pris";
@@ -613,11 +620,11 @@
   }
 
   function buildClockSvgHtml(items, now, isToday) {
-    const cx = 130;
-    const cy = 130;
-    const rOuter = 116;
-    const rInner = 64;
-    const rLabel = 101;
+    const cx = 140;
+    const cy = 140;
+    const rOuter = 104;
+    const rInner = 60;
+    const rTickLabel = 123;
     const stepDeg = 360 / 24;
 
     const currentRow = isToday ? findCurrentRow(items, now) : null;
@@ -638,11 +645,11 @@
     });
 
     const sectors = [];
-    const hourLabels = [];
+    const tickLabels = [];
 
     for (let h = 0; h < 24; h++) {
-      const startDeg = h * stepDeg + 0.8;
-      const endDeg = (h + 1) * stepDeg - 0.8;
+      const startDeg = h * stepDeg + 1.1;
+      const endDeg = (h + 1) * stepDeg - 1.1;
       const midDeg = h * stepDeg + stepDeg / 2;
       const row = byHour.get(h) || null;
       const tier = row?.tier || "mid";
@@ -660,27 +667,25 @@
       const priceText = row ? fmtKr(row.dkk, 2) : "--";
 
       sectors.push(
-        `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Klokken ${spanText}: ${priceText}"></path>`
+        `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`
       );
 
-      // Markør for timen mellem h og h+1 på ydersiden
-      const markerPos = polarToCartesian(cx, cy, rLabel, startDeg);
-      const labelClasses = ["clock-hour-label"];
-      if (isPast) labelClasses.push("is-past");
-      if (isNow) labelClasses.push("is-now");
-
-      hourLabels.push(
-        `<text class="${labelClasses.join(" ")}" x="${markerPos.x.toFixed(1)}" y="${markerPos.y.toFixed(1)}">${pad2(h)}</text>`
-      );
-
-      // Vis pris-label i selve feltet når det er valgt eller aktuelt
-      if (isSelected || isNow) {
-        const midPos = polarToCartesian(cx, cy, (rInner + rOuter) / 2, midDeg);
-        hourLabels.push(
-          `<text class="clock-center-tag" x="${midPos.x.toFixed(1)}" y="${midPos.y.toFixed(1)}">${row ? row.dkk.toFixed(2).replace(".", ",") : ""}</text>`
+      // Vis hver anden time (00, 02, 04 ... 22) på yderkanten plus den valgte/nuværende time, så tallene står rent uden at klumpe
+      const showLabel = h % 2 === 0 || isNow || isSelected;
+      if (showLabel) {
+        const pos = polarToCartesian(cx, cy, rTickLabel, midDeg);
+        const lblClasses = ["clock-hour-label"];
+        if (isPast) lblClasses.push("is-past");
+        if (isNow) lblClasses.push("is-now");
+        if (isSelected) lblClasses.push("is-selected");
+        tickLabels.push(
+          `<text class="${lblClasses.join(" ")}" x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}">${pad2(h)}</text>`
         );
       }
     }
+
+    const activeMidDeg = activeHour * stepDeg + stepDeg / 2;
+    const pointerPts = pointerTrianglePoints(cx, cy, rOuter + 2, rOuter + 9, activeMidDeg);
 
     const focusRow = byHour.get(activeHour) || currentRow || items[0] || null;
     const focusTier = focusRow?.tier || "mid";
@@ -695,9 +700,11 @@
 
     return `
       <div class="price-clock-wrap">
-        <svg class="price-clock-svg" viewBox="0 0 260 260" aria-label="24-timers elprisur">
+        <svg class="price-clock-svg" viewBox="0 0 280 280" aria-label="24-timers elprisur">
+          <circle class="clock-outer-ring" cx="${cx}" cy="${cy}" r="${rOuter + 8}"></circle>
           ${sectors.join("")}
-          ${hourLabels.join("")}
+          <polygon class="clock-pointer" points="${pointerPts}"></polygon>
+          ${tickLabels.join("")}
           <circle class="clock-center-bg" cx="${cx}" cy="${cy}" r="${rInner - 4}"></circle>
           <text class="clock-center-span" x="${cx}" y="${cy - 18}">${focusSpan}</text>
           <text class="clock-center-price tier-${focusTier}" x="${cx}" y="${cy + 1}">${focusPrice}</text>
@@ -1197,6 +1204,17 @@
       });
     });
 
+    card.querySelectorAll("[data-clock-now]").forEach((btn) => {
+      if (btn.dataset.clockBound === "1") return;
+      btn.dataset.clockBound = "1";
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.clockDay = "today";
+        state.selectedHour = null;
+        renderCard();
+      });
+    });
+
     card.querySelectorAll("[data-clock-hour]").forEach((sector) => {
       if (sector.dataset.clockBound === "1") return;
       sector.dataset.clockBound = "1";
@@ -1287,15 +1305,17 @@
       if (hoursListEl) {
         hoursListEl.style.display = "block";
         hoursListEl.innerHTML = `
-          <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
-            <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
-            <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
+          <div class="clock-toolbar">
+            <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
+              <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
+              <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
+            </div>
+            <button type="button" class="clock-now-btn" data-clock-now="1">Hop til nu</button>
           </div>
           ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
         `;
       }
 
-      // Skjul den gamle passerede-liste og morgendagens time-liste, da uret erstatter listerne
       const pastSection = document.getElementById("pastSection");
       if (pastSection) pastSection.style.display = "none";
 
