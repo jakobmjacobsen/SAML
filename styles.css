@@ -645,7 +645,7 @@ textarea {
   margin-top: 8px;
 }
 
-/* 24-timers neon-prisur (#powerBox) */
+/* 24-timers prisur (#powerBox) — mørk kerne, farvet ring, lys skrift og CSS-centrering */
 .clock-toolbar {
   display: flex;
   align-items: center;
@@ -689,7 +689,6 @@ textarea {
   border-color: rgba(0, 245, 212, 0.55);
   background: rgba(0, 245, 212, 0.16);
   color: var(--neon-1);
-  box-shadow: 0 0 12px rgba(0, 245, 212, 0.22);
 }
 
 .clock-day-btn:disabled {
@@ -724,19 +723,24 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 10px;
+  padding: 12px 8px;
   border-radius: 14px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(0, 245, 212, 0.06), transparent 65%),
-    linear-gradient(180deg, rgba(16, 23, 42, 0.96), rgba(7, 11, 22, 0.99));
+  background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+}
+
+.price-clock-stage {
+  position: relative;
+  width: 100%;
+  max-width: 288px;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
 }
 
 .price-clock-svg {
   width: 100%;
-  max-width: 320px;
-  height: auto;
+  height: 100%;
   display: block;
   overflow: visible;
   user-select: none;
@@ -749,18 +753,6 @@ textarea {
   stroke-width: 1;
 }
 
-.clock-inner-ring {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.11);
-  stroke-width: 1;
-}
-
-.clock-subtick {
-  stroke: rgba(255, 255, 255, 0.16);
-  stroke-width: 0.9;
-  pointer-events: none;
-}
-
 .clock-sector {
   cursor: pointer;
   touch-action: manipulation;
@@ -768,67 +760,62 @@ textarea {
 }
 
 .clock-sector.tier-cheap {
-  fill: rgba(46, 229, 157, 0.3);
-  stroke: rgba(46, 229, 157, 0.72);
+  fill: rgba(46, 229, 157, 0.2);
+  stroke: rgba(46, 229, 157, 0.58);
   stroke-width: 1.1;
 }
 
 .clock-sector.tier-mid {
-  fill: rgba(255, 209, 102, 0.28);
-  stroke: rgba(255, 209, 102, 0.72);
+  fill: rgba(255, 209, 102, 0.2);
+  stroke: rgba(255, 209, 102, 0.58);
   stroke-width: 1.1;
 }
 
 .clock-sector.tier-high {
-  fill: rgba(255, 92, 119, 0.32);
-  stroke: rgba(255, 92, 119, 0.76);
+  fill: rgba(255, 92, 119, 0.22);
+  stroke: rgba(255, 92, 119, 0.62);
   stroke-width: 1.1;
 }
 
 .clock-sector.is-past {
-  opacity: 0.4;
+  opacity: 0.36;
 }
 
 .clock-sector:hover {
-  filter: brightness(1.16);
+  filter: brightness(1.14);
 }
 
-/* Aktuel time: samme tydelige farvede lys & glød som kategorikortene */
 .clock-sector.is-now.tier-cheap {
-  fill: rgba(46, 229, 157, 0.48);
+  fill: rgba(46, 229, 157, 0.38);
   stroke: var(--good);
-  stroke-width: 2.3;
+  stroke-width: 2.2;
   opacity: 1;
-  filter: drop-shadow(0 0 9px rgba(46, 229, 157, 0.65));
 }
 
 .clock-sector.is-now.tier-mid {
-  fill: rgba(255, 209, 102, 0.48);
+  fill: rgba(255, 209, 102, 0.38);
   stroke: var(--mid);
-  stroke-width: 2.3;
+  stroke-width: 2.2;
   opacity: 1;
-  filter: drop-shadow(0 0 9px rgba(255, 209, 102, 0.65));
 }
 
 .clock-sector.is-now.tier-high {
-  fill: rgba(255, 92, 119, 0.5);
+  fill: rgba(255, 92, 119, 0.4);
   stroke: var(--high);
-  stroke-width: 2.3;
+  stroke-width: 2.2;
   opacity: 1;
-  filter: drop-shadow(0 0 11px rgba(255, 92, 119, 0.72));
 }
 
 .clock-sector.is-selected:not(.is-now) {
   stroke: #ffffff;
   stroke-width: 2;
   opacity: 1;
-  filter: brightness(1.18);
 }
 
 .clock-hour-label {
   font-size: 9px;
   font-weight: 800;
-  fill: #dce5fa;
+  fill: var(--text);
   text-anchor: middle;
   dominant-baseline: central;
   pointer-events: none;
@@ -836,108 +823,78 @@ textarea {
 }
 
 .clock-hour-label.is-past {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 .clock-hour-label.is-now {
   fill: var(--neon-1);
-  font-size: 10.5px;
-  font-weight: 900;
   opacity: 1;
 }
 
 .clock-hour-label.is-selected:not(.is-now) {
   fill: #ffffff;
-  font-size: 10px;
   opacity: 1;
 }
 
-/* Hele midten af urskiven lyser op med kraftig farveglød i grøn, gul eller rød */
+/* Mørk midte med farvet kant/ring i prisniveauets farve */
 .clock-center-bg {
-  fill: #0b1122;
+  fill: var(--surface);
   stroke: rgba(255, 255, 255, 0.16);
-  stroke-width: 1.8;
-  transition: fill 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+  stroke-width: 2;
+  transition: stroke 0.18s ease, box-shadow 0.18s ease;
 }
 
 .clock-center-bg.tier-cheap {
-  fill: url(#clockCenterGlowCheap);
   stroke: var(--good);
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 16px rgba(46, 229, 157, 0.48));
 }
 
 .clock-center-bg.tier-mid {
-  fill: url(#clockCenterGlowMid);
   stroke: var(--mid);
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.48));
 }
 
 .clock-center-bg.tier-high {
-  fill: url(#clockCenterGlowHigh);
   stroke: var(--high);
-  stroke-width: 2.2;
-  filter: drop-shadow(0 0 18px rgba(255, 92, 119, 0.54));
-}
-
-.clock-center-halo {
-  fill: none;
-  stroke-width: 0.9;
-  opacity: 0.45;
-  pointer-events: none;
-}
-
-.clock-center-halo.tier-cheap {
-  stroke: var(--good);
-}
-
-.clock-center-halo.tier-mid {
-  stroke: var(--mid);
-}
-
-.clock-center-halo.tier-high {
-  stroke: var(--high);
-}
-
-.clock-center-span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  fill: #f3f6ff;
-  text-anchor: middle;
-  dominant-baseline: central;
-  font-variant-numeric: tabular-nums;
-}
-
-.clock-center-price {
-  font-size: 17.5px;
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  fill: var(--text);
-  text-anchor: middle;
-  dominant-baseline: central;
-  font-variant-numeric: tabular-nums;
-}
-
-.clock-center-price.tier-cheap {
-  fill: var(--good);
-  filter: drop-shadow(0 0 10px rgba(46, 229, 157, 0.45));
-}
-
-.clock-center-price.tier-mid {
-  fill: var(--mid);
-  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.45));
-}
-
-.clock-center-price.tier-high {
-  fill: var(--high);
-  filter: drop-shadow(0 0 11px rgba(255, 92, 119, 0.52));
 }
 
 .clock-pointer {
   fill: var(--neon-1);
-  filter: drop-shadow(0 0 6px rgba(0, 245, 212, 0.75));
+}
+
+/* Centreret HTML/CSS-lag midt i uret — lys/hvid tekst på mørk kerne */
+.clock-center-readout {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.clock-center-span {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-center-price {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Indkøbsliste-modul */
