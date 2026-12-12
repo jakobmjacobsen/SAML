@@ -645,7 +645,7 @@ textarea {
   margin-top: 8px;
 }
 
-/* 24-timers glas-prisur (#powerBox) */
+/* 24-timers 3D glas-prisur (#powerBox) */
 .clock-toolbar {
   display: flex;
   align-items: center;
@@ -661,8 +661,9 @@ textarea {
   gap: 5px;
   padding: 3px;
   border-radius: 10px;
-  background: rgba(7, 9, 17, 0.65);
+  background: rgba(7, 9, 17, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 
 .clock-day-btn {
@@ -689,6 +690,7 @@ textarea {
   border-color: rgba(0, 245, 212, 0.55);
   background: rgba(0, 245, 212, 0.16);
   color: var(--neon-1);
+  box-shadow: 0 2px 8px rgba(0, 245, 212, 0.18);
 }
 
 .clock-day-btn:disabled {
@@ -708,7 +710,8 @@ textarea {
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 
 .clock-now-btn:hover,
@@ -716,6 +719,7 @@ textarea {
   border-color: var(--neon-1);
   background: rgba(0, 245, 212, 0.16);
   color: var(--neon-1);
+  transform: translateY(-1px);
 }
 
 .price-clock-wrap {
@@ -723,22 +727,38 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12px 8px;
+  padding: 14px 8px;
   border-radius: 14px;
-  background: var(--surface-2);
+  background:
+    radial-gradient(circle at 50% 35%, rgba(123, 97, 255, 0.11), rgba(9, 13, 25, 0.96) 72%);
   border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 6px 18px rgba(0, 0, 0, 0.65),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.04);
+  perspective: 950px;
 }
 
 .price-clock-stage {
   position: relative;
-  width: 100%;
-  max-width: 292px;
-  aspect-ratio: 1 / 1;
-  display: grid;
-  place-items: center;
+  width: min(100%, 284px);
+  height: 284px;
+  flex: 0 0 284px;
+  transform: rotateX(7deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.65));
+}
+
+@media (max-width: 360px) {
+  .price-clock-stage {
+    width: 244px;
+    height: 244px;
+    flex-basis: 244px;
+  }
 }
 
 .price-clock-svg {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: block;
@@ -748,8 +768,14 @@ textarea {
 }
 
 .clock-outer-ring {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.08);
+  fill: rgba(7, 10, 20, 0.45);
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 1.2;
+}
+
+.clock-well-ring {
+  fill: rgba(5, 8, 16, 0.72);
+  stroke: rgba(255, 255, 255, 0.06);
   stroke-width: 1;
 }
 
@@ -760,56 +786,60 @@ textarea {
 }
 
 .clock-sector.tier-cheap {
-  fill: rgba(46, 229, 157, 0.22);
-  stroke: rgba(46, 229, 157, 0.62);
+  fill: rgba(46, 229, 157, 0.24);
+  stroke: rgba(46, 229, 157, 0.65);
   stroke-width: 1.15;
 }
 
 .clock-sector.tier-mid {
-  fill: rgba(255, 209, 102, 0.22);
-  stroke: rgba(255, 209, 102, 0.62);
+  fill: rgba(255, 209, 102, 0.24);
+  stroke: rgba(255, 209, 102, 0.65);
   stroke-width: 1.15;
 }
 
 .clock-sector.tier-high {
-  fill: rgba(255, 92, 119, 0.24);
-  stroke: rgba(255, 92, 119, 0.65);
+  fill: rgba(255, 92, 119, 0.26);
+  stroke: rgba(255, 92, 119, 0.68);
   stroke-width: 1.15;
 }
 
 .clock-sector.is-past {
-  opacity: 0.36;
+  opacity: 0.34;
 }
 
 .clock-sector:hover {
-  filter: brightness(1.14);
+  filter: brightness(1.16);
 }
 
 .clock-sector.is-now.tier-cheap {
-  fill: rgba(46, 229, 157, 0.42);
+  fill: rgba(46, 229, 157, 0.45);
   stroke: var(--good);
   stroke-width: 2.2;
   opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(46, 229, 157, 0.45));
 }
 
 .clock-sector.is-now.tier-mid {
-  fill: rgba(255, 209, 102, 0.42);
+  fill: rgba(255, 209, 102, 0.45);
   stroke: var(--mid);
   stroke-width: 2.2;
   opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.45));
 }
 
 .clock-sector.is-now.tier-high {
-  fill: rgba(255, 92, 119, 0.44);
+  fill: rgba(255, 92, 119, 0.46);
   stroke: var(--high);
   stroke-width: 2.2;
   opacity: 1;
+  filter: drop-shadow(0 0 9px rgba(255, 92, 119, 0.5));
 }
 
 .clock-sector.is-selected:not(.is-now) {
   stroke: #ffffff;
-  stroke-width: 2;
+  stroke-width: 2.1;
   opacity: 1;
+  filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.28));
 }
 
 .clock-hour-label {
@@ -838,15 +868,20 @@ textarea {
 
 .clock-pointer {
   fill: var(--neon-1);
+  filter: drop-shadow(0 2px 5px rgba(0, 245, 212, 0.45));
 }
 
-/* Centreret glas-skive i midten af uret */
+/* Centreret 3D glas-skive låst midt i uret */
 .clock-glass-core {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 50%;
   z-index: 2;
   width: 118px;
   height: 118px;
+  margin: 0;
   border-radius: 50%;
+  transform: translate(-50%, -50%) translateZ(14px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -855,13 +890,13 @@ textarea {
   padding: 8px;
   text-align: center;
   overflow: hidden;
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(11px) saturate(140%);
+  -webkit-backdrop-filter: blur(11px) saturate(140%);
   pointer-events: none;
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Blød glas-refleks i øverste halvdel */
+/* Blød 3D glas-refleks i øverste halvdel */
 .clock-glass-core::before {
   content: "";
   position: absolute;
@@ -869,41 +904,55 @@ textarea {
   border-radius: 50%;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.04) 44%,
-    rgba(255, 255, 255, 0) 62%
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 42%,
+    rgba(255, 255, 255, 0) 64%
   );
   pointer-events: none;
 }
 
+/* Indre skyggekant på glasset for 3D-tykkelse */
+.clock-glass-core::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
 .clock-glass-core.tier-cheap {
-  background: radial-gradient(circle at 50% 42%, rgba(46, 229, 157, 0.26), rgba(14, 19, 34, 0.84) 76%);
-  border: 2px solid rgba(46, 229, 157, 0.82);
+  background: radial-gradient(circle at 50% 35%, rgba(46, 229, 157, 0.3), rgba(12, 18, 32, 0.86) 76%);
+  border: 2px solid rgba(46, 229, 157, 0.85);
   box-shadow:
-    0 0 18px rgba(46, 229, 157, 0.34),
-    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    0 10px 24px rgba(0, 0, 0, 0.65),
+    0 0 20px rgba(46, 229, 157, 0.36),
+    inset 0 2px 2px rgba(255, 255, 255, 0.28);
 }
 
 .clock-glass-core.tier-mid {
-  background: radial-gradient(circle at 50% 42%, rgba(255, 209, 102, 0.26), rgba(14, 19, 34, 0.84) 76%);
-  border: 2px solid rgba(255, 209, 102, 0.82);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 209, 102, 0.3), rgba(12, 18, 32, 0.86) 76%);
+  border: 2px solid rgba(255, 209, 102, 0.85);
   box-shadow:
-    0 0 18px rgba(255, 209, 102, 0.34),
-    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    0 10px 24px rgba(0, 0, 0, 0.65),
+    0 0 20px rgba(255, 209, 102, 0.36),
+    inset 0 2px 2px rgba(255, 255, 255, 0.28);
 }
 
 .clock-glass-core.tier-high {
-  background: radial-gradient(circle at 50% 42%, rgba(255, 92, 119, 0.28), rgba(14, 19, 34, 0.84) 76%);
-  border: 2px solid rgba(255, 92, 119, 0.85);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 92, 119, 0.32), rgba(12, 18, 32, 0.86) 76%);
+  border: 2px solid rgba(255, 92, 119, 0.88);
   box-shadow:
-    0 0 20px rgba(255, 92, 119, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    0 10px 26px rgba(0, 0, 0, 0.7),
+    0 0 22px rgba(255, 92, 119, 0.42),
+    inset 0 2px 2px rgba(255, 255, 255, 0.28);
 }
 
 .clock-center-span,
 .clock-center-price {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   width: 100%;
   margin: 0;
   text-align: center;
@@ -915,7 +964,8 @@ textarea {
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: 0.04em;
-  color: rgba(243, 246, 255, 0.82);
+  color: rgba(243, 246, 255, 0.86);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
 .clock-center-price {
@@ -926,17 +976,17 @@ textarea {
 
 .clock-glass-core.tier-cheap .clock-center-price {
   color: var(--good);
-  text-shadow: 0 0 12px rgba(46, 229, 157, 0.38);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 12px rgba(46, 229, 157, 0.42);
 }
 
 .clock-glass-core.tier-mid .clock-center-price {
   color: var(--mid);
-  text-shadow: 0 0 12px rgba(255, 209, 102, 0.38);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 12px rgba(255, 209, 102, 0.42);
 }
 
 .clock-glass-core.tier-high .clock-center-price {
   color: var(--high);
-  text-shadow: 0 0 14px rgba(255, 92, 119, 0.44);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 14px rgba(255, 92, 119, 0.48);
 }
 
 /* Indkøbsliste-modul */
