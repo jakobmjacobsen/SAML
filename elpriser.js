@@ -1335,6 +1335,12 @@
         tmOverviewEl.innerHTML = "";
       }
 
+      const tmSectionEl = document.getElementById("tomorrowSection");
+      if (tmSectionEl) {
+        tmSectionEl.style.display = "none";
+        tmSectionEl.innerHTML = "";
+      }
+
       bindClockInteractions(card);
 
       const statusEl = document.getElementById("statusMsg");
