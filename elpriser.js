@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, 3D glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, skarp glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
 (() => {
   "use strict";
 
