@@ -227,7 +227,7 @@
 
   function createGhost(label, clientX, clientY) {
     const ghost = document.createElement("div");
-    ghost.className = "meal-drag-ghost";
+    ghost.className = "box-drag-ghost meal-drag-ghost";
     ghost.textContent = label;
     ghost.style.left = `${clientX}px`;
     ghost.style.top = `${clientY}px`;
