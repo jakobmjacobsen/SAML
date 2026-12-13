@@ -38,7 +38,7 @@
 
   function checkStorage() {
     try {
-      const testKey = "saml_meal_storage_test_v1";
+      const testKey = "saml_storage_test_v1";
       window.localStorage.setItem(testKey, "1");
       window.localStorage.removeItem(testKey);
       storageAvailable = true;
@@ -234,6 +234,30 @@
     syncRemoteState({ mealPlan: cleanPlan });
     render(extraStatus);
     return ok;
+  }
+
+  function claimUnownedPlanEntries(planObj) {
+    const meta = getActiveUserMeta();
+    if (!meta.ownerKey || !planObj || typeof planObj !== "object") {
+      return { plan: planObj, changed: false };
+    }
+
+    let changed = false;
+    const nextPlan = { ...planObj };
+
+    for (const [dateKey, entry] of Object.entries(nextPlan)) {
+      if (!entry || typeof entry !== "object") continue;
+      if (!entry.ownerKey) {
+        changed = true;
+        nextPlan[dateKey] = {
+          ...entry,
+          ownerKey: meta.ownerKey,
+          ownerName: entry.ownerName || meta.ownerName
+        };
+      }
+    }
+
+    return { plan: nextPlan, changed };
   }
 
   function loadHistory() {
@@ -743,7 +767,14 @@
     if (!listEl) return;
 
     const days = getRollingTenDays();
-    const plan = loadPlan();
+    let plan = loadPlan();
+    const claimed = claimUnownedPlanEntries(plan);
+    if (claimed.changed) {
+      plan = claimed.plan;
+      memoryPlan = { ...plan };
+      writeJsonStorage(PLAN_KEY, plan);
+      syncRemoteState({ mealPlan: plan });
+    }
 
     const todayObj = days[0];
     const todayEntry = todayObj ? plan[todayObj.key] : null;
@@ -1113,7 +1144,7 @@
       } else if (ev.key === "Enter") {
         ev.preventDefault();
         const pickedFromList = activeAcIndex >= 0 ? matches[activeAcIndex] : "";
-        const chosen = target.value.trim() || pickedFromList || matches[0] || "";
+        const chosen = pickedFromList || target.value.trim() || matches[0] || "";
         activeAcIndex = -1;
         if (dateKey) {
           setDayDish(dateKey, chosen);
