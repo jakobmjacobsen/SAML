@@ -1,4 +1,4 @@
-// elpriser.js — SAML (Samlet elpris inkl. moms, skarp glas-prisur, kompakt Lav/Mellem/Høj og ren sky-synk)
+// elpriser.js — SAML (Samlet elpris inkl. moms, glas-prisur, Lav/Mellem/Høj og sky-synk)
 (() => {
   "use strict";
 
@@ -6,7 +6,7 @@
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
   const STORAGE_KEY_RATES = "saml_elpriser_rates_v4";
 
-  // Alle satser herunder er angivet ekskl. moms (kr./kWh); moms (25 %) lægges på til allersidst
+  // Alle satser er ekskl. moms (kr./kWh); moms (25 %) lægges på til sidst
   const DEFAULT_RATES = {
     elafgift: 0.008,
     energinet: {
@@ -672,7 +672,6 @@
         sectors.push(sectorMarkup);
       }
 
-      // Kun hver 2. time på urskiven (00, 02, 04 ... 22)
       if (h % 2 === 0) {
         const pos = polarToCartesian(cx, cy, rTickLabel, midDeg);
         const lblClasses = ["clock-hour-label"];
@@ -740,6 +739,348 @@
     );
   }
 
+  function ensureModalStyles() {
+    if (document.getElementById("samlCalcModalStyle")) return;
+    const style = document.createElement("style");
+    style.id = "samlCalcModalStyle";
+    style.textContent = `
+      .saml-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(7, 9, 17, 0.82);
+        backdrop-filter: blur(5px);
+      }
+      .saml-modal-backdrop.is-open {
+        display: flex;
+      }
+      .saml-modal-dialog {
+        width: 100%;
+        max-width: 440px;
+        max-height: 88vh;
+        display: flex;
+        flex-direction: column;
+        border-radius: 14px;
+        border: 1px solid rgba(0, 245, 212, 0.34);
+        background: #0e1322;
+        color: #f3f6ff;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+        overflow: hidden;
+      }
+      .saml-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 16px;
+        background: #141b30;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+      }
+      .saml-modal-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        color: #f3f6ff;
+      }
+      .saml-modal-close {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f3f6ff;
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .saml-modal-body {
+        padding: 14px 16px;
+        overflow-y: auto;
+        flex: 1;
+        min-height: 0;
+      }
+      .saml-modal-footer {
+        padding: 10px 16px 14px;
+        background: #141b30;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .saml-modal-footer.is-visible {
+        display: flex;
+      }
+      .saml-calc-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .saml-calc-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #9aa6c7;
+        margin-bottom: 2px;
+      }
+      .saml-calc-muted {
+        margin: 0;
+        color: #9aa6c7;
+      }
+      .saml-calc-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 10px;
+        border-radius: 9px;
+        background: var(--row-bg, #141b30);
+        border: 1px solid var(--row-border, rgba(255, 255, 255, 0.08));
+        color: var(--row-color, #f3f6ff);
+      }
+      .saml-calc-row-col {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .saml-calc-row-label {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .saml-calc-row-sub {
+        font-size: 10.5px;
+        color: #9aa6c7;
+      }
+      .saml-calc-row.has-theme .saml-calc-row-sub {
+        color: inherit;
+        opacity: 0.85;
+      }
+      .saml-calc-row-val {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .saml-calc-n1 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--row-bg);
+        border: 1px solid var(--row-border);
+        color: var(--row-color);
+      }
+      .saml-calc-n1-title {
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .saml-calc-n1-sub {
+        font-size: 10.5px;
+        opacity: 0.85;
+      }
+      .saml-calc-n1-val {
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .saml-calc-total {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 11px;
+        margin-top: 2px;
+        border-radius: 10px;
+        background: var(--row-bg);
+        border: 1px solid var(--row-border);
+        color: var(--row-color);
+      }
+      .saml-calc-total-label {
+        font-weight: 700;
+      }
+      .saml-calc-total-val {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .saml-manual-toggle {
+        appearance: none;
+        width: 100%;
+        margin-top: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #141b30;
+        color: #f3f6ff;
+        border-radius: 9px;
+        padding: 8px 11px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        touch-action: manipulation;
+      }
+      .saml-manual-toggle-state {
+        color: #9aa6c7;
+      }
+      .saml-manual-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .saml-rate-card {
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: #141b30;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .saml-rate-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 2px;
+      }
+      .saml-rate-card-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #00f5d4;
+      }
+      .saml-rate-card-unit {
+        font-size: 10px;
+        color: #9aa6c7;
+      }
+      .saml-manual-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 5px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .saml-manual-row.is-first {
+        padding-top: 2px;
+        border-top: none;
+      }
+      .saml-manual-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #f3f6ff;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .saml-input-box {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: #070911;
+        overflow: hidden;
+      }
+      .saml-input-box input {
+        padding: 3px 5px;
+        border: none;
+        background: transparent;
+        color: #f3f6ff;
+        font-size: 11.5px;
+        font-weight: 700;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        outline: none;
+      }
+      .saml-input-box .samlManualRateInput {
+        width: 72px;
+      }
+      .saml-input-box .samlN1Input {
+        width: 68px;
+      }
+      .saml-input-suffix {
+        padding: 3px 6px 3px 1px;
+        font-size: 10.5px;
+        color: #9aa6c7;
+      }
+      .saml-n1-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .saml-n1-season {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: #0e1322;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .saml-n1-season-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #9aa6c7;
+        margin-bottom: 1px;
+      }
+      .saml-n1-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .saml-n1-name {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #f3f6ff;
+        white-space: nowrap;
+      }
+      .saml-n1-name.is-current {
+        font-weight: 700;
+        color: #00f5d4;
+      }
+      .saml-n1-hours {
+        font-size: 10px;
+        color: #9aa6c7;
+      }
+      .saml-save-btn {
+        appearance: none;
+        width: 100%;
+        border: 1px solid rgba(0, 245, 212, 0.42);
+        background: rgba(0, 245, 212, 0.14);
+        color: #00f5d4;
+        border-radius: 9px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .saml-rate-status {
+        font-size: 11px;
+        color: #00f5d4;
+        text-align: center;
+      }
+      .saml-rate-status.is-error {
+        color: #ffd166;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function setModalOpen(open) {
     state.modalOpen = Boolean(open);
     if (!state.modalOpen) {
@@ -751,13 +1092,7 @@
     renderModal();
   }
 
-  function removeLegacyCalcButton(card) {
-    const root = card || document;
-    root.querySelectorAll("#samlCalcBtn").forEach((el) => el.remove());
-  }
-
   function bindPricePillToCalc(card) {
-    removeLegacyCalcButton(card);
     const pill =
       (card && card.querySelector("#elHeaderPrice")) ||
       document.getElementById("elHeaderPrice");
@@ -789,32 +1124,23 @@
   }
 
   function ensureModal() {
+    ensureModalStyles();
     let backdrop = document.getElementById("samlCalcModalBackdrop");
     if (backdrop) return backdrop;
 
     backdrop = document.createElement("div");
     backdrop.id = "samlCalcModalBackdrop";
+    backdrop.className = "saml-modal-backdrop";
     backdrop.hidden = true;
-    backdrop.style.cssText = [
-      "position:fixed",
-      "inset:0",
-      "z-index:9999",
-      "display:none",
-      "align-items:center",
-      "justify-content:center",
-      "padding:16px",
-      "background:rgba(7,9,17,0.82)",
-      "backdrop-filter:blur(5px)"
-    ].join(";");
 
     backdrop.innerHTML = `
-      <div id="samlCalcModalDialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle" style="width:100%;max-width:440px;max-height:88vh;display:flex;flex-direction:column;border-radius:14px;border:1px solid rgba(0,245,212,0.34);background:#0e1322;color:#f3f6ff;box-shadow:0 20px 50px rgba(0,0,0,0.72);overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#141b30;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;">
-          <h3 id="samlCalcModalTitle" style="margin:0;font-size:14px;font-weight:800;letter-spacing:0.02em;color:#f3f6ff;">Elpris-beregning</h3>
-          <button type="button" id="samlCalcCloseBtn" aria-label="Luk" style="appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:#f3f6ff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;">Luk</button>
+      <div id="samlCalcModalDialog" class="saml-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="samlCalcModalTitle">
+        <div class="saml-modal-header">
+          <h3 id="samlCalcModalTitle" class="saml-modal-title">Elpris-beregning</h3>
+          <button type="button" id="samlCalcCloseBtn" class="saml-modal-close" aria-label="Luk">Luk</button>
         </div>
-        <div id="samlCalcModalBody" style="padding:14px 16px;overflow-y:auto;flex:1;min-height:0;"></div>
-        <div id="samlCalcModalFooter" style="padding:10px 16px 14px;background:#141b30;border-top:1px solid rgba(255,255,255,0.1);display:none;flex-direction:column;gap:6px;flex-shrink:0;"></div>
+        <div id="samlCalcModalBody" class="saml-modal-body"></div>
+        <div id="samlCalcModalFooter" class="saml-modal-footer"></div>
       </div>
     `;
     document.body.appendChild(backdrop);
@@ -839,20 +1165,19 @@
     return backdrop;
   }
 
-  function buildCalcLineRowHtml(label, valueText, subText = "", theme = null) {
-    const bg = theme?.bg || "#141b30";
-    const border = theme?.border || "rgba(255,255,255,0.08)";
-    const accentColor = theme?.color || "#f3f6ff";
-    const subColor = theme ? accentColor : "#9aa6c7";
-    const subOpacity = theme ? "0.85" : "1";
+  function themeVarsStyle(theme) {
+    if (!theme) return "";
+    return ` style="--row-bg:${theme.bg};--row-border:${theme.border};--row-color:${theme.color};"`;
+  }
 
+  function buildCalcLineRowHtml(label, valueText, subText = "", theme = null) {
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;background:${bg};border:1px solid ${border};">
-        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-          <span style="color:${accentColor};font-weight:600;white-space:nowrap;">${label}</span>
-          ${subText ? `<span style="font-size:10.5px;color:${subColor};opacity:${subOpacity};">${subText}</span>` : ""}
+      <div class="saml-calc-row${theme ? " has-theme" : ""}"${themeVarsStyle(theme)}>
+        <div class="saml-calc-row-col">
+          <span class="saml-calc-row-label">${label}</span>
+          ${subText ? `<span class="saml-calc-row-sub">${subText}</span>` : ""}
         </div>
-        <strong style="font-variant-numeric:tabular-nums;color:${accentColor};white-space:nowrap;">${valueText}</strong>
+        <strong class="saml-calc-row-val">${valueText}</strong>
       </div>
     `;
   }
@@ -860,12 +1185,12 @@
   function buildCurrentN1RowHtml(n1Info) {
     const theme = n1LevelTheme(n1Info.levelKey);
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:${theme.bg};border:1px solid ${theme.border};color:${theme.color};">
-        <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
-          <span style="font-size:12px;font-weight:700;white-space:nowrap;">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
-          <span style="font-size:10.5px;opacity:0.85;">Kl. ${n1Info.hoursText} · ekskl. moms</span>
+      <div class="saml-calc-n1"${themeVarsStyle(theme)}>
+        <div class="saml-calc-row-col">
+          <span class="saml-calc-n1-title">N1 · ${n1Info.seasonName} ${n1Info.levelName}</span>
+          <span class="saml-calc-n1-sub">Kl. ${n1Info.hoursText} · ekskl. moms</span>
         </div>
-        <strong style="font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;">${fmtRateKr(n1Info.rateExclVat)}</strong>
+        <strong class="saml-calc-n1-val">${fmtRateKr(n1Info.rateExclVat)}</strong>
       </div>
     `;
   }
@@ -875,11 +1200,10 @@
     className,
     value,
     ariaLabel,
-    widthPx,
     dataAttrs = ""
   }) {
     return `
-      <div style="display:inline-flex;align-items:center;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:#070911;overflow:hidden;">
+      <div class="saml-input-box">
         <input
           ${id ? `id="${id}"` : ""}
           type="text"
@@ -888,29 +1212,22 @@
           ${dataAttrs}
           value="${value}"
           aria-label="${ariaLabel}"
-          style="width:${widthPx}px;padding:3px 5px;border:none;background:transparent;color:#f3f6ff;font-size:11.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;"
         />
-        <span style="padding:3px 6px 3px 1px;font-size:10.5px;color:#9aa6c7;">kr.</span>
+        <span class="saml-input-suffix">kr.</span>
       </div>
     `;
   }
 
-  function buildManualInputRowHtml(key, label, currentVal, isFirstRow = false, subText = "") {
+  function buildManualInputRowHtml(key, label, currentVal, isFirstRow = false) {
     const inputVal = key in state.manualDrafts ? state.manualDrafts[key] : fmtInputValue(currentVal);
-    const borderTop = isFirstRow ? "none" : "1px solid rgba(255,255,255,0.05)";
-    const paddingTop = isFirstRow ? "2px" : "5px";
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:${paddingTop} 0 5px;border-top:${borderTop};">
-        <div style="display:flex;flex-direction:column;min-width:0;">
-          <label for="samlManual_${key}" style="font-size:11.5px;font-weight:600;color:#f3f6ff;white-space:nowrap;cursor:pointer;">${label}</label>
-          ${subText ? `<span style="font-size:10px;color:#9aa6c7;">${subText}</span>` : ""}
-        </div>
+      <div class="saml-manual-row${isFirstRow ? " is-first" : ""}">
+        <label for="samlManual_${key}" class="saml-manual-label">${label}</label>
         ${buildRateInputBoxHtml({
           id: `samlManual_${key}`,
           className: "samlManualRateInput",
           value: inputVal,
           ariaLabel: `${label} i kr. pr. kWh ekskl. moms`,
-          widthPx: 72,
           dataAttrs: `data-manual-key="${key}"`
         })}
       </div>
@@ -921,8 +1238,8 @@
     const entries = getSeasonN1Entries(seasonKey);
     const title = seasonKey === "winter" ? "Vinter (okt–mar)" : "Sommer (apr–sep)";
     return `
-      <div style="display:flex;flex-direction:column;gap:5px;padding:9px 10px;border-radius:10px;background:#0e1322;border:1px solid rgba(255,255,255,0.08);">
-        <div style="font-size:11px;font-weight:700;color:#9aa6c7;margin-bottom:1px;">${title}</div>
+      <div class="saml-n1-season">
+        <div class="saml-n1-season-title">${title}</div>
         ${entries
           .map((item) => {
             const isCurrent =
@@ -934,16 +1251,15 @@
                 ? state.n1Drafts[item.id]
                 : fmtInputValue(item.rateExclVat);
             return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,0.05);">
-                <div style="display:flex;flex-direction:column;min-width:0;">
-                  <span style="font-size:11.5px;font-weight:${isCurrent ? "700" : "600"};color:${isCurrent ? "#00f5d4" : "#f3f6ff"};white-space:nowrap;">${item.levelName}${isCurrent ? " · nu" : ""}</span>
-                  <span style="font-size:10px;color:#9aa6c7;">${item.hoursText}</span>
+              <div class="saml-n1-row">
+                <div class="saml-calc-row-col">
+                  <span class="saml-n1-name${isCurrent ? " is-current" : ""}">${item.levelName}${isCurrent ? " · nu" : ""}</span>
+                  <span class="saml-n1-hours">${item.hoursText}</span>
                 </div>
                 ${buildRateInputBoxHtml({
                   className: "samlN1Input",
                   value: inputVal,
                   ariaLabel: `${item.seasonName} ${item.levelName} ekskl. moms i kr.`,
-                  widthPx: 68,
                   dataAttrs: `data-n1-id="${item.id}" data-season="${item.seasonKey}" data-level="${item.levelKey}"`
                 })}
               </div>
@@ -956,10 +1272,10 @@
 
   function buildRateGroupCardHtml(title, rowsHtml) {
     return `
-      <div style="padding:9px 11px;border-radius:10px;background:#141b30;border:1px solid rgba(255,255,255,0.09);display:flex;flex-direction:column;gap:2px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;">
-          <span style="font-size:11px;font-weight:700;color:#00f5d4;">${title}</span>
-          <span style="font-size:10px;color:#9aa6c7;">kr./kWh ekskl. moms</span>
+      <div class="saml-rate-card">
+        <div class="saml-rate-card-head">
+          <span class="saml-rate-card-title">${title}</span>
+          <span class="saml-rate-card-unit">kr./kWh ekskl. moms</span>
         </div>
         ${rowsHtml}
       </div>
@@ -972,14 +1288,14 @@
     const transVal = Number(activeRates.energinet?.transmissionTariff) || 0;
 
     const n1GridHtml = `
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:4px;">
+      <div class="saml-n1-grid">
         ${buildSeasonN1BlockHtml("summer", activeN1)}
         ${buildSeasonN1BlockHtml("winter", activeN1)}
       </div>
     `;
 
     return `
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+      <div class="saml-manual-panel">
         ${buildRateGroupCardHtml(
           "Elafgift",
           buildManualInputRowHtml("elafgift", "Elafgift", elafgiftVal, true)
@@ -994,27 +1310,19 @@
   }
 
   function buildFooterSaveHtml() {
-    const feedbackColor = state.lastRateFeedbackError ? "#ffd166" : "#00f5d4";
+    const errClass = state.lastRateFeedbackError ? " is-error" : "";
     return `
-      <button
-        type="button"
-        id="samlSaveAllRatesBtn"
-        style="appearance:none;width:100%;border:1px solid rgba(0,245,212,0.42);background:rgba(0,245,212,0.14);color:#00f5d4;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation;"
-      >Gem ændringer</button>
-      ${state.lastRateFeedback ? `<span id="samlElafgiftStatus" style="font-size:11px;color:${feedbackColor};text-align:center;">${state.lastRateFeedback}</span>` : ""}
+      <button type="button" id="samlSaveAllRatesBtn" class="saml-save-btn">Gem ændringer</button>
+      ${state.lastRateFeedback ? `<span id="samlElafgiftStatus" class="saml-rate-status${errClass}">${state.lastRateFeedback}</span>` : ""}
     `;
   }
 
   function buildBreakdownHtml(row, now = new Date()) {
     const n1Info = getN1PeriodInfo(now);
     const manualToggleBtnHtml = `
-      <button
-        type="button"
-        id="samlToggleManualRatesBtn"
-        style="appearance:none;width:100%;margin-top:8px;border:1px solid rgba(255,255,255,0.14);background:#141b30;color:#f3f6ff;border-radius:9px;padding:8px 11px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:space-between;touch-action:manipulation;"
-      >
+      <button type="button" id="samlToggleManualRatesBtn" class="saml-manual-toggle">
         <span>Manuelle satser (ekskl. moms)</span>
-        <span style="color:#9aa6c7;">${state.showManualRatesInModal ? "Skjul ▴" : "Vis ▾"}</span>
+        <span class="saml-manual-toggle-state">${state.showManualRatesInModal ? "Skjul ▴" : "Vis ▾"}</span>
       </button>
     `;
     const manualPanelHtml = state.showManualRatesInModal
@@ -1023,8 +1331,8 @@
 
     if (!row) {
       return `
-        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
-          <p style="margin:0;color:#9aa6c7;">Ingen aktuel timepris fundet endnu.</p>
+        <div class="saml-calc-stack">
+          <p class="saml-calc-muted">Ingen aktuel timepris fundet endnu.</p>
           ${buildCurrentN1RowHtml(n1Info)}
           ${manualToggleBtnHtml}
           ${manualPanelHtml}
@@ -1036,8 +1344,8 @@
     const tierTheme = priceTierTheme(row.tier);
 
     return `
-      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#9aa6c7;margin-bottom:2px;">
+      <div class="saml-calc-stack">
+        <div class="saml-calc-meta">
           <span>Lige nu · ${fmtTimeOnly(now)}</span>
           <span>kr./kWh</span>
         </div>
@@ -1045,9 +1353,9 @@
         ${buildCalcLineRowHtml("Elafgift", fmtRateKr(c.elafgift), "ekskl. moms")}
         ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionstarif ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:2px;border-radius:10px;background:${tierTheme.bg};border:1px solid ${tierTheme.border};color:${tierTheme.color};">
-          <span style="font-weight:700;">Samlet elpris inkl. moms</span>
-          <strong style="font-size:14px;font-variant-numeric:tabular-nums;">${fmtKr(c.inclVat, 2)}</strong>
+        <div class="saml-calc-total"${themeVarsStyle(tierTheme)}>
+          <span class="saml-calc-total-label">Samlet elpris inkl. moms</span>
+          <strong class="saml-calc-total-val">${fmtKr(c.inclVat, 2)}</strong>
         </div>
         ${manualToggleBtnHtml}
         ${manualPanelHtml}
@@ -1058,9 +1366,10 @@
   function renderModal() {
     try {
       const backdrop = ensureModal();
-      backdrop.hidden = !state.modalOpen;
-      backdrop.style.display = state.modalOpen ? "flex" : "none";
-      if (!state.modalOpen) return;
+      const isOpen = Boolean(state.modalOpen);
+      backdrop.hidden = !isOpen;
+      backdrop.classList.toggle("is-open", isOpen);
+      if (!isOpen) return;
 
       const now = new Date();
       const todayAnnotated = annotate(state.todayRows);
@@ -1074,7 +1383,7 @@
 
       const showFooter = state.showManualRatesInModal || Boolean(state.lastRateFeedback);
       if (footerEl) {
-        footerEl.style.display = showFooter ? "flex" : "none";
+        footerEl.classList.toggle("is-visible", showFooter);
         footerEl.innerHTML = showFooter ? buildFooterSaveHtml() : "";
       }
 
@@ -1341,7 +1650,6 @@
         tmOverviewEl.innerHTML = "";
       }
 
-      // Skjuler <div class="tomorrow-section"> og overskriften i index.html
       card.querySelectorAll(".tomorrow-section, .tomorrow-heading").forEach((el) => {
         el.style.display = "none";
         if (el.classList.contains("tomorrow-section")) {
@@ -1423,15 +1731,6 @@
     const isOpen = box.classList.toggle("is-open");
     btn.textContent = isOpen ? "Luk ▴" : "Åbn ▾";
     if (window.samlSelectBox) window.samlSelectBox(box);
-  };
-
-  window.samlTogglePastHours = function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    const wrap = document.getElementById("pastHoursWrap");
-    const arrow = document.getElementById("pastArrow");
-    if (!wrap || !arrow) return;
-    const isOpen = wrap.classList.toggle("is-open");
-    arrow.textContent = isOpen ? "Skjul ▴" : "Vis ▾";
   };
 
   window.samlLoadPrices = loadPrices;
