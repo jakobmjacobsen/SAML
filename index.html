@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070911" />
   <title>SAML</title>
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <style>
     .auth-gate {
       min-height: 75vh;
@@ -315,22 +315,6 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Elpriser op"
-                onclick="samlMoveBox('powerBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Elpriser ned"
-                onclick="samlMoveBox('powerBox', 1, event)"
-              >↓</button>
-            </div>
             <h2 id="el-title" class="module-title">Elpriser</h2>
             <span id="elHeaderPrice" class="price-pill price-mid">Indlæser...</span>
           </div>
@@ -410,22 +394,6 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Indkøbsliste op"
-                onclick="samlMoveBox('shopBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Indkøbsliste ned"
-                onclick="samlMoveBox('shopBox', 1, event)"
-              >↓</button>
-            </div>
             <h2 id="shop-title" class="module-title">Indkøbsliste</h2>
             <span id="shopHeaderCount" class="shop-pill">0 ting</span>
             <p id="shopCountSub" class="module-sub collapse-hide">0 ting</p>
@@ -486,22 +454,6 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Madplan op"
-                onclick="samlMoveBox('mealBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Madplan ned"
-                onclick="samlMoveBox('mealBox', 1, event)"
-              >↓</button>
-            </div>
             <h2 id="meal-title" class="module-title">Madplan</h2>
             <span id="mealHeaderCount" class="shop-pill">Ingen ret i dag</span>
             <p id="mealCountSub" class="module-sub collapse-hide">0/10 dage planlagt</p>
@@ -535,22 +487,6 @@
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <div class="order-controls" onclick="event.stopPropagation()">
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt op"
-                aria-label="Flyt Opslagstavle op"
-                onclick="samlMoveBox('boardBox', -1, event)"
-              >↑</button>
-              <button
-                type="button"
-                class="move-btn"
-                title="Flyt ned"
-                aria-label="Flyt Opslagstavle ned"
-                onclick="samlMoveBox('boardBox', 1, event)"
-              >↓</button>
-            </div>
             <h2 id="board-title" class="module-title">Opslagstavle</h2>
             <span id="boardHeaderCount" class="shop-pill">0 noter</span>
             <p id="boardCountSub" class="module-sub collapse-hide">0 noter</p>
@@ -951,25 +887,6 @@
         window.samlFirestore.saveBoxOrder(ids).catch(() => {});
       }
     }
-
-    window.samlMoveBox = function (boxId, delta, ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      const grid = document.getElementById("boxesGrid");
-      const box = document.getElementById(boxId);
-      if (!grid || !box) return;
-      const boxes = Array.from(grid.querySelectorAll(":scope > .module"));
-      const idx = boxes.indexOf(box);
-      const targetIdx = idx + delta;
-      if (idx < 0 || targetIdx < 0 || targetIdx >= boxes.length) return;
-      const target = boxes[targetIdx];
-      if (delta < 0) {
-        grid.insertBefore(box, target);
-      } else {
-        grid.insertBefore(box, target.nextElementSibling);
-      }
-      saveBoxOrder();
-      window.samlSelectBox(box);
-    };
 
     function applySavedBoxOrder() {
       try {
