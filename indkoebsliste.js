@@ -28,9 +28,11 @@
   let storageAvailable = true;
   let unsubscribeRemote = null;
   let unsubscribeAuth = null;
+  let unsubscribeTheme = null;
   let boundUserKey = "";
   let isApplyingRemote = false;
   let listListenerBound = false;
+  let suggestListenerBound = false;
 
   function checkStorage() {
     try {
@@ -51,10 +53,6 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
-  }
-
-  function escapeAttrJs(str) {
-    return escapeHtml(str).replace(/\\/g, "\\\\");
   }
 
   function getActiveUser() {
@@ -210,9 +208,9 @@
     };
   }
 
-  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
-    if (!historyObj || typeof historyObj !== "object") return {};
-    const entries = Object.entries(historyObj)
+  function sortHistoryEntries(historyObj) {
+    if (!historyObj || typeof historyObj !== "object") return [];
+    return Object.entries(historyObj)
       .filter(
         ([key, val]) =>
           Boolean(String(key || "").trim()) && val && typeof val === "object"
@@ -221,9 +219,11 @@
         const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
         if (countDiff !== 0) return countDiff;
         return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
-      })
-      .slice(0, maxItems);
+      });
+  }
 
+  function trimHistory(historyObj, maxItems = MAX_HISTORY_ITEMS) {
+    const entries = sortHistoryEntries(historyObj).slice(0, maxItems);
     const trimmed = {};
     for (const [key, val] of entries) {
       trimmed[key] = {
@@ -358,27 +358,18 @@
   }
 
   function getSortedSuggestionLabels(historyObj) {
-    const entries = Object.entries(historyObj || {})
-      .filter(
-        ([key, val]) =>
-          Boolean(String(key || "").trim()) && val && typeof val === "object"
-      )
-      .sort(([, a], [, b]) => {
-        const countDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
-        if (countDiff !== 0) return countDiff;
-        return (Number(b.lastUsed) || 0) - (Number(a.lastUsed) || 0);
-      })
-      .map(([, val]) => ({ label: String(val.label || "").trim() }))
-      .filter((x) => x.label);
+    const sortedLabels = sortHistoryEntries(historyObj)
+      .map(([, val]) => String(val.label || "").trim())
+      .filter(Boolean);
 
     const seen = new Set();
     const result = [];
 
-    for (const item of entries) {
-      const lower = item.label.toLowerCase();
+    for (const label of sortedLabels) {
+      const lower = label.toLowerCase();
       if (!seen.has(lower)) {
         seen.add(lower);
-        result.push(item.label);
+        result.push(label);
       }
     }
 
@@ -393,7 +384,29 @@
     return result.slice(0, 12);
   }
 
+  function bindSuggestionEvents() {
+    if (suggestListenerBound) return;
+    const chipsEl = document.getElementById("shopSuggestChips");
+    if (!chipsEl) return;
+    suggestListenerBound = true;
+
+    chipsEl.addEventListener("click", (ev) => {
+      const btn =
+        ev.target && ev.target.closest
+          ? ev.target.closest("[data-suggestion]")
+          : null;
+      if (!btn) return;
+      ev.stopPropagation();
+      const label = btn.getAttribute("data-suggestion") || "";
+      if (label) {
+        window.samlAddSuggestion(label);
+      }
+    });
+  }
+
   function renderSuggestions(items) {
+    bindSuggestionEvents();
+
     const countEl = document.getElementById("shopSuggestCount");
     const toggleEl = document.getElementById("shopSuggestToggle");
     const chipsEl = document.getElementById("shopSuggestChips");
@@ -414,13 +427,37 @@
     chipsEl.innerHTML = labels
       .map((label) => {
         const alreadyAdded = activeTexts.has(label.toLowerCase());
-        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" onclick="window.samlAddSuggestion('${escapeAttrJs(label)}')">+ ${escapeHtml(label)}</button>`;
+        return `<button type="button" class="shop-suggest-chip${alreadyAdded ? " is-added" : ""}" data-suggestion="${escapeHtml(label)}">+ ${escapeHtml(label)}</button>`;
       })
       .join("");
   }
 
+  function claimUnownedItemsForActiveUser(items) {
+    const meta = getActiveUserMeta();
+    if (!meta.ownerKey) return { items, changed: false };
+
+    let changed = false;
+    const updated = (Array.isArray(items) ? items : []).map((item) => {
+      if (item.ownerKey) return item;
+      changed = true;
+      return {
+        ...item,
+        ownerKey: meta.ownerKey,
+        ownerName: item.ownerName || meta.ownerName
+      };
+    });
+
+    return { items: updated, changed };
+  }
+
   function render(statusText = "") {
-    const items = loadItems();
+    let items = loadItems();
+    const claimed = claimUnownedItemsForActiveUser(items);
+    if (claimed.changed) {
+      items = claimed.items;
+      saveItems(items);
+    }
+
     const headerCountEl = document.getElementById("shopHeaderCount");
     const countSubEl = document.getElementById("shopCountSub");
     const listEl = document.getElementById("shopList");
@@ -689,13 +726,16 @@
     renderSuggestions(loadItems());
   });
 
-  if (
-    window.samlUserTheme &&
-    typeof window.samlUserTheme.onUserColorsChange === "function"
-  ) {
-    window.samlUserTheme.onUserColorsChange(() => {
-      render();
-    });
+  function ensureThemeListener() {
+    if (
+      window.samlUserTheme &&
+      typeof window.samlUserTheme.onUserColorsChange === "function" &&
+      !unsubscribeTheme
+    ) {
+      unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
+        render();
+      });
+    }
   }
 
   function ensureAuthListener() {
@@ -714,6 +754,8 @@
   function init() {
     checkStorage();
     bindListEvents();
+    bindSuggestionEvents();
+    ensureThemeListener();
     render();
     ensureAuthListener();
     bindFirestoreSync();
@@ -726,6 +768,7 @@
   }
 
   window.addEventListener("load", () => {
+    ensureThemeListener();
     ensureAuthListener();
     bindFirestoreSync();
     render();
