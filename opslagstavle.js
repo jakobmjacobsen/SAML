@@ -11,6 +11,7 @@
   let unsubscribeAuth = null;
   let unsubscribeTheme = null;
   let isApplyingRemote = false;
+  let listEventsBound = false;
   let lastStatus = "";
   let pointerDragState = null;
   let suppressNextClickUntil = 0;
@@ -174,7 +175,8 @@
     if (!item) return false;
     if (!item.isPrivate) return true;
     const currentKey = getActiveUserMeta().ownerKey;
-    return Boolean(currentKey && item.privateOwnerKey && item.privateOwnerKey === currentKey);
+    if (!currentKey) return true;
+    return Boolean(item.privateOwnerKey && item.privateOwnerKey === currentKey);
   }
 
   function getSortedVisibleItems(items) {
@@ -238,6 +240,26 @@
     }
 
     return ok;
+  }
+
+  function claimUnownedNotes(items) {
+    const meta = getActiveUserMeta();
+    if (!meta.ownerKey || !Array.isArray(items)) {
+      return { items, changed: false };
+    }
+
+    let changed = false;
+    const updated = items.map((item) => {
+      if (item.ownerKey) return item;
+      changed = true;
+      return {
+        ...item,
+        ownerKey: meta.ownerKey,
+        ownerName: item.ownerName || meta.ownerName
+      };
+    });
+
+    return { items: updated, changed };
   }
 
   function focusEditInput(noteId) {
@@ -331,7 +353,13 @@
   }
 
   function render(statusOverride) {
-    const allItems = loadItems();
+    let allItems = loadItems();
+    const claimed = claimUnownedNotes(allItems);
+    if (claimed.changed) {
+      allItems = claimed.items;
+      saveItems(allItems);
+    }
+
     const visible = getSortedVisibleItems(allItems);
 
     if (editingNoteId && !visible.some((x) => x.id === editingNoteId)) {
@@ -709,8 +737,10 @@
   }
 
   function bindListEvents() {
+    if (listEventsBound) return;
     const listEl = document.getElementById("boardList");
     if (!listEl) return;
+    listEventsBound = true;
 
     bindPointerDrag(listEl);
 
