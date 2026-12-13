@@ -1741,6 +1741,9 @@ textarea {
 }
 
 #mealInspirationModal .meal-insp-close {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
   width: 30px;
   height: 30px;
   border-radius: 9px;
@@ -1799,6 +1802,9 @@ textarea {
 }
 
 #mealInspirationModal .meal-insp-add-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
   border: 1px solid rgba(0, 245, 212, 0.45);
   background: rgba(0, 245, 212, 0.14);
   color: var(--neon-1);
@@ -1871,6 +1877,9 @@ textarea {
 }
 
 .board-add-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
   width: auto;
   flex-shrink: 0;
   border: 1px solid rgba(0, 245, 212, 0.42);
@@ -2066,6 +2075,9 @@ textarea {
 }
 
 .board-mini-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
@@ -2128,6 +2140,9 @@ textarea {
 }
 
 .board-clear-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
   border: 1px solid rgba(255, 92, 119, 0.35);
   background: rgba(255, 92, 119, 0.12);
   color: #ff99aa;
@@ -2156,7 +2171,7 @@ textarea {
   color: var(--muted);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
   .board-item-top {
     flex-wrap: wrap;
   }
