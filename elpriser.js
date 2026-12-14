@@ -520,20 +520,32 @@
     return rows.find((r) => r.start.getHours() === currentHour) || rows[0];
   }
 
+  function resolveThirdsTier(value, values) {
+    if (typeof value !== "number" || Number.isNaN(value) || !Array.isArray(values) || !values.length) {
+      return "mid";
+    }
+    const minV = Math.min(...values);
+    const maxV = Math.max(...values);
+    const span = maxV - minV;
+    if (span === 0) return "cheap";
+    const cMax = minV + span / 3;
+    const mMax = minV + (span * 2) / 3;
+    if (value <= cMax) return "cheap";
+    if (value > mMax) return "high";
+    return "mid";
+  }
+
   function annotate(rows) {
     if (!Array.isArray(rows) || !rows.length) {
       return { items: [], cheap: [], mid: [], high: [] };
     }
-    const vals = rows.map((r) => r.dkk);
-    const minV = Math.min(...vals);
-    const maxV = Math.max(...vals);
-    const span = maxV - minV;
-    const cMax = minV + span / 3;
-    const mMax = minV + (span * 2) / 3;
+    const totalVals = rows.map((r) => r.dkk);
+    const spotVals = rows.map((r) => r.spot);
 
     const items = rows.map((r) => ({
       ...r,
-      tier: span === 0 || r.dkk <= cMax ? "cheap" : r.dkk > mMax ? "high" : "mid"
+      tier: resolveThirdsTier(r.dkk, totalVals),
+      spotTier: resolveThirdsTier(r.spot, spotVals)
     }));
 
     return {
@@ -1341,7 +1353,8 @@
     }
 
     const c = calculateBreakdown(row.spot, now);
-    const tierTheme = priceTierTheme(row.tier);
+    const spotTheme = priceTierTheme(row.spotTier ?? row.tier);
+    const totalTheme = priceTierTheme(row.tier);
 
     return `
       <div class="saml-calc-stack">
@@ -1349,11 +1362,11 @@
           <span>Lige nu · ${fmtTimeOnly(now)}</span>
           <span>kr./kWh</span>
         </div>
-        ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms", tierTheme)}
+        ${buildCalcLineRowHtml(`Spotpris (${AREA})`, fmtRateKr(c.spot), "ekskl. moms", spotTheme)}
         ${buildCalcLineRowHtml("Elafgift", fmtRateKr(c.elafgift), "ekskl. moms")}
         ${buildCalcLineRowHtml("Energinet", fmtRateKr(c.energinetTotal), "System- & transmissionstarif ekskl. moms")}
         ${buildCurrentN1RowHtml(c.n1)}
-        <div class="saml-calc-total"${themeVarsStyle(tierTheme)}>
+        <div class="saml-calc-total"${themeVarsStyle(totalTheme)}>
           <span class="saml-calc-total-label">Samlet elpris inkl. moms</span>
           <strong class="saml-calc-total-val">${fmtKr(c.inclVat, 2)}</strong>
         </div>
