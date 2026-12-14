@@ -34,6 +34,12 @@
   let listListenerBound = false;
   let suggestListenerBound = false;
 
+  function capitalizeFirst(str) {
+    const clean = String(str ?? "").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    return clean.charAt(0).toLocaleUpperCase("da-DK") + clean.slice(1);
+  }
+
   function checkStorage() {
     try {
       const testKey = "saml_storage_test_v1";
@@ -184,16 +190,16 @@
     const match = trimmed.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
     if (match) {
       const qty = Math.max(1, parseInt(match[1], 10) || 1);
-      const text = match[2].trim();
-      return { qty, text: text || trimmed };
+      const text = capitalizeFirst(match[2] || trimmed);
+      return { qty, text: text || capitalizeFirst(trimmed) };
     }
-    return { qty: 1, text: trimmed };
+    return { qty: 1, text: capitalizeFirst(trimmed) };
   }
 
   function normalizeItem(item) {
     const qty = Math.max(1, parseInt(item && item.qty, 10) || 1);
     const id = item && item.id ? String(item.id) : `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const text = item && item.text ? String(item.text).trim() : "";
+    const text = capitalizeFirst(item && item.text ? item.text : "");
     const done = Boolean(item && item.done);
     const ownerKey = item && item.ownerKey ? String(item.ownerKey).trim().toLowerCase() : "";
     const ownerName = item && item.ownerName ? String(item.ownerName).trim() : "";
@@ -226,8 +232,10 @@
     const entries = sortHistoryEntries(historyObj).slice(0, maxItems);
     const trimmed = {};
     for (const [key, val] of entries) {
-      trimmed[key] = {
-        label: String(val.label || key).trim(),
+      const cleanKey = String(key || "").trim().toLowerCase();
+      const label = capitalizeFirst(val.label || cleanKey);
+      trimmed[cleanKey] = {
+        label,
         count: Math.max(1, Number(val.count) || 1),
         lastUsed: Number(val.lastUsed) || 0
       };
@@ -315,13 +323,13 @@
   }
 
   function recordHistory(text) {
-    const clean = String(text || "").trim();
-    if (!clean) return;
-    const key = clean.toLowerCase();
+    const formatted = capitalizeFirst(text);
+    if (!formatted) return;
+    const key = formatted.toLowerCase();
     const hist = loadHistory();
-    const current = hist[key] || { label: clean, count: 0, lastUsed: 0 };
+    const current = hist[key] || { label: formatted, count: 0, lastUsed: 0 };
     hist[key] = {
-      label: current.label || clean,
+      label: capitalizeFirst(current.label || formatted),
       count: (Number(current.count) || 0) + 1,
       lastUsed: Date.now()
     };
@@ -359,7 +367,7 @@
 
   function getSortedSuggestionLabels(historyObj) {
     const sortedLabels = sortHistoryEntries(historyObj)
-      .map(([, val]) => String(val.label || "").trim())
+      .map(([, val]) => capitalizeFirst(val.label || ""))
       .filter(Boolean);
 
     const seen = new Set();
@@ -374,10 +382,11 @@
     }
 
     for (const starter of STARTER_SUGGESTIONS) {
-      const lower = starter.toLowerCase();
+      const cleanStarter = capitalizeFirst(starter);
+      const lower = cleanStarter.toLowerCase();
       if (!seen.has(lower)) {
         seen.add(lower);
-        result.push(starter);
+        result.push(cleanStarter);
       }
     }
 
@@ -494,6 +503,7 @@
 
     listEl.innerHTML = items
       .map((item) => {
+        const displayText = capitalizeFirst(item.text);
         const ownerName = resolveItemOwnerName(item);
         const palette = getItemColorStyle(item);
         const hasColor = Boolean(palette && (palette.border || palette.itemBg || palette.text));
@@ -517,9 +527,9 @@
                 class="shop-checkbox"
                 data-action="toggle"
                 ${item.done ? "checked" : ""}
-                aria-label="Markér ${escapeHtml(item.text)}"
+                aria-label="Markér ${escapeHtml(displayText)}"
               />
-              <span class="shop-text">${escapeHtml(item.text)}</span>
+              <span class="shop-text">${escapeHtml(displayText)}</span>
             </label>
             ${
               ownerName
@@ -644,7 +654,7 @@
   };
 
   window.samlAddSuggestion = function (label) {
-    const clean = String(label || "").trim();
+    const clean = capitalizeFirst(label);
     if (!clean) return;
     recordHistory(clean);
     const meta = getActiveUserMeta();
@@ -667,7 +677,7 @@
     const input = document.getElementById("shopInput");
     if (!input) return;
 
-    const raw = (input.value || "").trim();
+    const raw = String(input.value || "").trim();
     if (!raw) return;
 
     const parsed = parseQtyAndText(raw);
