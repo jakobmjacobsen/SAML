@@ -16,6 +16,12 @@
   let pointerDragState = null;
   let suppressNextClickUntil = 0;
 
+  function capitalizeFirst(str) {
+    const clean = String(str ?? "").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    return clean.charAt(0).toLocaleUpperCase("da-DK") + clean.slice(1);
+  }
+
   function checkStorage() {
     try {
       const testKey = "saml_board_storage_test_v1";
@@ -148,7 +154,7 @@
 
   function normalizeItem(raw, index = 0) {
     if (!raw || typeof raw !== "object") return null;
-    const text = String(raw.text || "").trim();
+    const text = capitalizeFirst(raw.text || "");
     if (!text) return null;
 
     const isPrivate = Boolean(raw.isPrivate);
@@ -421,6 +427,7 @@
 
     listEl.innerHTML = visible
       .map((item) => {
+        const displayText = capitalizeFirst(item.text);
         const isEditing = editingNoteId === item.id;
         const ownerName = resolveItemOwnerName(item);
         const palette = !item.done ? getItemColorStyle(item) : null;
@@ -461,7 +468,7 @@
                 class="board-input"
                 maxlength="240"
                 data-edit-input="${escapeHtml(item.id)}"
-                value="${escapeHtml(item.text)}"
+                value="${escapeHtml(displayText)}"
                 autocomplete="off"
               />
               <button type="button" class="board-mini-btn" data-action="save-edit">Gem</button>
@@ -475,7 +482,7 @@
                 class="board-drag-handle"
                 data-drag-source="${escapeHtml(item.id)}"
                 title="Træk for at ændre rækkefølge"
-                aria-label="Træk note ${escapeHtml(item.text)}"
+                aria-label="Træk note ${escapeHtml(displayText)}"
               >☰</button>
               <label class="board-check-label">
                 <input
@@ -483,9 +490,9 @@
                   class="board-checkbox"
                   data-action="toggle-done"
                   ${item.done ? "checked" : ""}
-                  aria-label="Markér ${escapeHtml(item.text)}"
+                  aria-label="Markér ${escapeHtml(displayText)}"
                 />
-                <span class="board-text">${escapeHtml(item.text)}</span>
+                <span class="board-text">${escapeHtml(displayText)}</span>
               </label>
               <div class="board-meta">${tags.join("")}</div>
             </div>
@@ -529,7 +536,7 @@
     const input = document.getElementById("boardInput");
     if (!input) return;
 
-    const text = String(input.value || "").trim();
+    const text = capitalizeFirst(input.value || "");
     if (!text) return;
 
     const meta = getActiveUserMeta();
@@ -576,7 +583,7 @@
     const input = listEl
       ? listEl.querySelector(`[data-edit-input="${CSS.escape(id)}"]`)
       : null;
-    const nextText = input instanceof HTMLInputElement ? input.value.trim() : "";
+    const nextText = input instanceof HTMLInputElement ? capitalizeFirst(input.value) : "";
 
     editingNoteId = null;
     if (!nextText) {
@@ -682,7 +689,7 @@
         pointerId: ev.pointerId,
         sourceId,
         targetId: null,
-        ghostEl: createDragGhost(sourceItem.text, ev.clientX, ev.clientY)
+        ghostEl: createDragGhost(capitalizeFirst(sourceItem.text), ev.clientX, ev.clientY)
       };
 
       try {
