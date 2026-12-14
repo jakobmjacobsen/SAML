@@ -556,6 +556,113 @@
     };
   }
 
+  function findBestConsecutiveWindow(rows, spanHours, minStartTime = null, maxEndHour = null) {
+    if (!Array.isArray(rows) || rows.length < spanHours) return null;
+    let best = null;
+
+    for (let i = 0; i <= rows.length - spanHours; i++) {
+      const slice = rows.slice(i, i + spanHours);
+      let isConsecutive = true;
+      for (let j = 1; j < slice.length; j++) {
+        const diffMin = (slice[j].start.getTime() - slice[j - 1].end.getTime()) / 60000;
+        if (Math.abs(diffMin) > 5) {
+          isConsecutive = false;
+          break;
+        }
+      }
+      if (!isConsecutive) continue;
+
+      const first = slice[0];
+      const last = slice[slice.length - 1];
+      if (minStartTime instanceof Date && first.start.getTime() < minStartTime.getTime()) {
+        continue;
+      }
+      if (typeof maxEndHour === "number") {
+        const sameDay =
+          last.end.getFullYear() === first.start.getFullYear() &&
+          last.end.getMonth() === first.start.getMonth() &&
+          last.end.getDate() === first.start.getDate();
+        const endHourVal = sameDay ? last.end.getHours() : 24;
+        if (endHourVal > maxEndHour) continue;
+      }
+
+      const avgDkk = slice.reduce((sum, r) => sum + r.dkk, 0) / spanHours;
+      if (!best || avgDkk < best.avgDkk) {
+        best = {
+          slice,
+          first,
+          last,
+          avgDkk
+        };
+      }
+    }
+
+    return best;
+  }
+
+  function buildRecommendationHtml(todayItems, tomorrowItems, hasTomorrow, now = new Date()) {
+    const combinedRows = hasTomorrow ? [...todayItems, ...tomorrowItems] : todayItems;
+    const futureAndNowRows = combinedRows.filter((r) => r.end.getTime() > now.getTime());
+    const best4 =
+      findBestConsecutiveWindow(futureAndNowRows, 4, null, null) ||
+      findBestConsecutiveWindow(todayItems, 4, null, null);
+
+    if (!best4) {
+      return `
+        <div class="saml-rec-box" aria-live="polite">
+          <div class="saml-rec-line">Ingen prisdata tilgængelig til anbefaling endnu.</div>
+        </div>
+      `;
+    }
+
+    const startH = pad2(best4.first.start.getHours());
+    const endH = formatEndHour(best4.last);
+    const crossesDay = toDayKey(best4.first.start) !== toDayKey(best4.last.end);
+
+    let noteText = "";
+    if (crossesDay) {
+      noteText = " · rækker ind i i morgen";
+    } else if (!hasTomorrow) {
+      noteText = " · ud fra tilgængelige priser til kl. 24";
+    }
+
+    let deadlineLineHtml = "";
+    const currentHour = now.getHours();
+    const todayKey = toDayKey(now);
+    const todayFutureRows = todayItems.filter(
+      (r) => toDayKey(r.start) === todayKey && r.end.getTime() > now.getTime()
+    );
+
+    if (currentHour < 13) {
+      const morningBest = findBestConsecutiveWindow(todayFutureRows, 2, null, 13);
+      if (morningBest) {
+        deadlineLineHtml = `
+          <div class="saml-rec-line is-sub">
+            Færdig inden kl. 13.00: anbefaling kl. ${pad2(morningBest.first.start.getHours())}–${formatEndHour(morningBest.last)}.
+          </div>
+        `;
+      }
+    } else if (currentHour >= 13 && currentHour < 22) {
+      const eveningBest = findBestConsecutiveWindow(todayFutureRows, 2, null, 22);
+      if (eveningBest) {
+        deadlineLineHtml = `
+          <div class="saml-rec-line is-sub">
+            Færdig inden kl. 22.00: anbefaling kl. ${pad2(eveningBest.first.start.getHours())}–${formatEndHour(eveningBest.last)}.
+          </div>
+        `;
+      }
+    }
+
+    return `
+      <div class="saml-rec-box" aria-live="polite">
+        <div class="saml-rec-line">
+          <strong>Bedste 4 sammenhængende timer:</strong> kl. ${startH}–${endH}${noteText}.
+        </div>
+        ${deadlineLineHtml}
+      </div>
+    `;
+  }
+
   function rangeText(list) {
     if (!Array.isArray(list) || !list.length) return "--";
     const vals = list.map((x) => x.dkk);
@@ -756,6 +863,27 @@
     const style = document.createElement("style");
     style.id = "samlCalcModalStyle";
     style.textContent = `
+      .saml-rec-box {
+        margin: 8px 0 10px;
+        padding: 8px 11px;
+        border-radius: 10px;
+        background: #141b30;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        color: #f3f6ff;
+        font-size: 11.5px;
+        line-height: 1.4;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .saml-rec-line strong {
+        color: #00f5d4;
+        font-weight: 700;
+      }
+      .saml-rec-line.is-sub {
+        color: #9aa6c7;
+        font-size: 11px;
+      }
       .saml-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -1573,6 +1701,7 @@
 
   function renderCard() {
     try {
+      ensureModalStyles();
       const card = findElCard();
       if (!card) return;
 
@@ -1584,6 +1713,7 @@
 
       const now = new Date();
       const todayAnnotated = annotate(state.todayRows);
+      const tomorrowAnnotated = annotate(state.tomorrowRows);
       const currentRow = findCurrentRow(todayAnnotated.items, now);
 
       const headerPriceEl = document.getElementById("elHeaderPrice");
@@ -1638,6 +1768,7 @@
       if (hoursListEl) {
         hoursListEl.style.display = "block";
         hoursListEl.innerHTML = `
+          ${buildRecommendationHtml(todayAnnotated.items, tomorrowAnnotated.items, hasTomorrow, now)}
           <div class="clock-toolbar">
             <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
               <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
