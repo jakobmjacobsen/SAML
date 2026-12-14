@@ -1699,6 +1699,30 @@
     });
   }
 
+  function ensureRecommendationContainer(card, tierRowEl) {
+    let recEl = document.getElementById("samlPowerRecommendation");
+    if (!recEl && card) {
+      recEl = card.querySelector("#samlPowerRecommendation");
+    }
+    if (!recEl) {
+      recEl = document.createElement("div");
+      recEl.id = "samlPowerRecommendation";
+    }
+
+    if (tierRowEl && tierRowEl.parentNode) {
+      if (recEl.parentNode !== tierRowEl.parentNode || recEl.previousElementSibling !== tierRowEl) {
+        tierRowEl.parentNode.insertBefore(recEl, tierRowEl.nextSibling);
+      }
+    } else if (card) {
+      const hoursListEl = document.getElementById("hoursList");
+      if (hoursListEl && hoursListEl.parentNode && recEl.parentNode !== hoursListEl.parentNode) {
+        hoursListEl.parentNode.insertBefore(recEl, hoursListEl);
+      }
+    }
+
+    return recEl;
+  }
+
   function renderCard() {
     try {
       ensureModalStyles();
@@ -1743,8 +1767,10 @@
         { el: document.getElementById("highCard"), label: "Høj", tier: "high", list: todayAnnotated.high, valId: "highVal", slotId: "highSlot" }
       ];
 
+      let tierRowEl = null;
       for (const t of tierCards) {
         if (t.el) {
+          if (!tierRowEl) tierRowEl = t.el.parentElement;
           const lbl = t.el.querySelector(".stat-label");
           if (lbl) lbl.textContent = t.label;
           t.el.classList.toggle("is-current-tier", currentRow?.tier === t.tier);
@@ -1753,6 +1779,16 @@
         const slotEl = document.getElementById(t.slotId);
         if (valEl) valEl.innerHTML = rangeText(t.list);
         if (slotEl) slotEl.textContent = intervalsText(t.list);
+      }
+
+      const recEl = ensureRecommendationContainer(card, tierRowEl);
+      if (recEl) {
+        recEl.innerHTML = buildRecommendationHtml(
+          todayAnnotated.items,
+          tomorrowAnnotated.items,
+          state.tomorrowRows.length > 0,
+          now
+        );
       }
 
       const hasTomorrow = state.tomorrowRows.length > 0;
@@ -1768,7 +1804,6 @@
       if (hoursListEl) {
         hoursListEl.style.display = "block";
         hoursListEl.innerHTML = `
-          ${buildRecommendationHtml(todayAnnotated.items, tomorrowAnnotated.items, hasTomorrow, now)}
           <div class="clock-toolbar">
             <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
               <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
