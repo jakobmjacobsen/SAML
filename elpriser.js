@@ -847,6 +847,41 @@
     `;
   }
 
+  function buildClockTierSummaryHtml(annotated, activeRow) {
+    const tiers = [
+      { key: "cheap", label: "Lav", list: annotated.cheap },
+      { key: "mid", label: "Mellem", list: annotated.mid },
+      { key: "high", label: "Høj", list: annotated.high }
+    ];
+
+    return `
+      <div class="clock-tier-stack" aria-label="Prisniveauer for valgt dag">
+        ${tiers
+          .map((t) => {
+            const isActive = activeRow?.tier === t.key;
+            const firstHour = t.list?.[0]?.start instanceof Date ? t.list[0].start.getHours() : null;
+            const hasHours = typeof firstHour === "number";
+            return `
+              <button
+                type="button"
+                class="clock-tier-box tier-${t.key}${isActive ? " is-active" : ""}"
+                data-clock-tier-jump="${hasHours ? firstHour : ""}"
+                ${hasHours ? "" : "disabled"}
+                aria-label="${t.label}: ${t.list.length ? intervalsText(t.list) : "Ingen timer"}"
+              >
+                <div class="clock-tier-top">
+                  <span class="clock-tier-label">${t.label}</span>
+                  <span class="clock-tier-range">${rangeText(t.list)}</span>
+                </div>
+                <div class="clock-tier-slots">${intervalsText(t.list)}</div>
+              </button>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
   function findElCard() {
     return (
       document.getElementById("powerBox") ||
@@ -1697,6 +1732,20 @@
         }
       });
     });
+
+    card.querySelectorAll("[data-clock-tier-jump]").forEach((btn) => {
+      if (btn.dataset.clockTierBound === "1") return;
+      btn.dataset.clockTierBound = "1";
+      btn.addEventListener("click", (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (btn.disabled) return;
+        const h = Number(btn.getAttribute("data-clock-tier-jump"));
+        if (Number.isInteger(h) && h >= 0 && h <= 23) {
+          state.selectedHour = h;
+          renderCard();
+        }
+      });
+    });
   }
 
   function ensureRecommendationContainer(card, tierRowEl) {
@@ -1800,6 +1849,21 @@
       const clockSourceRows = isShowingTomorrow ? state.tomorrowRows : state.todayRows;
       const clockAnnotated = annotate(clockSourceRows);
 
+      const clockDefaultHour = !isShowingTomorrow
+        ? (currentRow ? currentRow.start.getHours() : now.getHours())
+        : (clockAnnotated.items[0]?.start?.getHours() ?? 0);
+
+      const clockActiveHour =
+        typeof state.selectedHour === "number" && state.selectedHour >= 0 && state.selectedHour <= 23
+          ? state.selectedHour
+          : clockDefaultHour;
+
+      const clockFocusRow =
+        clockAnnotated.items.find((r) => r.start.getHours() === clockActiveHour) ||
+        (!isShowingTomorrow ? currentRow : null) ||
+        clockAnnotated.items[0] ||
+        null;
+
       const hoursListEl = document.getElementById("hoursList");
       if (hoursListEl) {
         hoursListEl.style.display = "block";
@@ -1810,7 +1874,14 @@
               <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
             </div>
           </div>
-          ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
+          <div class="clock-split-layout">
+            <div class="clock-split-left">
+              ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
+            </div>
+            <div class="clock-split-right">
+              ${buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)}
+            </div>
+          </div>
         `;
       }
 
