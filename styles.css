@@ -1238,6 +1238,7 @@ textarea {
   transform: translateY(-1px);
 }
 
+/* Uret øverst og Lav/Mellem/Høj som vandret række i bunden på I morgen */
 .clock-split-layout {
   width: 100%;
   display: flex;
@@ -1337,7 +1338,7 @@ textarea {
 }
 
 .clock-tier-label {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
 }
@@ -1355,7 +1356,7 @@ textarea {
 }
 
 .clock-tier-range {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 800;
   line-height: 1.2;
   color: var(--text);
@@ -1364,13 +1365,13 @@ textarea {
 }
 
 .clock-tier-range .kr-unit {
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: var(--muted);
 }
 
 .clock-tier-slots {
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: var(--text);
   line-height: 1.28;
@@ -1379,49 +1380,27 @@ textarea {
   word-break: break-word;
 }
 
-@media (min-width: 701px) {
-  .clock-split-layout.has-tiers {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+@media (max-width: 480px) {
+  .clock-tier-stack {
+    gap: 5px;
   }
 
-  .clock-split-layout.has-tiers .clock-split-left {
-    width: auto;
-    flex: 0 0 auto;
-    justify-content: flex-start;
+  .clock-tier-box {
+    padding: 6px;
+    border-radius: 8px;
   }
 
-  .clock-split-layout.has-tiers .clock-split-right {
-    width: auto;
-    flex: 1 1 0;
-    min-width: 112px;
-    align-self: stretch;
-    display: flex;
+  .clock-tier-label {
+    font-size: 0.68rem;
   }
 
-  .clock-split-layout.has-tiers .clock-tier-stack {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 7px;
+  .clock-tier-range {
+    font-size: 0.76rem;
   }
 
-  .clock-split-layout.has-tiers .clock-tier-box {
-    text-align: left;
-  }
-
-  .clock-split-layout.has-tiers .clock-tier-top {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px;
-  }
-
-  .clock-split-layout.has-tiers .clock-tier-slots {
-    text-align: left;
-    color: var(--muted);
+  .clock-tier-slots {
+    font-size: 0.62rem;
+    line-height: 1.25;
   }
 }
 
