@@ -81,6 +81,7 @@ textarea {
 .meal-mini-btn,
 .meal-ac-item,
 .meal-insp-btn,
+.meal-save-later-btn,
 .meal-insp-close,
 .meal-insp-add-btn,
 .board-add-btn,
@@ -1781,33 +1782,54 @@ textarea {
 
 .meal-insp-bar {
   display: flex;
-  justify-content: center;
   align-items: center;
+  gap: 7px;
   margin-bottom: 10px;
 }
 
-.meal-insp-btn {
-  width: 100%;
-  max-width: 240px;
-  padding: 9px 18px;
-  border-radius: 11px;
-  border: 1px solid rgba(123, 97, 255, 0.55);
-  background: linear-gradient(135deg, rgba(123, 97, 255, 0.22), rgba(0, 245, 212, 0.14));
+.meal-insp-btn,
+.meal-save-later-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 245, 212, 0.35);
+  background: var(--surface-2);
   color: var(--text);
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   text-align: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 14px rgba(123, 97, 255, 0.18);
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
 }
 
 .meal-insp-btn:hover,
-.meal-insp-btn:active {
+.meal-insp-btn:active,
+.meal-save-later-btn:hover,
+.meal-save-later-btn:active {
   border-color: var(--neon-1);
-  background: linear-gradient(135deg, rgba(0, 245, 212, 0.22), rgba(123, 97, 255, 0.22));
+  background: rgba(0, 245, 212, 0.12);
   color: var(--neon-1);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 245, 212, 0.28);
+}
+
+.meal-quick-save-box {
+  margin-bottom: 10px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid rgba(0, 245, 212, 0.28);
+}
+
+.meal-quick-save-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meal-quick-save-input {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .meal-suggest-empty {
@@ -2194,6 +2216,15 @@ textarea {
   padding-right: 2px;
 }
 
+.meal-insp-section-title {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 #mealInspirationModal .meal-insp-row {
   display: flex;
   align-items: center;
@@ -2203,6 +2234,10 @@ textarea {
   border-radius: 12px;
   background: var(--surface-2);
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#mealInspirationModal .meal-insp-row.is-saved {
+  border-color: rgba(0, 245, 212, 0.25);
 }
 
 #mealInspirationModal .meal-insp-meta {
@@ -2222,6 +2257,13 @@ textarea {
 #mealInspirationModal .meal-insp-count {
   font-size: 0.7rem;
   color: var(--muted);
+}
+
+#mealInspirationModal .meal-insp-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 #mealInspirationModal .meal-insp-add-btn {
