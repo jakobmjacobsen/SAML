@@ -43,6 +43,33 @@
       .replace(/'/g, "&#39;");
   }
 
+  function renderStarIcon(active) {
+    if (active) {
+      return `
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+            d="M12 2.9l2.82 5.72 6.31.92-4.56 4.45 1.08 6.29L12 17.31l-5.65 2.97 1.08-6.29-4.56-4.45 6.31-.92L12 2.9z"
+          />
+        </svg>
+      `;
+    }
+
+    return `
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linejoin="round"
+          d="M12 2.9l2.82 5.72 6.31.92-4.56 4.45 1.08 6.29L12 17.31l-5.65 2.97 1.08-6.29-4.56-4.45 6.31-.92L12 2.9z"
+        />
+      </svg>
+    `;
+  }
+
   function getActiveUser() {
     if (window.samlAuth && typeof window.samlAuth.getCurrentUser === "function") {
       return window.samlAuth.getCurrentUser();
@@ -513,7 +540,7 @@
                 aria-pressed="${item.pinned ? "true" : "false"}"
                 aria-label="${escapeHtml(starLabel)}"
                 title="${escapeHtml(starLabel)}"
-              >${item.pinned ? "★" : "☆"}</button>
+              >${renderStarIcon(Boolean(item.pinned))}</button>
               <button
                 type="button"
                 class="board-mini-btn"
