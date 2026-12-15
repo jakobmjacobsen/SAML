@@ -677,6 +677,22 @@
     `;
   }
 
+  function rangePlainText(list) {
+    if (!Array.isArray(list) || !list.length) return "--";
+    const vals = list.map((x) => x.dkk);
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    if (typeof lo !== "number" || Number.isNaN(lo) || typeof hi !== "number" || Number.isNaN(hi)) {
+      return "--";
+    }
+    const loStr = lo.toFixed(2).replace(".", ",");
+    if (lo === hi) {
+      return `${loStr} kr.`;
+    }
+    const hiStr = hi.toFixed(2).replace(".", ",");
+    return `${loStr}–${hiStr} kr.`;
+  }
+
   function rangeText(list) {
     if (!Array.isArray(list) || !list.length) return "--";
     const vals = list.map((x) => x.dkk);
@@ -687,10 +703,10 @@
     }
     const loStr = lo.toFixed(2).replace(".", ",");
     if (lo === hi) {
-      return `${loStr} <span class="kr-unit">kr.</span>`;
+      return `${loStr} kr.`;
     }
     const hiStr = hi.toFixed(2).replace(".", ",");
-    return `${loStr}–${hiStr} <span class="kr-unit">kr.</span>`;
+    return `${loStr}–${hiStr} kr.`;
   }
 
   function intervalsText(items) {
@@ -875,9 +891,9 @@
 
   function buildClockTierSummaryHtml(annotated) {
     const tiers = [
-      { key: "cheap", label: "Lav", list: annotated.cheap },
-      { key: "mid", label: "Mellem", list: annotated.mid },
-      { key: "high", label: "Høj", list: annotated.high }
+      { key: "cheap", list: annotated.cheap },
+      { key: "mid", list: annotated.mid },
+      { key: "high", list: annotated.high }
     ];
 
     return `
@@ -886,16 +902,16 @@
           .map((t) => {
             const firstHour = t.list?.[0]?.start instanceof Date ? t.list[0].start.getHours() : null;
             const hasHours = typeof firstHour === "number";
+            const plainRange = rangePlainText(t.list);
             return `
               <button
                 type="button"
                 class="clock-tier-box tier-${t.key}"
                 data-clock-tier-jump="${hasHours ? firstHour : ""}"
                 ${hasHours ? "" : "disabled"}
-                aria-label="${t.label}: ${rangeText(t.list)}"
+                aria-label="${plainRange}"
               >
-                <span class="clock-tier-label">${t.label}</span>
-                <span class="clock-tier-range">${rangeText(t.list)}</span>
+                <span class="clock-tier-range">${plainRange}</span>
               </button>
             `;
           })
@@ -924,30 +940,34 @@
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        align-items: flex-end !important;
+        align-items: center !important;
         justify-content: flex-start !important;
-        gap: 8px !important;
+        gap: 6px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
         flex: 0 0 auto !important;
         flex-shrink: 0 !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
         flex: 0 1 auto !important;
         width: auto !important;
         max-width: 100% !important;
         min-width: 0 !important;
-        gap: 2px !important;
+        gap: 4px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
         display: inline-flex !important;
         flex-direction: row !important;
         align-items: center !important;
-        justify-content: flex-start !important;
-        min-height: 20px !important;
-        padding: 1.5px 7px !important;
-        border-radius: 6px !important;
-        gap: 6px !important;
+        justify-content: center !important;
+        min-height: 24px !important;
+        padding: 3px 7px !important;
+        border-radius: 7px !important;
+        gap: 0 !important;
         box-shadow: none !important;
         filter: none !important;
         outline: none !important;
@@ -955,12 +975,6 @@
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box.is-active {
         box-shadow: none !important;
         filter: none !important;
-      }
-      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
-        font-size: 0.68rem !important;
-        line-height: 1.15 !important;
-        min-width: 38px !important;
-        text-align: left !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
         font-size: 0.7rem !important;
@@ -1901,7 +1915,7 @@
         }
         const valEl = document.getElementById(t.valId);
         const slotEl = document.getElementById(t.slotId);
-        if (valEl) valEl.innerHTML = rangeText(t.list);
+        if (valEl) valEl.textContent = rangePlainText(t.list);
         if (slotEl) slotEl.textContent = intervalsText(t.list);
       }
 
