@@ -1,4 +1,4 @@
-// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, redigering, træk-og-slip, fremhævning & private noter)
+// opslagstavle.js — SAML Opslagstavle (fælles huskeliste, redigering, træk-og-slip, stjerne-fremhævning & private noter)
 (() => {
   "use strict";
 
@@ -451,7 +451,7 @@
 
         const tags = [];
         if (isPinnedActive) {
-          tags.push(`<span class="board-tag is-pinned">Fremhævet</span>`);
+          tags.push(`<span class="board-tag is-pinned">★ Fremhævet</span>`);
         }
         if (item.isPrivate) {
           tags.push(`<span class="board-tag is-private">Privat</span>`);
@@ -459,6 +459,10 @@
         if (ownerName) {
           tags.push(`<span class="board-tag board-owner-tag">${escapeHtml(ownerName)}</span>`);
         }
+
+        const starLabel = item.pinned
+          ? `Fjern fremhævning af ${displayText}`
+          : `Fremhæv ${displayText}`;
 
         const bodyHtml = isEditing
           ? `
@@ -504,14 +508,17 @@
             <div class="board-item-actions">
               <button
                 type="button"
+                class="board-star-btn${item.pinned ? " is-starred" : ""}"
+                data-action="toggle-pin"
+                aria-pressed="${item.pinned ? "true" : "false"}"
+                aria-label="${escapeHtml(starLabel)}"
+                title="${escapeHtml(starLabel)}"
+              >${item.pinned ? "★" : "☆"}</button>
+              <button
+                type="button"
                 class="board-mini-btn"
                 data-action="start-edit"
               >Rediger</button>
-              <button
-                type="button"
-                class="board-mini-btn${item.pinned ? " is-active-pin" : ""}"
-                data-action="toggle-pin"
-              >${item.pinned ? "Fjern fremhæv" : "Fremhæv"}</button>
               <button
                 type="button"
                 class="board-mini-btn${item.isPrivate ? " is-active-private" : ""}"
