@@ -84,6 +84,7 @@ textarea {
 .meal-insp-close,
 .meal-insp-add-btn,
 .board-add-btn,
+.board-star-btn,
 .board-mini-btn,
 .board-clear-btn,
 .clock-day-btn,
@@ -2481,6 +2482,45 @@ textarea {
   flex-wrap: wrap;
 }
 
+#boardBox .board-star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 25px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  line-height: 1;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#boardBox .board-star-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+#boardBox .board-star-btn:hover,
+#boardBox .board-star-btn:active,
+#boardBox .board-star-btn:focus-visible {
+  border-color: rgba(255, 209, 102, 0.65);
+  background: rgba(255, 209, 102, 0.14);
+  color: var(--mid);
+  outline: none;
+}
+
+#boardBox .board-star-btn.is-starred {
+  border-color: rgba(255, 209, 102, 0.65);
+  background: rgba(255, 209, 102, 0.18);
+  color: var(--mid);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.18);
+}
+
 .board-mini-btn {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
@@ -2575,5 +2615,11 @@ textarea {
 @media (max-width: 600px) {
   .board-item-top {
     flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .board-meta {
+    flex-basis: 100%;
+    padding-left: 26px;
   }
 }
