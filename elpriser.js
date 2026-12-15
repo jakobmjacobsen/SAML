@@ -804,7 +804,6 @@
         sectors.push(sectorMarkup);
       }
 
-      // Tallet sidder på selve skillelinjen (h * stepDeg) mellem blokkene
       if (h % 2 === 0) {
         const boundaryDeg = h * stepDeg;
         const pos = polarToCartesian(cx, cy, rTickLabel, boundaryDeg);
@@ -925,6 +924,26 @@
     const style = document.createElement("style");
     style.id = "samlCalcModalStyle";
     style.textContent = `
+      .clock-toolbar.has-tomorrow-tiers {
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
+        align-self: flex-start;
+        flex-shrink: 0;
+      }
+      .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      @media (max-width: 600px) {
+        .clock-toolbar.has-tomorrow-tiers {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
       .saml-rec-box {
         margin: 8px 0 10px;
         padding: 8px 11px;
@@ -1897,37 +1916,30 @@
         clockAnnotated.items[0] ||
         null;
 
-      const showBottomTiers = isShowingTomorrow;
-      const bottomPanelHtml = showBottomTiers
-        ? `
-          <div class="clock-split-layout has-tiers">
-            <div class="clock-split-left">
-              ${buildClockSvgHtml(clockAnnotated.items, now, false)}
-            </div>
-            <div class="clock-split-right">
-              ${buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)}
-            </div>
+      const tomorrowTiersAsideHtml = isShowingTomorrow
+        ? buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)
+        : "";
+
+      const clockSectionHtml = `
+        <div class="clock-split-layout ${isShowingTomorrow ? "has-tiers" : "is-single"}">
+          <div class="clock-split-left">
+            ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
           </div>
-        `
-        : `
-          <div class="clock-split-layout is-single">
-            <div class="clock-split-left">
-              ${buildClockSvgHtml(clockAnnotated.items, now, true)}
-            </div>
-          </div>
-        `;
+        </div>
+      `;
 
       const hoursListEl = document.getElementById("hoursList");
       if (hoursListEl) {
         hoursListEl.style.display = "block";
         hoursListEl.innerHTML = `
-          <div class="clock-toolbar">
+          <div class="clock-toolbar${isShowingTomorrow ? " has-tomorrow-tiers" : ""}">
             <div class="clock-day-switch" role="group" aria-label="Vælg dag på prisuret">
               <button type="button" class="clock-day-btn ${!isShowingTomorrow ? "is-active" : ""}" data-clock-day="today">I dag</button>
               <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
             </div>
+            ${tomorrowTiersAsideHtml}
           </div>
-          ${bottomPanelHtml}
+          ${clockSectionHtml}
         `;
       }
 
