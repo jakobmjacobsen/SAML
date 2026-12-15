@@ -1237,6 +1237,188 @@ textarea {
   transform: translateY(-1px);
 }
 
+.clock-split-layout {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.clock-split-left {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.clock-split-left .price-clock-wrap {
+  padding: 10px 6px;
+}
+
+.clock-split-right {
+  flex: 1 1 0;
+  min-width: 112px;
+  align-self: stretch;
+  display: flex;
+}
+
+.clock-tier-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+
+.clock-tier-box {
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.clock-tier-box:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.clock-tier-box:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.clock-tier-box.tier-cheap {
+  background: var(--cheap-bg);
+  border-color: var(--cheap-border);
+}
+
+.clock-tier-box.tier-mid {
+  background: var(--mid-bg);
+  border-color: var(--mid-border);
+}
+
+.clock-tier-box.tier-high {
+  background: var(--high-bg);
+  border-color: var(--high-border);
+}
+
+.clock-tier-box.tier-cheap.is-active {
+  background: rgba(46, 229, 157, 0.16);
+  border-color: var(--good);
+  box-shadow: 0 0 0 1px rgba(46, 229, 157, 0.25), 0 0 12px rgba(46, 229, 157, 0.18);
+}
+
+.clock-tier-box.tier-mid.is-active {
+  background: rgba(255, 209, 102, 0.16);
+  border-color: var(--mid);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.25), 0 0 12px rgba(255, 209, 102, 0.18);
+}
+
+.clock-tier-box.tier-high.is-active {
+  background: rgba(255, 92, 119, 0.16);
+  border-color: var(--high);
+  box-shadow: 0 0 0 1px rgba(255, 92, 119, 0.25), 0 0 12px rgba(255, 92, 119, 0.2);
+}
+
+.clock-tier-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.clock-tier-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.clock-tier-box.tier-cheap .clock-tier-label {
+  color: var(--good);
+}
+
+.clock-tier-box.tier-mid .clock-tier-label {
+  color: var(--mid);
+}
+
+.clock-tier-box.tier-high .clock-tier-label {
+  color: var(--high);
+}
+
+.clock-tier-range {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock-tier-range .kr-unit {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.clock-tier-slots {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+@media (max-width: 560px) {
+  .clock-split-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .clock-split-left {
+    justify-content: center;
+  }
+
+  .clock-split-right {
+    min-width: 0;
+    align-self: auto;
+  }
+
+  .clock-tier-stack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .clock-tier-box {
+    padding: 7px 8px;
+  }
+
+  .clock-tier-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .clock-tier-range {
+    font-size: 0.74rem;
+  }
+
+  .clock-tier-slots {
+    font-size: 0.64rem;
+  }
+}
+
 /* Indkøbsliste-modul (#shopBox) */
 .shop-form {
   display: flex;
