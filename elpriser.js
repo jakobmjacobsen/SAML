@@ -927,7 +927,7 @@
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        align-items: flex-start !important;
+        align-items: flex-end !important;
         justify-content: flex-start !important;
         gap: 6px !important;
       }
@@ -940,11 +940,11 @@
         width: auto !important;
         max-width: 270px !important;
         min-width: 0 !important;
-        gap: 1.5px !important;
+        gap: 1px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
-        min-height: 17px !important;
-        padding: 0.5px 5px !important;
+        min-height: 15px !important;
+        padding: 0 5px !important;
         border-radius: 5px !important;
         gap: 4px !important;
         box-shadow: none !important;
@@ -959,17 +959,17 @@
         gap: 3px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
-        font-size: 0.6rem !important;
-        line-height: 1.1 !important;
-        min-width: 34px !important;
+        font-size: 0.58rem !important;
+        line-height: 1.05 !important;
+        min-width: 32px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
-        font-size: 0.62rem !important;
-        line-height: 1.1 !important;
+        font-size: 0.6rem !important;
+        line-height: 1.05 !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-slots {
-        font-size: 0.58rem !important;
-        line-height: 1.1 !important;
+        font-size: 0.56rem !important;
+        line-height: 1.05 !important;
       }
       .saml-rec-box {
         margin: 8px 0 10px;
