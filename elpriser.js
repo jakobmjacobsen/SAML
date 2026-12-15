@@ -929,7 +929,7 @@
         flex-wrap: nowrap !important;
         align-items: flex-end !important;
         justify-content: flex-start !important;
-        gap: 6px !important;
+        gap: 8px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
         flex: 0 0 auto !important;
@@ -938,15 +938,15 @@
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
         flex: 0 1 auto !important;
         width: auto !important;
-        max-width: 270px !important;
+        max-width: 310px !important;
         min-width: 0 !important;
-        gap: 1px !important;
+        gap: 2px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
-        min-height: 15px !important;
-        padding: 0 5px !important;
-        border-radius: 5px !important;
-        gap: 4px !important;
+        min-height: 20px !important;
+        padding: 1.5px 7px !important;
+        border-radius: 6px !important;
+        gap: 5px !important;
         box-shadow: none !important;
         filter: none !important;
         outline: none !important;
@@ -956,20 +956,20 @@
         filter: none !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-top {
-        gap: 3px !important;
+        gap: 4px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
-        font-size: 0.58rem !important;
-        line-height: 1.05 !important;
-        min-width: 32px !important;
+        font-size: 0.68rem !important;
+        line-height: 1.15 !important;
+        min-width: 38px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
-        font-size: 0.6rem !important;
-        line-height: 1.05 !important;
+        font-size: 0.7rem !important;
+        line-height: 1.15 !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-slots {
-        font-size: 0.56rem !important;
-        line-height: 1.05 !important;
+        font-size: 0.65rem !important;
+        line-height: 1.15 !important;
       }
       .saml-rec-box {
         margin: 8px 0 10px;
