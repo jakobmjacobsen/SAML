@@ -892,13 +892,10 @@
                 class="clock-tier-box tier-${t.key}"
                 data-clock-tier-jump="${hasHours ? firstHour : ""}"
                 ${hasHours ? "" : "disabled"}
-                aria-label="${t.label}: ${t.list.length ? intervalsText(t.list) : "Ingen timer"}"
+                aria-label="${t.label}: ${rangeText(t.list)}"
               >
-                <div class="clock-tier-top">
-                  <span class="clock-tier-label">${t.label}</span>
-                  <span class="clock-tier-range">${rangeText(t.list)}</span>
-                </div>
-                <div class="clock-tier-slots">${intervalsText(t.list)}</div>
+                <span class="clock-tier-label">${t.label}</span>
+                <span class="clock-tier-range">${rangeText(t.list)}</span>
               </button>
             `;
           })
@@ -938,15 +935,19 @@
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
         flex: 0 1 auto !important;
         width: auto !important;
-        max-width: 310px !important;
+        max-width: 100% !important;
         min-width: 0 !important;
         gap: 2px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
         min-height: 20px !important;
         padding: 1.5px 7px !important;
         border-radius: 6px !important;
-        gap: 5px !important;
+        gap: 6px !important;
         box-shadow: none !important;
         filter: none !important;
         outline: none !important;
@@ -955,21 +956,16 @@
         box-shadow: none !important;
         filter: none !important;
       }
-      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-top {
-        gap: 4px !important;
-      }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
         font-size: 0.68rem !important;
         line-height: 1.15 !important;
         min-width: 38px !important;
+        text-align: left !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
         font-size: 0.7rem !important;
         line-height: 1.15 !important;
-      }
-      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-slots {
-        font-size: 0.65rem !important;
-        line-height: 1.15 !important;
+        white-space: nowrap !important;
       }
       .saml-rec-box {
         margin: 8px 0 10px;
