@@ -507,7 +507,6 @@
                 />
                 <span class="board-text">${escapeHtml(displayText)}</span>
               </label>
-              <div class="board-meta">${tags.join("")}</div>
             </div>
           `;
 
@@ -515,29 +514,32 @@
           <div class="${classes.join(" ")}" data-note-id="${escapeHtml(item.id)}"${styleAttr}>
             ${bodyHtml}
             <div class="board-item-actions">
-              <button
-                type="button"
-                class="board-star-btn${item.pinned ? " is-starred" : ""}"
-                data-action="toggle-pin"
-                aria-pressed="${item.pinned ? "true" : "false"}"
-                aria-label="${escapeHtml(starLabel)}"
-                title="${escapeHtml(starLabel)}"
-              >${renderStarIcon(Boolean(item.pinned))}</button>
-              <button
-                type="button"
-                class="board-mini-btn"
-                data-action="start-edit"
-              >Rediger</button>
-              <button
-                type="button"
-                class="board-mini-btn${item.isPrivate ? " is-active-private" : ""}"
-                data-action="toggle-private"
-              >${item.isPrivate ? "Gør fælles" : "Gør privat"}</button>
-              <button
-                type="button"
-                class="board-mini-btn board-mini-del"
-                data-action="delete"
-              >Slet</button>
+              <div class="board-action-btns">
+                <button
+                  type="button"
+                  class="board-star-btn${item.pinned ? " is-starred" : ""}"
+                  data-action="toggle-pin"
+                  aria-pressed="${item.pinned ? "true" : "false"}"
+                  aria-label="${escapeHtml(starLabel)}"
+                  title="${escapeHtml(starLabel)}"
+                >${renderStarIcon(Boolean(item.pinned))}</button>
+                <button
+                  type="button"
+                  class="board-mini-btn"
+                  data-action="start-edit"
+                >Rediger</button>
+                <button
+                  type="button"
+                  class="board-mini-btn${item.isPrivate ? " is-active-private" : ""}"
+                  data-action="toggle-private"
+                >${item.isPrivate ? "Gør fælles" : "Gør privat"}</button>
+                <button
+                  type="button"
+                  class="board-mini-btn board-mini-del"
+                  data-action="delete"
+                >Slet</button>
+              </div>
+              <div class="board-meta">${tags.join("")}</div>
             </div>
           </div>
         `;
