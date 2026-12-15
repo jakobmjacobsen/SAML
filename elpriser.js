@@ -855,7 +855,7 @@
     ];
 
     return `
-      <div class="clock-tier-stack" aria-label="Prisniveauer for valgt dag">
+      <div class="clock-tier-stack" aria-label="Prisniveauer i morgen">
         ${tiers
           .map((t) => {
             const isActive = activeRow?.tier === t.key;
@@ -1864,6 +1864,26 @@
         clockAnnotated.items[0] ||
         null;
 
+      const showBottomTiers = isShowingTomorrow;
+      const bottomPanelHtml = showBottomTiers
+        ? `
+          <div class="clock-split-layout has-tiers">
+            <div class="clock-split-left">
+              ${buildClockSvgHtml(clockAnnotated.items, now, false)}
+            </div>
+            <div class="clock-split-right">
+              ${buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)}
+            </div>
+          </div>
+        `
+        : `
+          <div class="clock-split-layout is-single">
+            <div class="clock-split-left">
+              ${buildClockSvgHtml(clockAnnotated.items, now, true)}
+            </div>
+          </div>
+        `;
+
       const hoursListEl = document.getElementById("hoursList");
       if (hoursListEl) {
         hoursListEl.style.display = "block";
@@ -1874,14 +1894,7 @@
               <button type="button" class="clock-day-btn ${isShowingTomorrow ? "is-active" : ""}" data-clock-day="tomorrow" ${hasTomorrow ? "" : "disabled"}>I morgen${hasTomorrow ? "" : " (senere)"}</button>
             </div>
           </div>
-          <div class="clock-split-layout">
-            <div class="clock-split-left">
-              ${buildClockSvgHtml(clockAnnotated.items, now, !isShowingTomorrow)}
-            </div>
-            <div class="clock-split-right">
-              ${buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)}
-            </div>
-          </div>
+          ${bottomPanelHtml}
         `;
       }
 
