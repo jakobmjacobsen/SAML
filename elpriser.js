@@ -694,19 +694,7 @@
   }
 
   function rangeText(list) {
-    if (!Array.isArray(list) || !list.length) return "--";
-    const vals = list.map((x) => x.dkk);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    if (typeof lo !== "number" || Number.isNaN(lo) || typeof hi !== "number" || Number.isNaN(hi)) {
-      return "--";
-    }
-    const loStr = lo.toFixed(2).replace(".", ",");
-    if (lo === hi) {
-      return `${loStr} kr.`;
-    }
-    const hiStr = hi.toFixed(2).replace(".", ",");
-    return `${loStr}–${hiStr} kr.`;
+    return rangePlainText(list);
   }
 
   function intervalsText(items) {
@@ -936,6 +924,23 @@
     const style = document.createElement("style");
     style.id = "samlCalcModalStyle";
     style.textContent = `
+      @keyframes samlNowSoftFlash {
+        0%, 100% {
+          fill-opacity: 0.72;
+        }
+        50% {
+          fill-opacity: 1;
+        }
+      }
+      #hoursList .price-clock-svg .clock-sector.is-now {
+        animation: samlNowSoftFlash 2.4s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hoursList .price-clock-svg .clock-sector.is-now {
+          animation: none;
+          fill-opacity: 1;
+        }
+      }
       #hoursList .clock-toolbar.has-tomorrow-tiers {
         display: flex !important;
         flex-direction: row !important;
