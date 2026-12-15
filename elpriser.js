@@ -924,25 +924,38 @@
     const style = document.createElement("style");
     style.id = "samlCalcModalStyle";
     style.textContent = `
-      .clock-toolbar.has-tomorrow-tiers {
-        display: flex;
-        align-items: stretch;
-        justify-content: space-between;
-        gap: 8px;
+      #hoursList .clock-toolbar.has-tomorrow-tiers {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
       }
-      .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
-        align-self: flex-start;
-        flex-shrink: 0;
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
+        flex: 0 0 auto !important;
+        flex-shrink: 0 !important;
       }
-      .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
-        flex: 1 1 auto;
-        min-width: 0;
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        gap: 3px !important;
       }
-      @media (max-width: 600px) {
-        .clock-toolbar.has-tomorrow-tiers {
-          flex-direction: column;
-          align-items: stretch;
-        }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
+        min-height: 26px !important;
+        padding: 3px 8px !important;
+        border-radius: 7px !important;
+        gap: 6px !important;
+      }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
+        font-size: 0.68rem !important;
+        min-width: 44px !important;
+      }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
+        font-size: 0.72rem !important;
+      }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-slots {
+        font-size: 0.66rem !important;
       }
       .saml-rec-box {
         margin: 8px 0 10px;
