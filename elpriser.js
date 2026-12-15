@@ -649,11 +649,10 @@
       </div>
     `;
 
-    const before14Today = findBestConsecutiveWindow(eligibleTodayRows, 4, 14);
+    // "Inden kl. 14.00" vises først fra midnat (00:00) på selve dagen og frem
+    const isAfter13 = now.getHours() >= 13;
+    const before14Today = isAfter13 ? null : findBestConsecutiveWindow(eligibleTodayRows, 4, 14);
     const before22Today = findBestConsecutiveWindow(eligibleTodayRows, 4, 22);
-    const before14Tomorrow = hasTomorrow
-      ? findBestConsecutiveWindow(eligibleTomorrowRows, 4, 14)
-      : null;
 
     const lineBefore14TodayHtml = before14Today
       ? `<div class="saml-rec-line is-sub">Inden kl. 14.00: ${formatWindowSpan(before14Today)}.</div>`
@@ -663,13 +662,8 @@
       ? `<div class="saml-rec-line is-sub">Inden kl. 22.00: ${formatWindowSpan(before22Today)}.</div>`
       : "";
 
-    const lineBefore14TomorrowHtml = before14Tomorrow
-      ? `<div class="saml-rec-line is-sub">Inden kl. 14.00 i morgen: ${formatWindowSpan(before14Tomorrow)}.</div>`
-      : "";
-
-    const isAfter13 = now.getHours() >= 13;
     const subLinesHtml = isAfter13
-      ? `${lineBefore22TodayHtml}${lineBefore14TomorrowHtml}`
+      ? `${lineBefore22TodayHtml}`
       : `${lineBefore14TodayHtml}${lineBefore22TodayHtml}`;
 
     return `
