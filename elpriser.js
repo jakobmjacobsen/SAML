@@ -687,10 +687,10 @@
     }
     const loStr = lo.toFixed(2).replace(".", ",");
     if (lo === hi) {
-      return `${loStr} kr.`;
+      return loStr;
     }
     const hiStr = hi.toFixed(2).replace(".", ",");
-    return `${loStr}–${hiStr} kr.`;
+    return `${loStr}–${hiStr}`;
   }
 
   function rangeText(list) {
