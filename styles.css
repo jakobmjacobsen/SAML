@@ -2441,7 +2441,7 @@ textarea {
   align-items: center;
   gap: 5px;
   flex-shrink: 0;
-  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .board-tag {
@@ -2478,8 +2478,18 @@ textarea {
 .board-item-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: nowrap;
+}
+
+.board-action-btns {
+  display: flex;
+  align-items: center;
   gap: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 #boardBox .board-star-btn {
@@ -2614,12 +2624,33 @@ textarea {
 
 @media (max-width: 600px) {
   .board-item-top {
-    flex-wrap: wrap;
-    row-gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .board-item-actions {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .board-action-btns {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  #boardBox .board-star-btn {
+    width: 26px;
+    height: 24px;
+  }
+
+  .board-mini-btn {
+    padding: 4px 7px;
+    font-size: 0.7rem;
   }
 
   .board-meta {
-    flex-basis: 100%;
-    padding-left: 26px;
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
+    padding-left: 0;
   }
 }
