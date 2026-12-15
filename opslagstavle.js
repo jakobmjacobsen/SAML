@@ -46,26 +46,15 @@
   function renderStarIcon(active) {
     if (active) {
       return `
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-            d="M12 2.9l2.82 5.72 6.31.92-4.56 4.45 1.08 6.29L12 17.31l-5.65 2.97 1.08-6.29-4.56-4.45 6.31-.92L12 2.9z"
-          />
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.48 1.09 6.33L12 17.3l-5.69 2.99 1.09-6.33-4.6-4.48 6.36-.92L12 2.8z" />
         </svg>
       `;
     }
 
     return `
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          stroke="currentColor"
-          stroke-width="1.85"
-          stroke-linejoin="round"
-          d="M12 2.9l2.82 5.72 6.31.92-4.56 4.45 1.08 6.29L12 17.31l-5.65 2.97 1.08-6.29-4.56-4.45 6.31-.92L12 2.9z"
-        />
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.48 1.09 6.33L12 17.3l-5.69 2.99 1.09-6.33-4.6-4.48 6.36-.92L12 2.8z" />
       </svg>
     `;
   }
@@ -316,7 +305,6 @@
     const targetItem = allItems.find((x) => x.id === targetId);
     if (!sourceItem || !targetItem) return;
 
-    // Fremhævede forbliver øverst: må kun flyttes mellem fremhævede, og ikke-fremhævede kun mellem ikke-fremhævede
     if (!isSameGroup(sourceItem, targetItem)) {
       return;
     }
