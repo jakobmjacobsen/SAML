@@ -957,7 +957,7 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 8px;
+  padding: 16px 8px;
   border-radius: 14px;
   background:
     radial-gradient(circle at 50% 35%, rgba(123, 97, 255, 0.11), rgba(9, 13, 25, 0.96) 72%);
@@ -969,17 +969,17 @@ textarea {
 
 .price-clock-stage {
   position: relative;
-  width: min(100%, 284px);
-  height: 284px;
-  flex: 0 0 284px;
+  width: min(100%, 288px);
+  height: 288px;
+  flex: 0 0 288px;
   filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.55));
 }
 
 @media (max-width: 360px) {
   .price-clock-stage {
-    width: 244px;
-    height: 244px;
-    flex-basis: 244px;
+    width: 248px;
+    height: 248px;
+    flex-basis: 248px;
   }
 }
 
@@ -1108,8 +1108,8 @@ textarea {
   top: 50%;
   left: 50%;
   z-index: 2;
-  width: 124px;
-  height: 124px;
+  width: 120px;
+  height: 120px;
   margin: 0;
   border-radius: 50%;
   transform: translate(-50%, -50%);
