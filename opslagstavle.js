@@ -395,7 +395,6 @@
 
     const openCount = visible.filter((x) => !x.done).length;
     const doneCount = visible.filter((x) => x.done).length;
-    const pinnedCount = visible.filter((x) => !x.done && x.pinned).length;
     const countLabel = `${openCount} ${openCount === 1 ? "note" : "noter"}`;
 
     if (headerCountEl) {
@@ -404,9 +403,7 @@
     }
 
     if (subCountEl) {
-      if (pinnedCount > 0) {
-        subCountEl.textContent = `${countLabel} · ${pinnedCount} fremhævet`;
-      } else if (doneCount > 0) {
+      if (doneCount > 0) {
         subCountEl.textContent = `${openCount} aktive · ${doneCount} krydset`;
       } else {
         subCountEl.textContent = countLabel;
@@ -465,9 +462,6 @@
         const styleAttr = cssVars ? ` style="${escapeHtml(cssVars)}"` : "";
 
         const tags = [];
-        if (isPinnedActive) {
-          tags.push(`<span class="board-tag is-pinned">★ Fremhævet</span>`);
-        }
         if (item.isPrivate) {
           tags.push(`<span class="board-tag is-private">Privat</span>`);
         }
