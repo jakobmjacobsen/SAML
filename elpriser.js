@@ -873,7 +873,7 @@
     `;
   }
 
-  function buildClockTierSummaryHtml(annotated, activeRow) {
+  function buildClockTierSummaryHtml(annotated) {
     const tiers = [
       { key: "cheap", label: "Lav", list: annotated.cheap },
       { key: "mid", label: "Mellem", list: annotated.mid },
@@ -884,13 +884,12 @@
       <div class="clock-tier-stack" aria-label="Prisniveauer i morgen">
         ${tiers
           .map((t) => {
-            const isActive = activeRow?.tier === t.key;
             const firstHour = t.list?.[0]?.start instanceof Date ? t.list[0].start.getHours() : null;
             const hasHours = typeof firstHour === "number";
             return `
               <button
                 type="button"
-                class="clock-tier-box tier-${t.key}${isActive ? " is-active" : ""}"
+                class="clock-tier-box tier-${t.key}"
                 data-clock-tier-jump="${hasHours ? firstHour : ""}"
                 ${hasHours ? "" : "disabled"}
                 aria-label="${t.label}: ${t.list.length ? intervalsText(t.list) : "Ingen timer"}"
@@ -930,7 +929,7 @@
         flex-wrap: nowrap !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 8px !important;
+        gap: 6px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-day-switch {
         flex: 0 0 auto !important;
@@ -939,23 +938,36 @@
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-stack {
         flex: 1 1 auto !important;
         min-width: 0 !important;
-        gap: 3px !important;
+        gap: 2px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box {
-        min-height: 26px !important;
-        padding: 3px 8px !important;
-        border-radius: 7px !important;
-        gap: 6px !important;
+        min-height: 20px !important;
+        padding: 1px 6px !important;
+        border-radius: 6px !important;
+        gap: 5px !important;
+        box-shadow: none !important;
+        filter: none !important;
+        outline: none !important;
+      }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-box.is-active {
+        box-shadow: none !important;
+        filter: none !important;
+      }
+      #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-top {
+        gap: 4px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-label {
-        font-size: 0.68rem !important;
-        min-width: 44px !important;
+        font-size: 0.63rem !important;
+        line-height: 1.15 !important;
+        min-width: 38px !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-range {
-        font-size: 0.72rem !important;
+        font-size: 0.65rem !important;
+        line-height: 1.15 !important;
       }
       #hoursList .clock-toolbar.has-tomorrow-tiers .clock-tier-slots {
-        font-size: 0.66rem !important;
+        font-size: 0.61rem !important;
+        line-height: 1.15 !important;
       }
       .saml-rec-box {
         margin: 8px 0 10px;
@@ -1914,23 +1926,8 @@
       const clockSourceRows = isShowingTomorrow ? state.tomorrowRows : state.todayRows;
       const clockAnnotated = annotate(clockSourceRows);
 
-      const clockDefaultHour = !isShowingTomorrow
-        ? (currentRow ? currentRow.start.getHours() : now.getHours())
-        : (clockAnnotated.items[0]?.start?.getHours() ?? 0);
-
-      const clockActiveHour =
-        typeof state.selectedHour === "number" && state.selectedHour >= 0 && state.selectedHour <= 23
-          ? state.selectedHour
-          : clockDefaultHour;
-
-      const clockFocusRow =
-        clockAnnotated.items.find((r) => r.start.getHours() === clockActiveHour) ||
-        (!isShowingTomorrow ? currentRow : null) ||
-        clockAnnotated.items[0] ||
-        null;
-
       const tomorrowTiersAsideHtml = isShowingTomorrow
-        ? buildClockTierSummaryHtml(clockAnnotated, clockFocusRow)
+        ? buildClockTierSummaryHtml(clockAnnotated)
         : "";
 
       const clockSectionHtml = `
