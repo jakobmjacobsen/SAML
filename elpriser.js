@@ -926,18 +926,29 @@
     style.textContent = `
       @keyframes samlNowSoftFlash {
         0%, 100% {
-          fill-opacity: 0.72;
+          fill-opacity: 0.45;
+          filter: drop-shadow(0 0 0 transparent);
         }
         50% {
           fill-opacity: 1;
+          filter: drop-shadow(0 0 6px currentColor);
         }
       }
+      #hoursList .price-clock-svg .clock-sector.is-now.tier-cheap {
+        color: #2ee59d;
+      }
+      #hoursList .price-clock-svg .clock-sector.is-now.tier-mid {
+        color: #ffd166;
+      }
+      #hoursList .price-clock-svg .clock-sector.is-now.tier-high {
+        color: #ff5c77;
+      }
       #hoursList .price-clock-svg .clock-sector.is-now {
-        animation: samlNowSoftFlash 2.4s ease-in-out infinite;
+        animation: samlNowSoftFlash 2.2s ease-in-out infinite !important;
       }
       @media (prefers-reduced-motion: reduce) {
         #hoursList .price-clock-svg .clock-sector.is-now {
-          animation: none;
+          animation: none !important;
           fill-opacity: 1;
         }
       }
