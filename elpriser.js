@@ -735,8 +735,8 @@
   function buildClockSvgHtml(items, now, isToday) {
     const cx = 140;
     const cy = 140;
-    const rOuter = 104;
-    const rInner = 60;
+    const rOuter = 102;
+    const rInner = 59;
     const rTickLabel = 123;
     const stepDeg = 360 / 24;
 
@@ -767,7 +767,6 @@
     for (let h = 0; h < 24; h++) {
       const startDeg = h * stepDeg + 1.25;
       const endDeg = (h + 1) * stepDeg - 1.25;
-      const midDeg = h * stepDeg + stepDeg / 2;
       const row = byHour.get(h) || null;
       const tier = row?.tier || "mid";
       const isNow = Boolean(isToday && row && now >= row.start && now < row.end);
@@ -783,7 +782,7 @@
       const spanText = `${pad2(h)}–${pad2((h + 1) % 24)}`;
       const priceText = row ? fmtKr(row.dkk, 2) : "--";
 
-      const sectorMarkup = `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Mellem kl. ${spanText}: ${priceText}"></path>`;
+      const sectorMarkup = `<path class="${sectorClasses.join(" ")}" data-clock-hour="${h}" d="${dAttr}" role="button" tabindex="0" aria-label="Kl. ${spanText}: ${priceText}"></path>`;
 
       if (isNow) {
         nowSectors.push(sectorMarkup);
@@ -791,12 +790,26 @@
         sectors.push(sectorMarkup);
       }
 
+      // Tallet sidder på selve skillelinjen (h * stepDeg) mellem blokkene
       if (h % 2 === 0) {
-        const pos = polarToCartesian(cx, cy, rTickLabel, midDeg);
+        const boundaryDeg = h * stepDeg;
+        const pos = polarToCartesian(cx, cy, rTickLabel, boundaryDeg);
+        const prevRow = byHour.get((h + 23) % 24) || null;
+        const nextRow = row;
+        const prevPast = Boolean(isToday && prevRow && now >= prevRow.end);
+        const nextPast = Boolean(isToday && nextRow && now >= nextRow.end);
+        const isBoundaryPast = Boolean(isToday && prevPast && nextPast);
+        const isBoundaryNow = Boolean(
+          isToday &&
+          ((prevRow && now >= prevRow.start && now < prevRow.end) ||
+            (nextRow && now >= nextRow.start && now < nextRow.end))
+        );
+        const isBoundarySelected = h === activeHour || (h + 1) % 24 === activeHour;
+
         const lblClasses = ["clock-hour-label"];
-        if (isPast) lblClasses.push("is-past");
-        if (isNow) lblClasses.push("is-now");
-        if (isSelected) lblClasses.push("is-selected");
+        if (isBoundaryPast) lblClasses.push("is-past");
+        if (isBoundaryNow) lblClasses.push("is-now");
+        if (isBoundarySelected) lblClasses.push("is-selected");
         tickLabels.push(
           `<text class="${lblClasses.join(" ")}" x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}">${pad2(h)}</text>`
         );
