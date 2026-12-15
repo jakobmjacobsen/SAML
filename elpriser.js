@@ -5,6 +5,7 @@
   const AREA = "DK1";
   const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
   const STORAGE_KEY_RATES = "saml_elpriser_rates_v4";
+  const MAX_ELAPSED_HOUR_MS = 30 * 60 * 1000;
 
   // Alle satser er ekskl. moms (kr./kWh); moms (25 %) lægges på til sidst
   const DEFAULT_RATES = {
@@ -556,7 +557,25 @@
     };
   }
 
-  function findBestConsecutiveWindow(rows, spanHours, minStartTime = null, maxEndHour = null) {
+  // En time er gyldig, så længe der højst er gået 30 minutter siden timens start
+  function isRowWithinThirtyMinRule(row, now = new Date()) {
+    if (!row || !(row.start instanceof Date)) return false;
+    const elapsedMs = now.getTime() - row.start.getTime();
+    return elapsedMs <= MAX_ELAPSED_HOUR_MS;
+  }
+
+  function getWindowEndHourOnDay(lastRow) {
+    if (!lastRow || !(lastRow.start instanceof Date) || !(lastRow.end instanceof Date)) {
+      return 24;
+    }
+    const sameDay =
+      lastRow.end.getFullYear() === lastRow.start.getFullYear() &&
+      lastRow.end.getMonth() === lastRow.start.getMonth() &&
+      lastRow.end.getDate() === lastRow.start.getDate();
+    return sameDay ? lastRow.end.getHours() : 24;
+  }
+
+  function findBestConsecutiveWindow(rows, spanHours, maxEndHour = null) {
     if (!Array.isArray(rows) || rows.length < spanHours) return null;
     let best = null;
 
@@ -574,15 +593,8 @@
 
       const first = slice[0];
       const last = slice[slice.length - 1];
-      if (minStartTime instanceof Date && first.start.getTime() < minStartTime.getTime()) {
-        continue;
-      }
       if (typeof maxEndHour === "number") {
-        const sameDay =
-          last.end.getFullYear() === first.start.getFullYear() &&
-          last.end.getMonth() === first.start.getMonth() &&
-          last.end.getDate() === first.start.getDate();
-        const endHourVal = sameDay ? last.end.getHours() : 24;
+        const endHourVal = getWindowEndHourOnDay(last);
         if (endHourVal > maxEndHour) continue;
       }
 
@@ -600,14 +612,27 @@
     return best;
   }
 
-  function buildRecommendationHtml(todayItems, tomorrowItems, hasTomorrow, now = new Date()) {
-    const combinedRows = hasTomorrow ? [...todayItems, ...tomorrowItems] : todayItems;
-    const futureAndNowRows = combinedRows.filter((r) => r.end.getTime() > now.getTime());
-    const best4 =
-      findBestConsecutiveWindow(futureAndNowRows, 4, null, null) ||
-      findBestConsecutiveWindow(todayItems, 4, null, null);
+  function formatWindowSpan(win) {
+    if (!win) return "";
+    return `kl. ${pad2(win.first.start.getHours())}–${formatEndHour(win.last)}`;
+  }
 
-    if (!best4) {
+  function buildRecommendationHtml(todayItems, tomorrowItems, hasTomorrow, now = new Date()) {
+    const todayKey = toDayKey(now);
+    const tomorrowKey = toDayKey(addDays(now, 1));
+
+    const eligibleTodayRows = todayItems.filter(
+      (r) => toDayKey(r.start) === todayKey && isRowWithinThirtyMinRule(r, now)
+    );
+    const eligibleTomorrowRows = hasTomorrow
+      ? tomorrowItems.filter(
+          (r) => toDayKey(r.start) === tomorrowKey && isRowWithinThirtyMinRule(r, now)
+        )
+      : [];
+    const eligibleCombinedRows = [...eligibleTodayRows, ...eligibleTomorrowRows];
+
+    const bestOverall4 = findBestConsecutiveWindow(eligibleCombinedRows, 4, null);
+    if (!bestOverall4) {
       return `
         <div class="saml-rec-box" aria-live="polite">
           <div class="saml-rec-line">Ingen prisdata tilgængelig til anbefaling endnu.</div>
@@ -615,50 +640,42 @@
       `;
     }
 
-    const startH = pad2(best4.first.start.getHours());
-    const endH = formatEndHour(best4.last);
-    const crossesDay = toDayKey(best4.first.start) !== toDayKey(best4.last.end);
+    const crossesDay = toDayKey(bestOverall4.first.start) !== toDayKey(bestOverall4.last.end);
+    const noteText = crossesDay ? " · rækker ind i i morgen" : "";
 
-    let noteText = "";
-    if (crossesDay) {
-      noteText = " · rækker ind i i morgen";
-    } else if (!hasTomorrow) {
-      noteText = " · ud fra tilgængelige priser til kl. 24";
-    }
+    const topLineHtml = `
+      <div class="saml-rec-line">
+        <strong>Bedste 4 sammenhængende timer:</strong> ${formatWindowSpan(bestOverall4)}${noteText}.
+      </div>
+    `;
 
-    let deadlineLineHtml = "";
-    const currentHour = now.getHours();
-    const todayKey = toDayKey(now);
-    const todayFutureRows = todayItems.filter(
-      (r) => toDayKey(r.start) === todayKey && r.end.getTime() > now.getTime()
-    );
+    const before14Today = findBestConsecutiveWindow(eligibleTodayRows, 4, 14);
+    const before22Today = findBestConsecutiveWindow(eligibleTodayRows, 4, 22);
+    const before14Tomorrow = hasTomorrow
+      ? findBestConsecutiveWindow(eligibleTomorrowRows, 4, 14)
+      : null;
 
-    if (currentHour < 13) {
-      const morningBest = findBestConsecutiveWindow(todayFutureRows, 2, null, 13);
-      if (morningBest) {
-        deadlineLineHtml = `
-          <div class="saml-rec-line is-sub">
-            Færdig inden kl. 13.00: anbefaling kl. ${pad2(morningBest.first.start.getHours())}–${formatEndHour(morningBest.last)}.
-          </div>
-        `;
-      }
-    } else if (currentHour >= 13 && currentHour < 22) {
-      const eveningBest = findBestConsecutiveWindow(todayFutureRows, 2, null, 22);
-      if (eveningBest) {
-        deadlineLineHtml = `
-          <div class="saml-rec-line is-sub">
-            Færdig inden kl. 22.00: anbefaling kl. ${pad2(eveningBest.first.start.getHours())}–${formatEndHour(eveningBest.last)}.
-          </div>
-        `;
-      }
-    }
+    const lineBefore14TodayHtml = before14Today
+      ? `<div class="saml-rec-line is-sub">Inden kl. 14.00: ${formatWindowSpan(before14Today)}.</div>`
+      : "";
+
+    const lineBefore22TodayHtml = before22Today
+      ? `<div class="saml-rec-line is-sub">Inden kl. 22.00: ${formatWindowSpan(before22Today)}.</div>`
+      : "";
+
+    const lineBefore14TomorrowHtml = before14Tomorrow
+      ? `<div class="saml-rec-line is-sub">Inden kl. 14.00 i morgen: ${formatWindowSpan(before14Tomorrow)}.</div>`
+      : "";
+
+    const isAfter13 = now.getHours() >= 13;
+    const subLinesHtml = isAfter13
+      ? `${lineBefore22TodayHtml}${lineBefore14TomorrowHtml}`
+      : `${lineBefore14TodayHtml}${lineBefore22TodayHtml}`;
 
     return `
       <div class="saml-rec-box" aria-live="polite">
-        <div class="saml-rec-line">
-          <strong>Bedste 4 sammenhængende timer:</strong> kl. ${startH}–${endH}${noteText}.
-        </div>
-        ${deadlineLineHtml}
+        ${topLineHtml}
+        ${subLinesHtml}
       </div>
     `;
   }
