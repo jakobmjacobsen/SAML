@@ -143,8 +143,8 @@
     }
     if (JSON.stringify(remoteIds) !== JSON.stringify(currentIds)) {
       applyOrderIds(grid, remoteIds);
-      ensureHandles(grid);
     }
+    ensureHandles(grid);
   }
 
   async function bindCloudSync(userOverride) {
