@@ -612,9 +612,16 @@
     return best;
   }
 
-  function formatWindowSpan(win) {
+  function formatWindowWithAvg(win) {
     if (!win) return "";
-    return `kl. ${pad2(win.first.start.getHours())}–${formatEndHour(win.last)}`;
+    const span = `kl. ${pad2(win.first.start.getHours())}–${formatEndHour(win.last)}`;
+    return `${span} · gns. ${fmtKr(win.avgDkk, 2)}`;
+  }
+
+  function isRedundantAgainstReference(candidateWin, refWin) {
+    if (!candidateWin || !refWin) return false;
+    const diffHours = Math.abs(candidateWin.first.start.getTime() - refWin.first.start.getTime()) / 3600000;
+    return diffHours <= 1.05;
   }
 
   function buildRecommendationHtml(todayItems, tomorrowItems, hasTomorrow, now = new Date()) {
@@ -647,32 +654,46 @@
 
     const topLineHtml = `
       <div class="saml-rec-line is-primary">
-        <strong>${horizonLabel}:</strong> ${formatWindowSpan(bestOverall4)}
+        <strong>${horizonLabel}:</strong> ${formatWindowWithAvg(bestOverall4)}
       </div>
     `;
 
-    // "Inden kl. 14.00" vises først fra midnat (00:00) på selve dagen og frem til kl. 13.00
-    const isAfter13 = now.getHours() >= 13;
-    const before14Today = isAfter13 ? null : findBestConsecutiveWindow(eligibleTodayRows, 4, 14);
-    const before22Today = findBestConsecutiveWindow(eligibleTodayRows, 4, 22);
+    const currentHour = now.getHours();
+    const isBefore13 = currentHour < 13;
+    const isFrom12 = currentHour >= 12;
 
-    const lineBefore14TodayHtml = before14Today
-      ? `<div class="saml-rec-line is-sub">Inden kl. 14.00: ${formatWindowSpan(before14Today)}</div>`
-      : "";
+    const rawBefore14 = isBefore13 ? findBestConsecutiveWindow(eligibleTodayRows, 4, 14) : null;
+    const rawBefore22 = isFrom12 ? findBestConsecutiveWindow(eligibleTodayRows, 4, 22) : null;
 
-    const lineBefore22TodayHtml = before22Today
-      ? `<div class="saml-rec-line is-sub">Inden kl. 22.00: ${formatWindowSpan(before22Today)}</div>`
-      : "";
+    const validBefore14 =
+      rawBefore14 && !isRedundantAgainstReference(rawBefore14, bestOverall4)
+        ? rawBefore14
+        : null;
 
-    const subLinesHtml = isAfter13
-      ? `${lineBefore22TodayHtml}`
-      : `${lineBefore14TodayHtml}${lineBefore22TodayHtml}`;
+    const validBefore22 =
+      rawBefore22 &&
+      !isRedundantAgainstReference(rawBefore22, bestOverall4) &&
+      !isRedundantAgainstReference(rawBefore22, validBefore14)
+        ? rawBefore22
+        : null;
+
+    const subLines = [];
+    if (validBefore14) {
+      subLines.push(
+        `<div class="saml-rec-line is-sub">Inden kl. 14.00: ${formatWindowWithAvg(validBefore14)}</div>`
+      );
+    }
+    if (validBefore22) {
+      subLines.push(
+        `<div class="saml-rec-line is-sub">Inden kl. 22.00: ${formatWindowWithAvg(validBefore22)}</div>`
+      );
+    }
 
     return `
       <div class="saml-rec-box" aria-live="polite">
         <div class="saml-rec-title">Bedste 4 timer</div>
         ${topLineHtml}
-        ${subLinesHtml}
+        ${subLines.join("")}
       </div>
     `;
   }
