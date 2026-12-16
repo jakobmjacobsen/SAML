@@ -283,6 +283,48 @@
           </div>
         </div>
       </section>
+
+      <section
+        id="raceBox"
+        class="module neon-selectable is-collapsed"
+        tabindex="0"
+        onclick="samlSelectBox(this)"
+        onfocusin="samlSelectBox(this)"
+        aria-labelledby="race-title"
+      >
+        <div class="module-header">
+          <div class="module-heading-inline">
+            <h2 id="race-title" class="module-title">Plejehjemsræs</h2>
+            <span class="badge">3D Spil</span>
+          </div>
+          <div class="module-actions">
+            <button
+              type="button"
+              id="collapse-raceBox"
+              class="collapse-btn"
+              onclick="samlToggleCollapse('raceBox', event)"
+            >Åbn</button>
+          </div>
+        </div>
+
+        <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('raceBox'));">
+          <div style="width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#090d16;">
+            <iframe
+              src="spil/plejehjemsraes.html"
+              title="Plejehjemsræs"
+              style="display:block;width:100%;height:min(68vh,560px);border:0;"
+              loading="lazy"
+              allow="autoplay"
+            ></iframe>
+          </div>
+          <div class="expand-bar">
+            <span class="module-sub">WASD / Piletaster · Space/Shift = Boost</span>
+            <a href="spil/plejehjemsraes.html" target="_blank" rel="noopener noreferrer" class="toggle-btn">
+              Åbn i fuld fane
+            </a>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
