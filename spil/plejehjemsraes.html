@@ -1,1 +1,875 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plejehjemsræs — 3D Kørestols-Bilspil</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            box-sizing: border-box;
+        }
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090d16;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+        }
+        .arcade-font {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .speed-lines {
+            background: radial-gradient(circle at center, transparent 48%, rgba(56, 189, 248, 0.22) 82%, rgba(244, 63, 94, 0.35) 100%);
+            opacity: 0;
+            transition: opacity 0.12s ease-out;
+            pointer-events: none;
+        }
+        .arcade-btn {
+            background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+            border: 2px solid #fda4af;
+            box-shadow: 0 5px 0 #881337, 0 14px 28px rgba(244, 63, 94, 0.4);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+        }
+        .arcade-btn:hover {
+            filter: brightness(1.08);
+        }
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #881337, 0 6px 14px rgba(244, 63, 94, 0.35);
+        }
+        /* Touch-first layout: safe-area aware and sized for thumbs. */
+        #game-canvas { width: 100%; height: 100%; height: 100dvh; touch-action: none; }
+        button { -webkit-tap-highlight-color: transparent; }
+        .touch-control { touch-action: none; user-select: none; -webkit-user-select: none; }
+        .level-card { background:linear-gradient(145deg,rgba(30,41,59,.96),rgba(15,23,42,.96)); border:1px solid rgba(148,163,184,.28); border-radius:15px; padding:11px 8px; text-align:left; min-height:82px; transition:.15s ease; }
+        .level-card.selected { border-color:#22d3ee; box-shadow:0 0 0 2px rgba(34,211,238,.22),0 0 22px rgba(34,211,238,.16); background:linear-gradient(145deg,rgba(8,145,178,.3),rgba(15,23,42,.98)); transform:translateY(-2px); }
+        .level-card:active { transform:scale(.97); }
+        .level-card .level-no { color:#67e8f9; font:700 10px 'Chakra Petch',sans-serif; letter-spacing:.12em; }
+        .level-card .level-name { display:block; color:#f8fafc; font:700 13px 'Chakra Petch',sans-serif; margin-top:4px; }
+        .level-card .level-desc { display:block; color:#94a3b8; font-size:10px; line-height:1.25; margin-top:3px; }
+        @media (pointer: coarse), (max-width: 700px) {
+            #hud { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
+            #hud > .hud-top { gap: 7px; }
+            #hud .hud-panel { padding: 8px 10px; border-radius: 14px; }
+            #hud .hud-objective { max-width: 68%; }
+            #hud .hud-objective .objective-title { font-size: 9px; line-height: 1.25; }
+            #hud .hud-objective #checkpoint-text { font-size: 15px; }
+            #hud .hud-objective #timer-text { font-size: 13px; }
+            #hud #status-banner { max-width: 48%; }
+            #hud #status-label { font-size: 9px; }
+            #hud #status-sub { font-size: 10px; line-height: 1.25; }
+            #hud .hud-bottom { flex-direction: row; align-items: end; gap: 8px; }
+            #hud .hud-speed { min-width: 0; padding: 8px 10px; }
+            #hud .hud-speed #speed-readout { font-size: 20px; }
+            #hud .hud-boost { width: min(48vw, 230px); padding: 8px 10px; }
+            #hud .touch-controls { display: flex !important; justify-content: space-between; align-items: end; gap: 12px; padding: 0 2px; }
+            .touch-control { min-width: 58px; min-height: 58px; border-radius: 19px; font-size: 21px; box-shadow: 0 5px 16px #0008; }
+            .touch-control:active, .touch-control.is-pressed { transform: scale(.94); filter: brightness(1.25); }
+            #touch-gas, #touch-boost, #touch-reverse { min-width: 66px; min-height: 66px; font-size: 11px; }
+            #start-overlay { padding: 12px; }
+            #start-overlay > div { padding: 20px; max-height: 94dvh; overflow-y: auto; }
+            #start-overlay h1 { font-size: clamp(2.2rem, 11vw, 3.2rem); }
+        }
+        @media (max-height: 520px) and (pointer: coarse) {
+            #hud { padding-top: max(5px, env(safe-area-inset-top)); padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+            #hud .hud-panel { padding: 5px 8px; }
+            .touch-control { min-height: 50px; min-width: 54px; }
+            #touch-gas, #touch-boost, #touch-reverse { min-height: 56px; }
+            #start-overlay > div { padding: 14px 18px; }
+            #start-overlay p { margin-top: 8px; font-size: 12px; }
+            #start-overlay .control-instructions { margin-top: 10px; padding: 9px; }
+            #start-btn { margin-top: 12px; padding-top: 11px; padding-bottom: 11px; }
+        }
+    </style>
+</head>
+<body>
 
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Dynamic Speed / Boost Vignette -->
+    <div id="speed-overlay" class="fixed inset-0 speed-lines z-10"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between p-4 sm:p-6">
+        <!-- Top Bar -->
+        <div class="hud-top flex flex-wrap justify-between items-start gap-3">
+            <div class="hud-panel hud-objective bg-slate-950/80 border border-slate-700/80 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xl">
+                <div id="objective-title" class="objective-title text-[11px] uppercase tracking-widest text-amber-400 font-bold arcade-font">
+                    BANE 1 · KRYDS 3 KONTROLPORTE
+                </div>
+                <div class="flex items-center gap-3 mt-1">
+                    <span id="checkpoint-text" class="text-lg font-black arcade-font text-white">PORT 0 / 3</span>
+                    <span class="text-slate-600">•</span>
+                    <span id="timer-text" class="text-base font-bold arcade-font text-cyan-300">00:00.0</span>
+                </div>
+            </div>
+
+            <div id="status-banner" class="hud-panel bg-slate-950/80 border border-emerald-500/40 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-xl text-right">
+                <div id="status-label" class="text-xs uppercase tracking-widest text-emerald-400 font-bold arcade-font">
+                    TURBO-KØRESTOL KLAR
+                </div>
+                <div id="status-sub" class="text-sm font-semibold text-slate-200">
+                    Drift rundt om hjørnerne for at lade boost op!
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Bar: Speedometer & Boost -->
+        <div class="hud-bottom flex flex-col sm:flex-row justify-between items-end gap-4">
+            <div class="hud-panel hud-speed bg-slate-950/80 border border-slate-700/80 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl min-w-[210px]">
+                <div class="flex justify-between items-baseline">
+                    <span class="text-[11px] uppercase tracking-widest text-slate-400 font-bold arcade-font">Hastighed</span>
+                    <span id="speed-readout" class="text-2xl font-black italic arcade-font text-white">0 <span class="text-xs not-italic text-cyan-400">KM/T</span></span>
+                </div>
+                <div class="mt-2 flex items-center gap-2 text-[11px] font-bold arcade-font">
+                    <span id="drift-pill" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">DRIFT OFF</span>
+                    <span id="shield-pill" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">HP: 100%</span>
+                </div>
+            </div>
+
+            <div class="hud-panel hud-boost w-full sm:w-72 bg-slate-950/80 border border-slate-700/80 backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl">
+                <div class="flex justify-between text-xs uppercase tracking-widest arcade-font mb-1.5">
+                    <span class="text-amber-300 font-bold">EL-BOOST [SPACE / SHIFT]</span>
+                    <span id="boost-pct" class="text-white font-bold">100%</span>
+                </div>
+                <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                    <div id="boost-bar" class="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 transition-all duration-75" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile / Touch Arcade Controls (visible on small touch screens) -->
+        <div class="touch-controls sm:hidden flex justify-between items-center pointer-events-auto pt-2">
+            <div class="flex gap-2">
+                <button id="touch-left" type="button" aria-label="Drej til venstre" class="touch-control w-14 h-14 bg-slate-900/90 border border-cyan-300/50 text-white font-black active:bg-cyan-500 active:text-slate-950">◀</button>
+                <button id="touch-right" type="button" aria-label="Drej til højre" class="touch-control w-14 h-14 bg-slate-900/90 border border-cyan-300/50 text-white font-black active:bg-cyan-500 active:text-slate-950">▶</button>
+            </div>
+            <div class="flex gap-2">
+                <button id="touch-reverse" type="button" aria-label="Bak og brems" class="touch-control bg-slate-700 border border-slate-500 text-white font-black arcade-font">BAK</button>
+                <button id="touch-boost" type="button" aria-label="Aktiver boost" class="touch-control bg-amber-400 border border-amber-200 text-slate-950 font-black arcade-font">⚡<br>BOOST</button>
+                <button id="touch-gas" type="button" aria-label="Kør frem" class="touch-control bg-rose-600 border border-rose-300 text-white font-black arcade-font">GAS<br>▲</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start / Pause Overlay -->
+    <div id="start-overlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="max-w-xl w-full bg-slate-900/95 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold uppercase tracking-wider arcade-font mb-3">
+                <span>⚡</span> SOLGÅRDEN GRAND PRIX • ELEKTRISK KØRESTOL
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black italic uppercase tracking-tight arcade-font text-white leading-none">
+                Plejehjems<span class="text-rose-500">ræs</span>
+            </h1>
+            <p class="mt-3 text-slate-300 text-sm sm:text-base leading-relaxed">
+                Klip ledningerne til natte-alarmen, sæt neon-undervognslys på din elektriske kørestol, og <span class="text-cyan-300 font-semibold">drift dig gennem Solgårdens oplyste gård og gange</span>! Passér alle 3 grønne kontrolporte og smadr gennem den røde <span class="text-rose-400 font-semibold">Slutport</span> før nattevagterne fanger dig.
+            </p>
+
+            <div class="mt-4 bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5">
+                <label for="player-name-input" class="block text-[11px] uppercase tracking-widest text-cyan-300 font-bold arcade-font mb-1.5">
+                    Kører / Spiller på highscore-listen
+                </label>
+                <input
+                    id="player-name-input"
+                    type="text"
+                    maxlength="24"
+                    placeholder="Skriv dit navn..."
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-semibold focus:outline-none focus:border-cyan-400"
+                />
+            </div>
+
+            <div class="mt-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] uppercase tracking-widest text-cyan-300 font-bold arcade-font">VÆLG BANE</span>
+                    <span class="text-[10px] text-slate-500">5 udfordringer</span>
+                </div>
+                <div id="level-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button type="button" class="level-card selected" data-level="0"><span class="level-no">BANE 01</span><span class="level-name">Aftenrunde</span><span class="level-desc">Lær at styre</span></button>
+                    <button type="button" class="level-card" data-level="1"><span class="level-no">BANE 02</span><span class="level-name">Gangene</span><span class="level-desc">Hurtigere jagt</span></button>
+                    <button type="button" class="level-card" data-level="2"><span class="level-no">BANE 03</span><span class="level-name">Alarmgården</span><span class="level-desc">Flere vagter</span></button>
+                    <button type="button" class="level-card" data-level="3"><span class="level-no">BANE 04</span><span class="level-name">Nattejagten</span><span class="level-desc">Meget svær</span></button>
+                    <button type="button" class="level-card col-span-2 sm:col-span-1" data-level="4"><span class="level-no">BANE 05 · BOSS</span><span class="level-name">Overlev natten</span><span class="level-desc">Overlev længst muligt!</span></button>
+                </div>
+                <p id="level-summary" class="text-xs text-cyan-100/80 mt-2 arcade-font">Klar 3 porte og slip væk fra nattevagterne.</p>
+            </div>
+
+            <div class="mt-4 bg-slate-950/85 border border-slate-800 rounded-2xl p-3.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] uppercase tracking-widest text-amber-300 font-bold arcade-font">HIGHSCORE · TOP 5</span>
+                    <span id="highscore-level-label" class="text-[10px] text-slate-400 arcade-font">BANE 01</span>
+                </div>
+                <div id="start-highscore-list" class="space-y-1.5 text-xs arcade-font"></div>
+            </div>
+
+            <div class="control-instructions mt-4 grid grid-cols-2 gap-2.5 text-xs sm:text-sm bg-slate-950/80 p-4 rounded-2xl border border-slate-800 arcade-font">
+                <div><span class="text-cyan-400 font-bold">[W / ↑]</span> Gas frem</div>
+                <div><span class="text-cyan-400 font-bold">[S / ↓]</span> Bak / Bremse</div>
+                <div><span class="text-amber-400 font-bold">[A/D eller ◀/▶]</span> Styr &amp; Drift</div>
+                <div><span class="text-rose-400 font-bold">[SPACE / SHIFT]</span> El-Boost</div>
+            </div>
+
+            <button id="start-btn" type="button" class="mt-5 w-full py-4 px-6 rounded-2xl arcade-btn text-white font-black uppercase tracking-wider arcade-font text-base sm:text-lg cursor-pointer">
+                Start Plejehjemsræs
+            </button>
+        </div>
+    </div>
+
+    <!-- End Screen (Win / Caught) -->
+    <div id="end-overlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="max-w-md w-full bg-slate-900 border border-slate-700 rounded-3xl p-7 text-center shadow-2xl max-h-[94dvh] overflow-y-auto">
+            <div id="end-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest arcade-font mb-3 bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                STOPPET AF NATTEVAGTEN
+            </div>
+            <h2 id="end-title" class="text-3xl font-black italic uppercase arcade-font text-white">
+                Batteriet Røg Ud!
+            </h2>
+            <p id="end-desc" class="mt-3 text-slate-300 text-sm leading-relaxed">
+                Nattevagterne fik bremset din kørestol lige før udgangen.
+            </p>
+            <div class="mt-4 text-xs arcade-font text-cyan-300">
+                KØRER: <span id="end-player-name" class="font-bold text-white">Kører</span>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-3 bg-slate-950 p-3.5 rounded-2xl border border-slate-800 arcade-font text-xs">
+                <div>
+                    <div class="text-slate-400">TID</div>
+                    <div id="final-time" class="text-lg font-bold text-cyan-300 mt-0.5">00:00.0</div>
+                </div>
+                <div>
+                    <div class="text-slate-400">PORTE KLARET</div>
+                    <div id="final-gates" class="text-lg font-bold text-emerald-400 mt-0.5">0 / 3</div>
+                </div>
+            </div>
+
+            <div class="mt-4 bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5 text-left">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] uppercase tracking-widest text-amber-300 font-bold arcade-font">HIGHSCORE</span>
+                    <span id="end-highscore-status" class="text-[10px] text-emerald-300 arcade-font"></span>
+                </div>
+                <div id="end-highscore-list" class="space-y-1.5 text-xs arcade-font"></div>
+            </div>
+
+            <button id="restart-btn" type="button" class="mt-5 w-full py-3.5 px-6 rounded-2xl arcade-btn text-white font-black uppercase tracking-wider arcade-font text-base cursor-pointer">
+                Kør Igen
+            </button>
+            <button id="next-level-btn" type="button" class="hidden mt-3 w-full py-3.5 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase tracking-wider arcade-font text-base cursor-pointer">
+                Næste bane →
+            </button>
+            <button id="choose-level-btn" type="button" class="mt-3 w-full py-3 px-6 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold uppercase tracking-wider arcade-font text-sm cursor-pointer">
+                Vælg bane
+            </button>
+        </div>
+    </div>
+
+    <!-- Three.js Module -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ============================================================================
+        // 0. HIGHSCORE & SPILLER-NAVN (LOKAL LAGRING)
+        // ============================================================================
+        const HIGHSCORE_STORAGE_KEY = 'plejehjemsraes_highscores_v1';
+        const PLAYER_NAME_STORAGE_KEY = 'plejehjemsraes_player_name_v1';
+
+        function loadAllHighscores() {
+            try {
+                const raw = localStorage.getItem(HIGHSCORE_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveAllHighscores(data) {
+            try {
+                localStorage.setItem(HIGHSCORE_STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {}
+        }
+
+        function loadSavedPlayerName() {
+            try {
+                const n = localStorage.getItem(PLAYER_NAME_STORAGE_KEY);
+                return (n && String(n).trim()) ? String(n).trim().slice(0, 24) : 'Kører';
+            } catch (e) {
+                return 'Kører';
+            }
+        }
+
+        function savePlayerName(name) {
+            const clean = String(name || '').trim().slice(0, 24) || 'Kører';
+            try {
+                localStorage.setItem(PLAYER_NAME_STORAGE_KEY, clean);
+            } catch (e) {}
+            return clean;
+        }
+
+        function getActivePlayerName() {
+            const input = document.getElementById('player-name-input');
+            const val = input ? String(input.value || '').trim().slice(0, 24) : '';
+            return savePlayerName(val || loadSavedPlayerName());
+        }
+
+        function recordHighscore(levelIndex, entry) {
+            const all = loadAllHighscores();
+            const key = `level_${levelIndex}`;
+            const list = Array.isArray(all[key]) ? all[key].slice() : [];
+            const isSurvival = levelIndex === 4;
+
+            list.push({
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                player: entry.player,
+                time: Number(entry.time) || 0,
+                won: Boolean(entry.won),
+                gates: Number(entry.gates) || 0,
+                date: new Date().toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit' })
+            });
+
+            if (isSurvival) {
+                // Overlev natten: længst tid vinder
+                list.sort((a, b) => b.time - a.time);
+            } else {
+                // Baner 1-4: klaret løb med hurtigst tid øverst, derefter flest porte
+                list.sort((a, b) => {
+                    if (a.won !== b.won) return a.won ? -1 : 1;
+                    if (a.won && b.won) return a.time - b.time;
+                    if (b.gates !== a.gates) return b.gates - a.gates;
+                    return b.time - a.time;
+                });
+            }
+
+            const topFive = list.slice(0, 5);
+            all[key] = topFive;
+            saveAllHighscores(all);
+            const rank = topFive.findIndex(item => item.id === entry.id || (item.player === entry.player && Math.abs(item.time - entry.time) < 0.001 && item.gates === entry.gates));
+            return { list: topFive, rank: rank >= 0 ? rank + 1 : null };
+        }
+
+        function renderHighscoreList(containerId, levelIndex, highlightRank = null) {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            const all = loadAllHighscores();
+            const list = Array.isArray(all[`level_${levelIndex}`]) ? all[`level_${levelIndex}`] : [];
+            const isSurvival = levelIndex === 4;
+
+            if (!list.length) {
+                el.innerHTML = `<div class="text-slate-500 py-1">Ingen rekorder gemt på denne bane endnu.</div>`;
+                return;
+            }
+
+            el.innerHTML = list.map((item, idx) => {
+                const rank = idx + 1;
+                const isTop = rank === 1;
+                const isHighlighted = highlightRank === rank;
+                const metric = isSurvival
+                    ? formatTime(item.time)
+                    : (item.won ? `${formatTime(item.time)} · KLARET` : `${item.gates}/3 porte · ${formatTime(item.time)}`);
+                return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${isHighlighted ? 'bg-cyan-500/15 border-cyan-400/50 text-white' : (isTop ? 'bg-amber-500/10 border-amber-400/30 text-amber-100' : 'bg-slate-900/80 border-slate-800 text-slate-300')}">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs font-black ${isTop ? 'text-amber-300' : 'text-cyan-400'}">#${rank}</span>
+                            <span class="font-bold truncate">${escapeHtml(item.player || 'Kører')}</span>
+                        </div>
+                        <div class="text-right shrink-0 text-[11px] ${isSurvival || item.won ? 'text-emerald-300' : 'text-slate-400'}">
+                            ${escapeHtml(metric)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ============================================================================
+        // 1. SYNTHESIZED ARCADE MOTOR, DRIFT & BOOST SOUND (WEB AUDIO API)
+        // ============================================================================
+        class ArcadeAudio {
+            constructor() {
+                this.ctx = null;
+                this.motorOsc = null;
+                this.motorGain = null;
+                this.driftGain = null;
+                this.ready = false;
+            }
+
+            init() {
+                if (this.ready) {
+                    if (this.ctx.state === 'suspended') this.ctx.resume();
+                    return;
+                }
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                // Electric motor whine
+                this.motorOsc = this.ctx.createOscillator();
+                this.motorOsc.type = 'sawtooth';
+                this.motorOsc.frequency.value = 65;
+
+                const motorFilter = this.ctx.createBiquadFilter();
+                motorFilter.type = 'lowpass';
+                motorFilter.frequency.value = 340;
+
+                this.motorGain = this.ctx.createGain();
+                this.motorGain.gain.value = 0.0;
+
+                this.motorOsc.connect(motorFilter);
+                motorFilter.connect(this.motorGain);
+                this.motorGain.connect(this.ctx.destination);
+                this.motorOsc.start();
+
+                // Filtered noise for tire drift screech
+                const bufLen = this.ctx.sampleRate * 1.0;
+                const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+                const ch = noiseBuf.getChannelData(0);
+                for (let i = 0; i < bufLen; i++) ch[i] = Math.random() * 2 - 1;
+
+                const noiseSrc = this.ctx.createBufferSource();
+                noiseSrc.buffer = noiseBuf;
+                noiseSrc.loop = true;
+
+                const driftFilter = this.ctx.createBiquadFilter();
+                driftFilter.type = 'bandpass';
+                driftFilter.frequency.value = 1150;
+                driftFilter.Q.value = 4.0;
+
+                this.driftGain = this.ctx.createGain();
+                this.driftGain.gain.value = 0.0;
+
+                noiseSrc.connect(driftFilter);
+                driftFilter.connect(this.driftGain);
+                this.driftGain.connect(this.ctx.destination);
+                noiseSrc.start();
+
+                this.ready = true;
+            }
+
+            update(speedRatio, isBoosting, isDrifting, active) {
+                if (!this.ready) return;
+                const now = this.ctx.currentTime;
+                if (!active) {
+                    this.motorGain.gain.setTargetAtTime(0, now, 0.08);
+                    this.driftGain.gain.setTargetAtTime(0, now, 0.06);
+                    return;
+                }
+
+                const baseFreq = 62 + Math.abs(speedRatio) * 145 + (isBoosting ? 75 : 0);
+                this.motorOsc.frequency.setTargetAtTime(baseFreq, now, 0.05);
+                this.motorGain.gain.setTargetAtTime(0.035 + Math.abs(speedRatio) * 0.045, now, 0.06);
+                this.driftGain.gain.setTargetAtTime(isDrifting && Math.abs(speedRatio) > 0.25 ? 0.045 : 0.0, now, 0.05);
+            }
+
+            playChime(freq = 660) {
+                if (!this.ready) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.18);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            }
+
+            playBump() {
+                if (!this.ready) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(135, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+        }
+
+        const audio = new ArcadeAudio();
+
+        // ============================================================================
+        // 2. STILISERET 3D MILJØ, SKARPE TEKSTURER & NEON-KØRESTOL
+        // ============================================================================
+        const canvas = document.getElementById('game-canvas');
+        const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700;
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouchDevice, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 2));
+        renderer.shadowMap.enabled = !isTouchDevice;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.28;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.shadowMap.autoUpdate = true;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1224);
+        scene.fog = new THREE.FogExp2(0x0b1224, 0.014);
+
+        const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.2, 180);
+
+        const hemiLight = new THREE.HemisphereLight(0xb9dcff, 0x263b32, 1.28);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffe3bd, 2.15);
+        dirLight.position.set(28, 42, 24);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 130;
+        const d = 58;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        function createTrackTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#182235';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= 512; i += 64) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 512);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(512, i);
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+            ctx.setLineDash([22, 18]);
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(256, 0);
+            ctx.lineTo(256, 512);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(16, 16);
+            return tex;
+        }
+
+        const groundMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(130, 130),
+            new THREE.MeshStandardMaterial({
+                map: createTrackTexture(),
+                roughness: 0.55,
+                metalness: 0.15
+            })
+        );
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        const obstacles = [];
+        const wallMat = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            roughness: 0.45,
+            metalness: 0.35
+        });
+        const trimMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.65,
+            roughness: 0.3
+        });
+
+        function addWallBlock(x, z, w, d, h = 2.6) {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+            body.position.y = h / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.18, d + 0.08), trimMat);
+            stripe.position.y = h * 0.72;
+
+            group.add(body, stripe);
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            obstacles.push({
+                x,
+                z,
+                radius: Math.max(w, d) * 0.52,
+                box: new THREE.Box3(
+                    new THREE.Vector3(x - w / 2, 0, z - d / 2),
+                    new THREE.Vector3(x + w / 2, h, z + d / 2)
+                )
+            });
+        }
+
+        function addPillarObstacle(x, z, radius = 1.35, h = 2.4) {
+            const group = new THREE.Group();
+            const cyl = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius * 1.05, h, 16),
+                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.4 })
+            );
+            cyl.position.y = h / 2;
+            cyl.castShadow = true;
+            cyl.receiveShadow = true;
+
+            const beacon = new THREE.Mesh(
+                new THREE.TorusGeometry(radius + 0.04, 0.08, 10, 24),
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.8 })
+            );
+            beacon.rotation.x = Math.PI / 2;
+            beacon.position.y = 0.45;
+
+            group.add(cyl, beacon);
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            obstacles.push({ x, z, radius: radius + 0.35, box: null });
+        }
+
+        function buildArena() {
+            const half = 48;
+            const thick = 2.5;
+            addWallBlock(0, -half, half * 2 + thick, thick, 3.2);
+            addWallBlock(0, half, half * 2 + thick, thick, 3.2);
+            addWallBlock(-half, 0, thick, half * 2 + thick, 3.2);
+            addWallBlock(half, 0, thick, half * 2 + thick, 3.2);
+
+            const pillarCoords = [
+                [-18, -18], [0, -18], [18, -18],
+                [-24, 0], [0, 0], [24, 0],
+                [-18, 18], [0, 18], [18, 18]
+            ];
+            pillarCoords.forEach(([px, pz]) => addPillarObstacle(px, pz, 1.45, 2.5));
+
+            addWallBlock(-9, -9, 6, 1.4, 1.4);
+            addWallBlock(11, 9, 6, 1.4, 1.4);
+        }
+
+        buildArena();
+
+        // ==========================================================================
+        // 2B. DETALJERET PLEJEHJEMS-GÅRD: BYGNINGER, VINDUER, LAMPER OG HAVE
+        // ==========================================================================
+        const detailMats = {
+            concrete: new THREE.MeshStandardMaterial({color:0x667486, roughness:0.92}),
+            facade: new THREE.MeshStandardMaterial({color:0xc6c5b7, roughness:0.88}),
+            facadeBlue: new THREE.MeshStandardMaterial({color:0x788fa0, roughness:0.86}),
+            glass: new THREE.MeshStandardMaterial({color:0x243d56, metalness:0.35, roughness:0.18, emissive:0x172b3b, emissiveIntensity:0.45}),
+            litGlass: new THREE.MeshStandardMaterial({color:0xffdca0, emissive:0xffb84d, emissiveIntensity:1.05, roughness:0.28}),
+            wood: new THREE.MeshStandardMaterial({color:0x75533d, roughness:0.82}),
+            leaf: new THREE.MeshStandardMaterial({color:0x315e4a, roughness:1}),
+            leaf2: new THREE.MeshStandardMaterial({color:0x527b55, roughness:1}),
+            metal: new THREE.MeshStandardMaterial({color:0x344557, metalness:0.72, roughness:0.3}),
+            lamp: new THREE.MeshStandardMaterial({color:0xffe6b0, emissive:0xffc66b, emissiveIntensity:1.6})
+        };
+        function addBox(parent, w,h,d, mat, x,y,z, cast=true) {
+            const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+            m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; parent.add(m); return m;
+        }
+        function makeSignTexture(text, bg='#17364a', fg='#f4f1df') {
+            const c=document.createElement('canvas'); c.width=512; c.height=128;
+            const ctx=c.getContext('2d');
+            ctx.fillStyle=bg; ctx.fillRect(0,0,512,128);
+            ctx.strokeStyle='#d5bd8a'; ctx.lineWidth=7; ctx.strokeRect(5,5,502,118);
+            ctx.fillStyle=fg; ctx.font='bold 48px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(text,256,66);
+            const t=new THREE.CanvasTexture(c); t.anisotropy=4; return t;
+        }
+        function addCareHomeBuilding(x,z,rotation,blue=false,label='PLEJEHJEM') {
+            const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotation; scene.add(g);
+            const width=13, depth=7, height=6.6;
+            addBox(g,width,height,depth,blue?detailMats.facadeBlue:detailMats.facade,0,height/2,0);
+            addBox(g,width+0.35,0.34,depth+0.35,detailMats.concrete,0,height+0.12,0);
+            addBox(g,width+0.18,0.22,depth+0.18,detailMats.metal,0,0.18,0);
+            for(let col=0;col<4;col++) for(let row=0;row<2;row++) {
+                const wx=-4.65+col*3.1, wy=2.15+row*2.35;
+                addBox(g,2.05,1.55,0.12,detailMats.metal,wx,wy,-depth/2-0.075,false);
+                addBox(g,1.82,1.32,0.035,(Math.random()>.35?detailMats.litGlass:detailMats.glass),wx,wy,-depth/2-0.15,false);
+                addBox(g,0.055,1.34,0.045,detailMats.metal,wx,wy,-depth/2-0.18,false);
+                addBox(g,1.85,0.055,0.045,detailMats.metal,wx,wy,-depth/2-0.18,false);
+            }
+            addBox(g,2.3,2.75,0.18,detailMats.metal,0,1.42,-depth/2-0.12);
+            addBox(g,0.98,2.35,0.05,detailMats.glass,-0.52,1.35,-depth/2-0.23,false);
+            addBox(g,0.98,2.35,0.05,detailMats.glass,0.52,1.35,-depth/2-0.23,false);
+            addBox(g,3.8,0.22,1.45,detailMats.wood,0,2.95,-depth/2-0.72);
+            const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.3,1.05),new THREE.MeshBasicMaterial({map:makeSignTexture(label),side:THREE.DoubleSide}));
+            sign.position.set(0,5.55,-depth/2-0.14); g.add(sign);
+            for(const sx of [-5.7,5.7]) {
+                addBox(g,0.16,0.5,0.16,detailMats.metal,sx,3.55,-depth/2-0.18);
+                const glow=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),detailMats.lamp); glow.position.set(sx,3.25,-depth/2-0.25); g.add(glow);
+            }
+            return g;
+        }
+        addCareHomeBuilding(-39,-28,Math.PI/2,false,'SOLGÅRDEN');
+        addCareHomeBuilding(39,-27,-Math.PI/2,true,'PLEJEHJEM');
+        addCareHomeBuilding(-39,25,Math.PI/2,true,'AKTIVITET');
+        addCareHomeBuilding(39,25,-Math.PI/2,false,'NATTEVAGT');
+        addCareHomeBuilding(0,-40,0,false,'SOLGÅRDENS PLEJECENTER');
+
+        function addTree(x,z,scale=1) {
+            const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(scale); scene.add(g);
+            const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.32,2.0,9),detailMats.wood); trunk.position.y=1; trunk.castShadow=true; g.add(trunk);
+            for(const [ox,oy,oz,r] of [[0,2.55,0,1.25],[-0.55,2.25,0.12,0.8],[0.55,2.3,-0.1,0.85],[0,3.05,0.12,0.82]]) {
+                const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),Math.random()>.5?detailMats.leaf:detailMats.leaf2);
+                crown.position.set(ox,oy,oz); crown.castShadow=true; g.add(crown);
+            }
+            const bed=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.1,0.28,12),detailMats.concrete); bed.position.y=0.14; g.add(bed);
+            return g;
+        }
+        [[-42,-8,0.9],[42,-8,0.9],[-42,12,0.85],[42,12,0.85],[-31,-41,0.8],[31,-41,0.8],[-31,41,0.8],[31,41,0.8]].forEach(v=>addTree(...v));
+        function addStreetLamp(x,z) {
+            const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+            const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.12,5.4,10),detailMats.metal); pole.position.y=2.7; pole.castShadow=true; g.add(pole);
+            const arm=new THREE.Mesh(new THREE.BoxGeometry(1.05,0.09,0.09),detailMats.metal); arm.position.set(0.42,5.25,0); g.add(arm);
+            const head=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.18,0.42),detailMats.metal); head.position.set(0.82,5.17,0); g.add(head);
+            const bulb=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.035,0.28),detailMats.lamp); bulb.position.set(0.82,5.06,0); g.add(bulb);
+            const light=new THREE.PointLight(0xffd69a,1.35,17,2); light.position.set(0.82,4.9,0); g.add(light);
+        }
+        [[-34,-4],[34,-4],[-34,15],[34,15],[-14,-42],[14,-42],[-14,42],[14,42]].forEach(v=>addStreetLamp(...v));
+        function addBench(x,z,rot=0) {
+            const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rot; scene.add(g);
+            addBox(g,2.25,0.16,0.62,detailMats.wood,0,0.62,0);
+            addBox(g,2.25,0.72,0.15,detailMats.wood,0,1.08,0.24);
+            for(const sx of [-0.82,0.82]) { addBox(g,0.12,0.62,0.12,detailMats.metal,sx,0.32,0); addBox(g,0.12,0.12,0.72,detailMats.metal,sx,0.08,0); }
+        }
+        addBench(-34,29,Math.PI/2); addBench(34,29,-Math.PI/2);
+
+        const markingMat=new THREE.MeshBasicMaterial({color:0xe9e5d7,transparent:true,opacity:0.72});
+        for(const z of [-35,35]) {
+            const stripe=new THREE.Mesh(new THREE.PlaneGeometry(72,0.13),markingMat); stripe.rotation.x=-Math.PI/2; stripe.position.set(0,0.035,z); scene.add(stripe);
+        }
+        for(let i=0;i<7;i++) {
+            const stripe=new THREE.Mesh(new THREE.PlaneGeometry(0.85,5.2),markingMat); stripe.rotation.x=-Math.PI/2; stripe.position.set(-4.2+i*1.4,0.04,31); scene.add(stripe);
+        }
+
+        // Checkpoints & Goal Archway
+        const gatePositions = [
+            new THREE.Vector3(-28, 0, -28),
+            new THREE.Vector3(28, 0, -24),
+            new THREE.Vector3(-26, 0, 26)
+        ];
+        const goalPos = new THREE.Vector3(28, 0, 28);
+
+        const gateMeshes = [];
+        gatePositions.forEach((pos, idx) => {
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(2.8, 0.16, 12, 32),
+                new THREE.MeshStandardMaterial({
+                    color: 0x34d399,
+                    emissive: 0x10b981,
+                    emissiveIntensity: 1.1
+                })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(pos.x, 0.2, pos.z);
+            scene.add(ring);
+            gateMeshes.push({ mesh: ring, pos, passed: false, index: idx });
+        });
+
+        const goalArch = new THREE.Mesh(
+            new THREE.TorusGeometry(3.4, 0.24, 14, 36),
+            new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xe11d48,
+                emissiveIntensity: 1.2
+            })
+        );
+        goalArch.rotation.x = Math.PI / 2;
+        goalArch.position.set(goalPos.x, 0.25, goalPos.z);
+        scene.add(goalArch);
+
+        // ============================================================================
+        // 3. PLAYER ELECTRIC WHEELCHAIR (WITH DRIVER, WHEELS & NEON UNDERGLOW)
+        // ============================================================================
+        const chairGroup = new THREE.Group();
+        chairGroup.position.set(0, 0, 34);
+        scene.add(chairGroup);
+
+        const chairMat = new THREE.MeshStandardMaterial({ color: 0x24364b, roughness: 0.42, metalness: 0.45 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0x5b7890, roughness: 0.82 });
+        const sweaterMat = new THREE.MeshStandardMaterial({ color: 0x557c68, roughness: 0.9 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe7b98e, roughness: 0.85 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0xd9d8d0, roughness: 1 });
+        const trouserMat = new THREE.MeshStandardMaterial({ color: 0x35445c, roughness: 0.95 });
+        const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.25 });
+
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.22, 1.48), chairMat);
+        chassis.position.set(0, 0.48, 0.05);
+        chassis.castShadow = true;
+        const seatMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.2, 1.0), cushionMat);
+        seatMesh.position.set(0, 0.72, 0.12);
+        const backMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.0, 0.2), cushionMat);
+        backMesh.position.set(0, 1.22, 0.55);
+        const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.25, 0.22), cushionMat);
+        headrest.position.set(0, 1.77, 0.55);
+        const footPlate = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.42), silverMat);
+        footPlate.position.set(0, 0.2, -0.83);
+        const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.86), chairMat);
+        leftArm.position.set(-0.66, 1.02, 0.05);
+        const rightArm = leftArm.clone(); rightArm.position.x = 0.66;
+        const joystickStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.22, 10), silverMat);
+        joystickStem.position.set(-0.58, 1.12, -0.38);
+        const joystick = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), new THREE.MeshStandardMaterial({color:0x111827, roughness:0.35}));
+        joystick.position.set(-0.58, 1.25, -0.38);
+
+        const driverBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.48, 5, 12), sweaterMat);
+        driverBody.position.set(0, 1.22, 0.02);
+        driverBody.castShadow = true;
+        const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.08), new THREE.MeshStandardMaterial({color:0xe8e4d8}));
+        shirt.position.set(0, 1.28, -0.31);
+        const driverHead = new THREE.Mesh(new THREE.SphereGeometry(0.31, 24, 20), skinMat);
+        driverHead.position.set(0, 1.83, -0.04);
+        driverHead.castShadow = true;
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinMat);
+        nose.scale.set(0.72, 0.8, 1.25); nose.position.set(0, 1.81, -0.34);
+        const earL = new THREE.Mesh(new THREE.SphereGeometry(0.09,
