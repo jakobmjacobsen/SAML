@@ -285,43 +285,59 @@
       </section>
 
       <section
-        id="raceBox"
+        id="gamesBox"
         class="module neon-selectable is-collapsed"
         tabindex="0"
         onclick="samlSelectBox(this)"
         onfocusin="samlSelectBox(this)"
-        aria-labelledby="race-title"
+        aria-labelledby="games-title"
       >
         <div class="module-header">
           <div class="module-heading-inline">
-            <h2 id="race-title" class="module-title">Plejehjemsræs</h2>
-            <span class="badge">3D Spil</span>
+            <h2 id="games-title" class="module-title">Spil</h2>
+            <span id="gamesHeaderBadge" class="shop-pill">Fersken-tyven</span>
           </div>
           <div class="module-actions">
             <button
               type="button"
-              id="collapse-raceBox"
+              id="collapse-gamesBox"
               class="collapse-btn"
-              onclick="samlToggleCollapse('raceBox', event)"
+              onclick="samlToggleCollapse('gamesBox', event)"
             >Åbn</button>
           </div>
         </div>
 
-        <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('raceBox'));">
-          <div style="width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#090d16;">
-            <iframe
-              src="spil/plejehjemsraes.html"
-              title="Plejehjemsræs"
-              style="display:block;width:100%;height:min(68vh,560px);border:0;"
-              loading="lazy"
-              allow="autoplay"
-            ></iframe>
-          </div>
-          <div class="expand-bar">
-            <span class="module-sub">WASD / Piletaster · Space/Shift = Boost</span>
-            <a href="spil/plejehjemsraes.html" target="_blank" rel="noopener noreferrer" class="toggle-btn">
+        <div class="module-body" onclick="event.stopPropagation(); samlSelectBox(document.getElementById('gamesBox'));">
+          <div id="gamesControlsRow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <label for="gameSelect" class="module-sub" style="margin:0;">Vælg spil:</label>
+            <select
+              id="gameSelect"
+              onchange="samlSelectGameByIndex(this.selectedIndex)"
+              style="flex:1;min-width:180px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--card, #111625);color:inherit;font:inherit;"
+            ></select>
+            <a
+              id="gameFullTabLink"
+              href="spil/fersken-tyven.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="toggle-btn"
+            >
               Åbn i fuld fane
             </a>
+          </div>
+
+          <div id="gamesEmptyMsg" class="status" style="display:none;margin-bottom:10px;">
+            Ingen spil fundet i spil/spil.json.
+          </div>
+
+          <div id="gamesFrameWrap" style="width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#090d16;">
+            <iframe
+              id="gameIframe"
+              src="spil/fersken-tyven.html"
+              title="Valgt spil"
+              style="display:block;width:100%;height:min(72vh,600px);border:0;"
+              allow="autoplay"
+            ></iframe>
           </div>
         </div>
       </section>
@@ -664,6 +680,57 @@
       window.samlSelectBox(box);
     };
 
+    let samlGamesCatalog = [];
+
+    window.samlSelectGameByIndex = function (idx) {
+      const game = samlGamesCatalog[idx];
+      const iframe = document.getElementById("gameIframe");
+      const link = document.getElementById("gameFullTabLink");
+      const badge = document.getElementById("gamesHeaderBadge");
+      if (!game || !game.file) return;
+      if (iframe) iframe.src = game.file;
+      if (link) link.href = game.file;
+      if (badge) badge.textContent = game.badge || game.title || "Spil";
+    };
+
+    async function samlInitGamesBox() {
+      const select = document.getElementById("gameSelect");
+      const controlsRow = document.getElementById("gamesControlsRow");
+      const frameWrap = document.getElementById("gamesFrameWrap");
+      const emptyMsg = document.getElementById("gamesEmptyMsg");
+      if (!select) return;
+
+      let games = [];
+      try {
+        const res = await fetch("spil/spil.json?v=" + Date.now(), { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            games = data.filter((g) => g && typeof g.file === "string" && g.file.trim());
+          }
+        }
+      } catch {}
+
+      samlGamesCatalog = games;
+
+      if (!games.length) {
+        if (controlsRow) controlsRow.style.display = "none";
+        if (frameWrap) frameWrap.style.display = "none";
+        if (emptyMsg) emptyMsg.style.display = "";
+        return;
+      }
+
+      if (controlsRow) controlsRow.style.display = "flex";
+      if (frameWrap) frameWrap.style.display = "";
+      if (emptyMsg) emptyMsg.style.display = "none";
+
+      select.innerHTML = games
+        .map((g, i) => `<option value="${i}">${g.title || g.badge || g.file}</option>`)
+        .join("");
+
+      window.samlSelectGameByIndex(0);
+    }
+
     function applyBoxOrderIds(ids) {
       const grid = document.getElementById("boxesGrid");
       if (!grid || !Array.isArray(ids)) return;
@@ -703,6 +770,7 @@
     window.samlRenderUserHeader = renderUserHeaderUi;
     applySavedBoxOrder();
     renderUserHeaderUi();
+    samlInitGamesBox();
   </script>
 
   <script type="module">
