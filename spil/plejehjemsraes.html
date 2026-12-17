@@ -630,4 +630,342 @@
         top.position.y = 1.05; top.castShadow = true; g.add(top);
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.05, 8), new THREE.MeshStandardMaterial({ color: '#334155' }));
         leg.position.y = 0.525; g.add(leg);
-        const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.75, 12), new THREE.MeshStandardMat
+        const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.75, 12), new THREE.MeshStandardMaterial({ color: '#f97316' }));
+        canopy.position.y = 3.0; canopy.castShadow = true; g.add(canopy);
+        scene.add(g);
+        colliders.push({ x: x, z: z, radius: 2.1 });
+      }
+
+      function addCar(x, z, yaw, color) {
+        const car = new THREE.Group();
+        car.position.set(x, 0, z); car.rotation.y = yaw;
+        const paint = new THREE.MeshStandardMaterial({ color: color, metalness: 0.4, roughness: 0.35 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.75, 4.3), paint);
+        body.position.y = 0.68; body.castShadow = true; car.add(body);
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 2.1), new THREE.MeshStandardMaterial({ color: '#0f172a' }));
+        cabin.position.set(0, 1.32, -0.2); car.add(cabin);
+        scene.add(car);
+        colliders.push({ x: x, z: z, radius: 2.2 });
+      }
+
+      function addRamp(x, z, width, length, height, yaw) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z); g.rotation.y = yaw || 0;
+        const shape = new THREE.Shape();
+        shape.moveTo(-length / 2, 0);
+        shape.lineTo(length / 2, 0);
+        shape.lineTo(length / 2, height);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+        geo.translate(0, 0, -width / 2);
+        geo.rotateY(Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.45 }));
+        mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
+        scene.add(g);
+        ramps.push({ x: x, z: z, width: width, length: length, height: height });
+      }
+
+      addFlowerBed(-6, -8, 6.5, 4.5);
+      addFlowerBed(4, 10, 7.5, 4.2);
+      addPatioSet(6, -4);
+      addPatioSet(-5, 5);
+      addPatioSet(16, 6);
+      addCar(-22, -18, 0, '#ef4444');
+      addCar(-22, 12, 0, '#3b82f6');
+      addRamp(0, -14, 4.2, 6.5, 1.45, 0);
+      addRamp(18, -16, 4.4, 6.5, 1.55, Math.PI / 2);
+
+      const bonusGeo = new THREE.OctahedronGeometry(0.62, 0);
+      const bonusMat = new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#eab308', emissiveIntensity: 0.9 });
+      [
+        [0, -6], [0, -20], [12, -16], [24, -16],
+        [18, -10], [18, -22], [5, 3], [-7, -1], [-15, -10]
+      ].forEach(function (pos) {
+        const m = new THREE.Mesh(bonusGeo, bonusMat);
+        m.position.set(pos[0], 1.15, pos[1]);
+        scene.add(m);
+        bonuses.push({ mesh: m, x: pos[0], z: pos[1], baseY: 1.15, active: true, respawnTimer: 0, value: 150 });
+      });
+
+      /* =========================================================================
+         5. KØRESTOL & FØRER (Kompatibel med Three.js r128)
+         ========================================================================= */
+      const chairRoot = new THREE.Group();
+      scene.add(chairRoot);
+      const chairBody = new THREE.Group();
+      chairRoot.add(chairBody);
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#06b6d4', emissive: '#0891b2', emissiveIntensity: 0.25, metalness: 0.5, roughness: 0.25 });
+      const seatMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.75 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.85 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: '#f472b6', emissive: '#db2777', emissiveIntensity: 0.45 });
+
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.16, 1.05), seatMat);
+      seat.position.set(0, 0.72, 0.05); seat.castShadow = true; chairBody.add(seat);
+
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.85, 0.16), frameMat);
+      backrest.position.set(0, 1.2, 0.5); backrest.castShadow = true; chairBody.add(backrest);
+
+      const rearWheels = [];
+      const rearWheelGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.14, 18);
+      rearWheelGeo.rotateZ(Math.PI / 2);
+      const rimGeo = new THREE.TorusGeometry(0.36, 0.04, 8, 18);
+      rimGeo.rotateY(Math.PI / 2);
+      [-0.64, 0.64].forEach(function (wx) {
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0.54, 0.22);
+        wg.add(new THREE.Mesh(rearWheelGeo, tireMat), new THREE.Mesh(rimGeo, rimMat));
+        chairBody.add(wg);
+        rearWheels.push(wg);
+      });
+
+      const frontPivots = [];
+      const frontWheels = [];
+      const fwGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.11, 12);
+      fwGeo.rotateZ(Math.PI / 2);
+      [-0.48, 0.48].forEach(function (fx) {
+        const p = new THREE.Group();
+        p.position.set(fx, 0.24, -0.66);
+        const fw = new THREE.Mesh(fwGeo, tireMat);
+        p.add(fw); chairBody.add(p);
+        frontPivots.push(p); frontWheels.push(fw);
+      });
+
+      // Fører (bruger CylinderGeometry i stedet for CapsuleGeometry for fuld r128/mobil-støtte)
+      const driverGroup = new THREE.Group();
+      driverGroup.position.set(0, 0.82, 0.12);
+      chairBody.add(driverGroup);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.68, 12), new THREE.MeshStandardMaterial({ color: '#f97316' }));
+      torso.position.y = 0.44; torso.castShadow = true; driverGroup.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 14), new THREE.MeshStandardMaterial({ color: '#fed7aa' }));
+      head.position.y = 0.98; head.castShadow = true; driverGroup.add(head);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.22, 12), new THREE.MeshStandardMaterial({ color: '#facc15' }));
+      cap.position.set(0, 1.18, -0.02); cap.rotation.x = -0.18; driverGroup.add(cap);
+
+      /* =========================================================================
+         6. DRIFT-SPOR & PARTIKLER
+         ========================================================================= */
+      const skidMarks = [];
+      const skidGeo = new THREE.PlaneGeometry(0.24, 0.72);
+      skidGeo.rotateX(-Math.PI / 2);
+      function spawnSkid(x, y, z, yaw, isBoost) {
+        const m = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({
+          color: isBoost ? '#facc15' : '#f472b6', transparent: true, opacity: 0.65, depthWrite: false
+        }));
+        m.position.set(x, y + 0.03, z); m.rotation.y = yaw; scene.add(m);
+        skidMarks.push({ mesh: m, age: 0 });
+        if (skidMarks.length > 180) {
+          const old = skidMarks.shift();
+          scene.remove(old.mesh);
+        }
+      }
+
+      /* =========================================================================
+         7. TOUCH & TASTATUR STYRING
+         ========================================================================= */
+      const input = { steer: 0, throttle: 0, drift: false, boost: false };
+      const keys = new Set();
+      window.addEventListener('keydown', function (e) { keys.add(e.code); });
+      window.addEventListener('keyup', function (e) { keys.delete(e.code); });
+
+      const joyZone = document.getElementById('joy-zone');
+      const joyKnob = document.getElementById('joy-knob');
+      let joyActive = false;
+      const maxR = 40;
+
+      function handleJoy(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        let dx = clientX - (rect.left + rect.width / 2);
+        let dy = clientY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        joyKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+        input.steer = dx / maxR;
+        input.throttle = -dy / maxR;
+      }
+
+      function resetJoy() {
+        joyActive = false;
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+        input.steer = 0; input.throttle = 0;
+      }
+
+      joyZone.addEventListener('touchstart', function (e) {
+        e.preventDefault(); joyActive = true;
+        handleJoy(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      joyZone.addEventListener('touchmove', function (e) {
+        e.preventDefault(); if (joyActive) handleJoy(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      joyZone.addEventListener('touchend', resetJoy);
+      joyZone.addEventListener('touchcancel', resetJoy);
+
+      function bindBtn(id, prop) {
+        const el = document.getElementById(id);
+        const on = function (e) { e.preventDefault(); input[prop] = true; el.classList.add('active'); };
+        const off = function () { input[prop] = false; el.classList.remove('active'); };
+        el.addEventListener('touchstart', on, { passive: false });
+        el.addEventListener('touchend', off);
+        el.addEventListener('touchcancel', off);
+        el.addEventListener('mousedown', on);
+        el.addEventListener('mouseup', off);
+        el.addEventListener('mouseleave', off);
+      }
+      bindBtn('btn-drift', 'drift');
+      bindBtn('btn-boost', 'boost');
+
+      /* =========================================================================
+         8. SPIL-LØKKE
+         ========================================================================= */
+      const state = { x: 0, z: 14, y: 0, vy: 0, yaw: 0, speed: 0, boost: 75, score: 0, time: 60, over: false, wheel: 0 };
+
+      const modal = document.getElementById('modal-scores');
+      document.getElementById('btn-scores').onclick = function () { renderScoresList(); modal.classList.add('open'); };
+      document.getElementById('btn-close-modal').onclick = function () { modal.classList.remove('open'); };
+      function restart() {
+        state.x = 0; state.z = 14; state.y = 0; state.vy = 0; state.yaw = 0;
+        state.speed = 0; state.boost = 75; state.score = 0; state.time = 60; state.over = false;
+        bonuses.forEach(function (b) { b.active = true; b.respawnTimer = 0; b.mesh.visible = true; });
+      }
+      document.getElementById('btn-restart').onclick = restart;
+      document.getElementById('btn-modal-play').onclick = function () { modal.classList.remove('open'); restart(); };
+
+      const hudScore = document.getElementById('hud-score');
+      const hudTime = document.getElementById('hud-time');
+      const hudSpeed = document.getElementById('hud-speed');
+      const hudBoostBar = document.getElementById('hud-boost-bar');
+      const zoneBanner = document.getElementById('zone-banner');
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        if (!state.over) {
+          state.time = Math.max(0, state.time - dt);
+          if (state.time <= 0) {
+            state.over = true;
+            window.PlejehjemsraesSaml.submitScore(state.score).then(function () {
+              document.getElementById('modal-title').textContent = 'Tiden er gået!';
+              document.getElementById('modal-subtitle').textContent = 'Du opnåede ' + state.score + ' point.';
+              modal.classList.add('open');
+            });
+          }
+        }
+
+        let steer = input.steer;
+        let throttle = input.throttle;
+        if (keys.has('ArrowLeft') || keys.has('KeyA')) steer = -1;
+        if (keys.has('ArrowRight') || keys.has('KeyD')) steer = 1;
+        if (keys.has('ArrowUp') || keys.has('KeyW')) throttle = 1;
+        if (keys.has('ArrowDown') || keys.has('KeyS')) throttle = -1;
+        const drift = input.drift || keys.has('ShiftLeft') || keys.has('Space');
+        const boost = input.boost || keys.has('KeyE');
+
+        const onSmooth = state.x > 4 && state.x < 32 && state.z > -30 && state.z < -2 && state.y <= 0.35;
+        zoneBanner.textContent = onSmooth ? 'GLAT GULV – DRIFT-ZONE' : 'UDENDØRS HAVE & VEJ';
+
+        const boosting = boost && state.boost > 2 && throttle >= 0;
+        state.boost = boosting ? Math.max(0, state.boost - 28 * dt) : Math.min(100, state.boost + 14 * dt);
+
+        if (Math.abs(throttle) > 0.05) {
+          state.speed += throttle * (boosting ? 32 : 20) * dt;
+        } else {
+          const drag = onSmooth ? 1.5 : 4.2;
+          state.speed -= Math.sign(state.speed) * Math.min(Math.abs(state.speed), drag * dt);
+        }
+        state.speed = THREE.MathUtils.clamp(state.speed, -8, boosting ? 27 : 18);
+
+        const drifting = (drift || onSmooth) && Math.abs(state.speed) > 4.5 && Math.abs(steer) > 0.1;
+        state.yaw -= steer * (drifting ? 3.2 : 2.3) * (state.speed >= -0.2 ? 1 : -1) * dt;
+
+        const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+        state.x = THREE.MathUtils.clamp(state.x + fx * state.speed * dt, -42, 42);
+        state.z = THREE.MathUtils.clamp(state.z + fz * state.speed * dt, -42, 42);
+
+        for (let i = 0; i < colliders.length; i++) {
+          const c = colliders[i];
+          const dx = state.x - c.x, dz = state.z - c.z;
+          const dist = Math.hypot(dx, dz), minD = 0.95 + c.radius;
+          if (dist < minD && dist > 0.001) {
+            state.x += (dx / dist) * (minD - dist);
+            state.z += (dz / dist) * (minD - dist);
+            state.speed *= 0.55;
+          }
+        }
+
+        let floorY = onSmooth ? 0.24 : 0;
+        for (let i = 0; i < ramps.length; i++) {
+          const r = ramps[i];
+          const dx = state.x - r.x, dz = state.z - r.z;
+          if (Math.abs(dx) < r.length * 0.55 && Math.abs(dz) < r.width * 0.55) {
+            const t = THREE.MathUtils.clamp((dx + r.length / 2) / r.length, 0, 1);
+            floorY = Math.max(floorY, t * r.height);
+            if (t > 0.8 && Math.abs(state.speed) > 8 && state.y <= floorY + 0.15) {
+              state.vy = Math.min(9.5, state.speed * 0.42);
+            }
+          }
+        }
+
+        if (state.y > floorY || state.vy > 0) {
+          state.vy -= 21 * dt; state.y += state.vy * dt;
+          if (state.y <= floorY) { state.y = floorY; state.vy = 0; }
+        } else { state.y = floorY; }
+
+        if (!state.over && drifting) {
+          state.score += Math.round(45 * dt);
+          spawnSkid(state.x, state.y, state.z, state.yaw, boosting);
+        }
+
+        bonuses.forEach(function (b) {
+          if (!b.active) {
+            b.respawnTimer -= dt;
+            if (b.respawnTimer <= 0) { b.active = true; b.mesh.visible = true; }
+            return;
+          }
+          b.mesh.rotation.y += 2.2 * dt;
+          if (!state.over && Math.hypot(state.x - b.x, state.z - b.z) < 1.65) {
+            b.active = false; b.respawnTimer = 8; b.mesh.visible = false;
+            state.score += b.value; state.boost = Math.min(100, state.boost + 30);
+          }
+        });
+
+        chairRoot.position.set(state.x, state.y, state.z);
+        chairRoot.rotation.y = state.yaw;
+        chairBody.rotation.z = THREE.MathUtils.lerp(chairBody.rotation.z, -steer * (drifting ? 0.24 : 0.12), 10 * dt);
+        driverGroup.rotation.z = chairBody.rotation.z * 1.25;
+        state.wheel -= state.speed * dt * 1.85;
+        rearWheels.forEach(function (w) { w.rotation.x = state.wheel; });
+        frontWheels.forEach(function (w) { w.rotation.x = state.wheel * 1.4; });
+        frontPivots.forEach(function (p) { p.rotation.y = -steer * 0.45; });
+
+        for (let i = skidMarks.length - 1; i >= 0; i--) {
+          skidMarks[i].age += dt;
+          skidMarks[i].mesh.material.opacity = Math.max(0, 0.65 * (1 - skidMarks[i].age / 3.0));
+          if (skidMarks[i].age > 3.0) { scene.remove(skidMarks[i].mesh); skidMarks.splice(i, 1); }
+        }
+
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, state.x - fx * 11.5, 7 * dt);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, state.z - fz * 11.5, 7 * dt);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, state.y + 6.4, 7 * dt);
+        camera.lookAt(state.x + fx * 3.5, state.y + 1.2, state.z + fz * 3.5);
+
+        hudScore.textContent = String(Math.round(state.score));
+        hudTime.textContent = state.time.toFixed(1) + 's';
+        hudSpeed.textContent = Math.round(Math.abs(state.speed) * 3.2) + ' km/t';
+        hudBoostBar.style.width = Math.round(state.boost) + '%';
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', function () {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
