@@ -349,88 +349,15 @@
     const USER_COLORS_KEY = "saml_user_colors_v1";
     const USER_NAMES_KEY = "saml_user_names_v1";
 
-    // 8 tydeligt adskilte farver med høj kontrast mod mørkt tema
     const PALETTE_OPTIONS = [
-      {
-        id: "sky",
-        label: "Himmelblå",
-        swatch: "#38bdf8",
-        border: "rgba(56, 189, 248, 0.65)",
-        itemBg: "rgba(56, 189, 248, 0.16)",
-        badgeBg: "rgba(56, 189, 248, 0.22)",
-        badgeText: "#7dd3fc",
-        qty: "#7dd3fc"
-      },
-      {
-        id: "violet",
-        label: "Violet / Lilla",
-        swatch: "#c084fc",
-        border: "rgba(192, 132, 252, 0.68)",
-        itemBg: "rgba(192, 132, 252, 0.16)",
-        badgeBg: "rgba(192, 132, 252, 0.22)",
-        badgeText: "#e9d5ff",
-        qty: "#e9d5ff"
-      },
-      {
-        id: "emerald",
-        label: "Smaragdgrøn",
-        swatch: "#10b981",
-        border: "rgba(16, 185, 129, 0.65)",
-        itemBg: "rgba(16, 185, 129, 0.16)",
-        badgeBg: "rgba(16, 185, 129, 0.22)",
-        badgeText: "#6ee7b7",
-        qty: "#6ee7b7"
-      },
-      {
-        id: "amber",
-        label: "Rav / Gul",
-        swatch: "#fbbf24",
-        border: "rgba(251, 191, 36, 0.68)",
-        itemBg: "rgba(251, 191, 36, 0.16)",
-        badgeBg: "rgba(251, 191, 36, 0.22)",
-        badgeText: "#fde68a",
-        qty: "#fde68a"
-      },
-      {
-        id: "coral",
-        label: "Koral / Rød",
-        swatch: "#fb7185",
-        border: "rgba(251, 113, 133, 0.68)",
-        itemBg: "rgba(251, 113, 133, 0.16)",
-        badgeBg: "rgba(251, 113, 133, 0.22)",
-        badgeText: "#fda4af",
-        qty: "#fda4af"
-      },
-      {
-        id: "orange",
-        label: "Orange",
-        swatch: "#fb923c",
-        border: "rgba(251, 146, 60, 0.68)",
-        itemBg: "rgba(251, 146, 60, 0.16)",
-        badgeBg: "rgba(251, 146, 60, 0.22)",
-        badgeText: "#fdba74",
-        qty: "#fdba74"
-      },
-      {
-        id: "magenta",
-        label: "Pink / Magenta",
-        swatch: "#f472b6",
-        border: "rgba(244, 114, 182, 0.68)",
-        itemBg: "rgba(244, 114, 182, 0.16)",
-        badgeBg: "rgba(244, 114, 182, 0.22)",
-        badgeText: "#f9a8d4",
-        qty: "#f9a8d4"
-      },
-      {
-        id: "lime",
-        label: "Limegrøn",
-        swatch: "#a3e635",
-        border: "rgba(163, 230, 53, 0.65)",
-        itemBg: "rgba(163, 230, 53, 0.15)",
-        badgeBg: "rgba(163, 230, 53, 0.22)",
-        badgeText: "#d9f99d",
-        qty: "#d9f99d"
-      }
+      { id: "sky", label: "Himmelblå", swatch: "#38bdf8", border: "rgba(56, 189, 248, 0.65)", itemBg: "rgba(56, 189, 248, 0.16)", badgeBg: "rgba(56, 189, 248, 0.22)", badgeText: "#7dd3fc", qty: "#7dd3fc" },
+      { id: "violet", label: "Violet / Lilla", swatch: "#c084fc", border: "rgba(192, 132, 252, 0.68)", itemBg: "rgba(192, 132, 252, 0.16)", badgeBg: "rgba(192, 132, 252, 0.22)", badgeText: "#e9d5ff", qty: "#e9d5ff" },
+      { id: "emerald", label: "Smaragdgrøn", swatch: "#10b981", border: "rgba(16, 185, 129, 0.65)", itemBg: "rgba(16, 185, 129, 0.16)", badgeBg: "rgba(16, 185, 129, 0.22)", badgeText: "#6ee7b7", qty: "#6ee7b7" },
+      { id: "amber", label: "Rav / Gul", swatch: "#fbbf24", border: "rgba(251, 191, 36, 0.68)", itemBg: "rgba(251, 191, 36, 0.16)", badgeBg: "rgba(251, 191, 36, 0.22)", badgeText: "#fde68a", qty: "#fde68a" },
+      { id: "coral", label: "Koral / Rød", swatch: "#fb7185", border: "rgba(251, 113, 133, 0.68)", itemBg: "rgba(251, 113, 133, 0.16)", badgeBg: "rgba(251, 113, 133, 0.22)", badgeText: "#fda4af", qty: "#fda4af" },
+      { id: "orange", label: "Orange", swatch: "#fb923c", border: "rgba(251, 146, 60, 0.68)", itemBg: "rgba(251, 146, 60, 0.16)", badgeBg: "rgba(251, 146, 60, 0.22)", badgeText: "#fdba74", qty: "#fdba74" },
+      { id: "magenta", label: "Pink / Magenta", swatch: "#f472b6", border: "rgba(244, 114, 182, 0.68)", itemBg: "rgba(244, 114, 182, 0.16)", badgeBg: "rgba(244, 114, 182, 0.22)", badgeText: "#f9a8d4", qty: "#f9a8d4" },
+      { id: "lime", label: "Limegrøn", swatch: "#a3e635", border: "rgba(163, 230, 53, 0.65)", itemBg: "rgba(163, 230, 53, 0.15)", badgeBg: "rgba(163, 230, 53, 0.22)", badgeText: "#d9f99d", qty: "#d9f99d" }
     ];
 
     const DEFAULT_COLOR_ID = PALETTE_OPTIONS[0].id;
@@ -463,9 +390,7 @@
 
     function normalizeUserKey(userOrKey) {
       if (!userOrKey) return "";
-      if (typeof userOrKey === "string") {
-        return userOrKey.trim().toLowerCase();
-      }
+      if (typeof userOrKey === "string") return userOrKey.trim().toLowerCase();
       const email = String(userOrKey.email || "").trim().toLowerCase();
       const uid = String(userOrKey.uid || "").trim().toLowerCase();
       return email || uid;
@@ -593,11 +518,8 @@
       if (!key || !inputEl) return;
 
       const cleanName = String(inputEl.value || "").trim().slice(0, 24);
-      if (cleanName) {
-        cachedUserNames[key] = cleanName;
-      } else {
-        delete cachedUserNames[key];
-      }
+      if (cleanName) cachedUserNames[key] = cleanName;
+      else delete cachedUserNames[key];
 
       writeJsonStorage(USER_NAMES_KEY, cachedUserNames);
       if (window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === "function") {
@@ -678,6 +600,9 @@
       const collapsed = box.classList.toggle("is-collapsed");
       if (btn) btn.textContent = collapsed ? "Åbn" : "Luk";
       window.samlSelectBox(box);
+      if (boxId === "gamesBox" && !collapsed && typeof window.samlSyncGamesToIframe === "function") {
+        window.samlSyncGamesToIframe();
+      }
     };
 
     let samlGamesCatalog = [];
@@ -754,9 +679,7 @@
       if (!grid || !Array.isArray(ids)) return;
       ids.forEach((id) => {
         const el = document.getElementById(id);
-        if (el && el.parentElement === grid) {
-          grid.appendChild(el);
-        }
+        if (el && el.parentElement === grid) grid.appendChild(el);
       });
     }
 
@@ -778,9 +701,7 @@
       try {
         const raw = localStorage.getItem(ORDER_KEY);
         const ids = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(ids)) {
-          applyBoxOrderIds(ids);
-        }
+        if (Array.isArray(ids)) applyBoxOrderIds(ids);
       } catch {}
     }
 
@@ -846,9 +767,7 @@
       const candidate = String(rawId || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
       if (candidate) return candidate;
       const iframe = document.getElementById("gameIframe");
-      if (iframe && iframe.dataset && iframe.dataset.gameId) {
-        return iframe.dataset.gameId;
-      }
+      if (iframe && iframe.dataset && iframe.dataset.gameId) return iframe.dataset.gameId;
       if (sourceWindow && sourceWindow.location && sourceWindow.location.pathname) {
         const file = sourceWindow.location.pathname.split("/").pop() || "game";
         return file.replace(/\.html?$/i, "").replace(/[^a-z0-9_-]+/g, "-").toLowerCase() || "game";
@@ -881,6 +800,13 @@
       return null;
     }
 
+    function withCacheBust(url, version) {
+      if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return url;
+      if (!version) return url;
+      const sep = url.includes("?") ? "&" : "?";
+      return `${url}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
     function sendGameStateToIframe(data, targetGameId, targetWindow) {
       const iframe = document.getElementById("gameIframe");
       const win = targetWindow || (iframe ? iframe.contentWindow : null);
@@ -889,7 +815,18 @@
       const gameId = sanitizeGameId(targetGameId, win);
       const user = auth.currentUser;
       const info = user ? getUserDisplayInfo(user, user.email) : null;
-      const gameData = getGameBucket(data, gameId);
+      const rawBucket = getGameBucket(data, gameId);
+      const gameData = rawBucket ? {
+        ...rawBucket,
+        images: rawBucket.images && typeof rawBucket.images === "object"
+          ? Object.fromEntries(
+              Object.entries(rawBucket.images).map(([k, v]) => [
+                k,
+                withCacheBust(v, (rawBucket.imageVersions && rawBucket.imageVersions[k]) || rawBucket.updatedAt || "")
+              ])
+            )
+          : {}
+      } : null;
 
       win.postMessage({
         type: "SAML_GAME_SYNC",
@@ -902,7 +839,11 @@
     }
 
     window.samlSyncGamesToIframe = function () {
-      sendGameStateToIframe(latestSharedData);
+      if (latestSharedData) {
+        sendGameStateToIframe(latestSharedData);
+      } else if (auth.currentUser) {
+        window.samlFirestore.getSharedState().then((d) => sendGameStateToIframe(d));
+      }
     };
 
     window.samlAuth = {
@@ -950,9 +891,7 @@
         }
       },
       subscribeSharedState(callback) {
-        if (!auth.currentUser || typeof callback !== "function") {
-          return () => {};
-        }
+        if (!auth.currentUser || typeof callback !== "function") return () => {};
         try {
           return onSnapshot(
             sharedDocRef,
@@ -985,9 +924,7 @@
       try {
         await signInWithEmailAndPassword(auth, emailEl.value.trim(), passEl.value);
       } catch {
-        if (errEl) {
-          errEl.textContent = "Kunne ikke logge ind. Tjek e-mail og adgangskode.";
-        }
+        if (errEl) errEl.textContent = "Kunne ikke logge ind. Tjek e-mail og adgangskode.";
       } finally {
         if (btnEl) btnEl.disabled = false;
       }
@@ -1014,9 +951,7 @@
         if (errEl) errEl.textContent = "";
         if (gateEl) gateEl.style.display = "none";
         if (appEl) appEl.style.display = "";
-        if (typeof window.samlRenderUserHeader === "function") {
-          window.samlRenderUserHeader();
-        }
+        if (typeof window.samlRenderUserHeader === "function") window.samlRenderUserHeader();
 
         window.samlFirestore.getSharedState().then((data) => {
           sendGameStateToIframe(data || latestSharedData);
@@ -1029,21 +964,16 @@
             try {
               localStorage.setItem(ORDER_KEY, JSON.stringify(data.boxOrder));
             } catch {}
-            if (typeof window.samlRefreshBoxGrid === "function") {
-              window.samlRefreshBoxGrid();
-            }
+            if (typeof window.samlRefreshBoxGrid === "function") window.samlRefreshBoxGrid();
           }
-          if (typeof window.samlApplyRemoteUserTheme === "function") {
-            window.samlApplyRemoteUserTheme(data);
-          }
+          if (typeof window.samlApplyRemoteUserTheme === "function") window.samlApplyRemoteUserTheme(data);
           sendGameStateToIframe(data);
         });
       } else {
+        latestSharedData = null;
         if (appEl) appEl.style.display = "none";
         if (gateEl) gateEl.style.display = "flex";
-        if (typeof window.samlRenderUserHeader === "function") {
-          window.samlRenderUserHeader();
-        }
+        if (typeof window.samlRenderUserHeader === "function") window.samlRenderUserHeader();
         sendGameStateToIframe(null);
       }
     }
@@ -1068,6 +998,10 @@
       const gameId = sanitizeGameId(msg.gameId, ev.source);
 
       if (msg.type === "SAML_GAME_READY") {
+        if (!auth.currentUser) {
+          sendGameStateToIframe(null, gameId, ev.source);
+          return;
+        }
         const data = (await window.samlFirestore.getSharedState()) || latestSharedData;
         sendGameStateToIframe(data, gameId, ev.source);
         return;
@@ -1078,7 +1012,6 @@
         return;
       }
 
-      // Generisk billed-upload til Firebase Storage pr. spil og slot/fase
       if (msg.type === "SAML_GAME_UPLOAD_IMAGE") {
         const slot = String(msg.phase || msg.slot || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
         const dataUrl = msg.dataUrl;
@@ -1090,30 +1023,35 @@
           const imgRef = storageRef(storage, `samlGames/${gameId}/shared_${slot}.jpg`);
           await uploadBytes(imgRef, blob, { contentType: blob.type || "image/jpeg" });
           const downloadUrl = await getDownloadURL(imgRef);
+          const stamp = Date.now();
 
           const current = (await window.samlFirestore.getSharedState()) || latestSharedData || {};
           const games = { ...(current.games || {}) };
           const bucket = { ...(getGameBucket(current, gameId) || {}) };
           bucket.images = { ...(bucket.images || {}), [slot]: downloadUrl };
+          bucket.imageVersions = { ...(bucket.imageVersions || {}), [slot]: stamp };
+          bucket.updatedAt = stamp;
           games[gameId] = bucket;
 
-          await window.samlFirestore.saveSharedPatch({ games });
-          const updated = (await window.samlFirestore.getSharedState()) || { ...current, games };
-          latestSharedData = updated;
-          sendGameStateToIframe(updated, gameId, ev.source);
-        } catch {
+          const saved = await window.samlFirestore.saveSharedPatch({ games });
+          if (!saved) {
+            throw new Error("firestore-write-failed");
+          }
+          latestSharedData = { ...current, games };
+          sendGameStateToIframe(latestSharedData, gameId, ev.source);
+        } catch (err) {
+          const code = err && err.code ? ` (${err.code})` : "";
           if (ev.source && typeof ev.source.postMessage === "function") {
             ev.source.postMessage({
               type: "SAML_GAME_ERROR",
               gameId,
-              text: "Kunne ikke uploade billede til Firebase Storage."
+              text: `Kunne ikke gemme billede i skyen${code}.`
             }, "*");
           }
         }
         return;
       }
 
-      // Generisk score-indsending med maks. 2 bedste placeringer pr. bruger pr. spil
       if (msg.type === "SAML_GAME_SUBMIT_SCORE") {
         const score = Math.max(0, Math.floor(Number(msg.score) || 0));
         if (score <= 0) return;
