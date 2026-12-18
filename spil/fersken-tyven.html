@@ -389,7 +389,7 @@
       <div class="card">
         <div class="badge" style="background: rgba(239,71,111,0.2); border-color: rgba(239,71,111,0.5); color:#ff9eb5;">👀 Opdaget!</div>
         <h1 class="gameover-title">TAGET PÅ FERSK GERNING!</h1>
-        <p class="funny-quote" id="funny-quote">"Læg dem tilbage med det samme!"</p>
+        <p class="funny-quote" id="funny-quote">“Læg dem tilbage med det samme!”</p>
         <div class="stats-grid">
           <div class="stat-box">
             <div class="stat-label">Spiste ferskner</div>
@@ -460,7 +460,7 @@
       syncBestUI();
 
       // ============================================================
-      // WEB AUDIO API SOUND ENGINE (Synthesized, no external files)
+      // WEB AUDIO API SOUND ENGINE
       // ============================================================
       let audioCtx = null;
       let soundEnabled = true;
@@ -474,7 +474,6 @@
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         audioCtx = new AudioContext();
-        // Create 1s white noise buffer for crinkle & sigh
         const bufSize = audioCtx.sampleRate;
         noiseBuffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
@@ -532,7 +531,6 @@
         osc.start(now);
         osc.stop(now + 0.2);
 
-        // Soft chew noise
         if (noiseBuffer) {
           const nSrc = audioCtx.createBufferSource();
           nSrc.buffer = noiseBuffer;
@@ -551,7 +549,6 @@
       function playWarnSigh() {
         if (!soundEnabled || !audioCtx) return;
         const now = audioCtx.currentTime;
-        // Creak/sigh tone
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'triangle';
@@ -629,10 +626,10 @@
       };
 
       const MOM_STATE = {
-        SLEEP: 'sleep',     // Deep sleep, eyes closed, Zzz
-        WARN: 'warn',       // Stirring, frowning, "?" aura
-        FAKE: 'fake',       // False alarm stir, returns to sleep
-        AWAKE: 'awake'      // Eyes wide open, staring at bag/hand!
+        SLEEP: 'sleep',
+        WARN: 'warn',
+        FAKE: 'fake',
+        AWAKE: 'awake'
       };
 
       const HAND_STATE = {
@@ -650,8 +647,8 @@
       let crinkleTimer = 0;
 
       let handState = HAND_STATE.HIDDEN;
-      let handProgress = 0;     // 0 = hidden, 1 = inside bag
-      let grabProgress = 0;     // 0..1 while rummaging inside bag
+      let handProgress = 0;
+      let grabProgress = 0;
       let holdingPeach = false;
       let isHoldingInput = false;
 
@@ -659,7 +656,7 @@
       let level = 1;
       let combo = 0;
       let lastEatTime = 0;
-      let noise = 0;            // 0..100
+      let noise = 0;
       let bagShake = 0;
       let screenShake = 0;
       let flashAlpha = 0;
@@ -667,12 +664,12 @@
       let worldTime = 0;
       let bustedTimer = 0;
 
-      // Particles
       const dust = [];
       const zzzs = [];
       const sugarParticles = [];
       const crinkleWaves = [];
       const floatingTexts = [];
+      const steamParticles = [];
 
       for (let i = 0; i < 38; i++) {
         dust.push({
@@ -696,7 +693,7 @@
       ];
 
       // ============================================================
-      // INPUT HANDLING (Touch, Mouse, Spacebar)
+      // INPUT HANDLING
       // ============================================================
       function pressDown(e) {
         if (e && e.target && e.target.closest('button')) return;
@@ -737,7 +734,6 @@
       // DIFFICULTY SCALING
       // ============================================================
       function getDifficulty() {
-        // Scales smoothly with score
         const lvl = Math.floor(score / 4) + 1;
         return {
           level: lvl,
@@ -844,12 +840,60 @@
       }
 
       // ============================================================
+      // SCENE LAYOUT
+      // ============================================================
+      function getLayout() {
+        const isPortrait = H >= W;
+        const scale = Math.max(0.68, Math.min(W / 760, H / 540, isPortrait ? 0.92 : 1.15));
+
+        const floorY = H * (isPortrait ? 0.72 : 0.75);
+        const momX = W * (isPortrait ? 0.25 : 0.26);
+        const momY = floorY - scale * 12;
+
+        const tableW = scale * (isPortrait ? 220 : 270);
+        const tableH = scale * 44;
+        const tableX = W * (isPortrait ? 0.62 : 0.58);
+        const tableY = floorY - scale * 32;
+
+        const bagX = tableX;
+        const bagY = tableY - tableH * 0.5;
+
+        const coffeeX = tableX - tableW * 0.33;
+        const coffeeY = tableY - 5 * scale;
+
+        const remoteX = tableX + tableW * 0.30;
+        const remoteY = tableY - 2 * scale;
+
+        const thiefX = W * (isPortrait ? 0.84 : 0.85);
+        const thiefY = floorY - scale * 8;
+
+        return {
+          scale,
+          isPortrait,
+          floorY,
+          momX,
+          momY,
+          tableX,
+          tableY,
+          tableW,
+          tableH,
+          bagX,
+          bagY,
+          coffeeX,
+          coffeeY,
+          remoteX,
+          remoteY,
+          thiefX,
+          thiefY
+        };
+      }
+
+      // ============================================================
       // UPDATE LOOP
       // ============================================================
       function update(dt) {
         worldTime += dt;
 
-        // Ambient dust
         for (const p of dust) {
           p.x += p.vx * dt + Math.sin(worldTime * 0.7 + p.phase) * 0.004 * dt;
           p.y += p.vy * dt;
@@ -858,14 +902,35 @@
           if (p.x > 1.05) p.x = -0.05;
         }
 
-        // Decay shakes/flashes
+        const layout = getLayout();
+
+        // Coffee steam particles
+        if (Math.random() < dt * 9) {
+          steamParticles.push({
+            x: layout.coffeeX + (Math.random() - 0.5) * 8 * layout.scale,
+            y: layout.coffeeY - 16 * layout.scale,
+            vx: (Math.random() - 0.5) * 12,
+            vy: -24 - Math.random() * 14,
+            r: (3 + Math.random() * 4) * layout.scale,
+            life: 1.0,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+        for (let i = steamParticles.length - 1; i >= 0; i--) {
+          const sp = steamParticles[i];
+          sp.x += (sp.vx + Math.sin(worldTime * 3 + sp.phase) * 10) * dt;
+          sp.y += sp.vy * dt;
+          sp.r += dt * 4 * layout.scale;
+          sp.life -= dt * 0.65;
+          if (sp.life <= 0) steamParticles.splice(i, 1);
+        }
+
         bagShake = Math.max(0, bagShake - dt * 18);
         screenShake = Math.max(0, screenShake - dt * 32);
         flashAlpha = Math.max(0, flashAlpha - dt * 1.9);
         chewTimer = Math.max(0, chewTimer - dt);
         bustedTimer = Math.max(0, bustedTimer - dt);
 
-        // Sugar particles
         for (let i = sugarParticles.length - 1; i >= 0; i--) {
           const sp = sugarParticles[i];
           sp.x += sp.vx * dt;
@@ -875,7 +940,6 @@
           if (sp.life <= 0) sugarParticles.splice(i, 1);
         }
 
-        // Crinkle waves
         for (let i = crinkleWaves.length - 1; i >= 0; i--) {
           const cw = crinkleWaves[i];
           cw.r += dt * 135;
@@ -883,7 +947,6 @@
           if (cw.alpha <= 0) crinkleWaves.splice(i, 1);
         }
 
-        // Floating texts
         for (let i = floatingTexts.length - 1; i >= 0; i--) {
           const ft = floatingTexts[i];
           ft.y += ft.vy * dt;
@@ -892,8 +955,6 @@
           if (ft.life <= 0) floatingTexts.splice(i, 1);
         }
 
-        // Zzz particles when sleeping
-        const layout = getLayout();
         if (momState === MOM_STATE.SLEEP) {
           snoreTimer -= dt;
           if (snoreTimer <= 0) {
@@ -924,15 +985,14 @@
         level = d.level;
         levelVal.textContent = level;
 
-        // ---- HAND LOGIC ----
+        // Hand & stealing progression
         if (isHoldingInput) {
           if (handState === HAND_STATE.HIDDEN || handState === HAND_STATE.RETURNING) {
             if (!holdingPeach) handState = HAND_STATE.REACHING;
           }
           if (handState === HAND_STATE.REACHING) {
-            handProgress += dt * 3.1;
+            handProgress = Math.min(1, handProgress + dt * 3.1);
             if (handProgress >= 1) {
-              handProgress = 1;
               handState = HAND_STATE.GRABBING;
               grabProgress = 0;
             }
@@ -959,57 +1019,71 @@
               spawnSugarBurst(layout.bagX, layout.bagY - layout.scale * 22, 10);
             }
           } else if (handState === HAND_STATE.RETURNING) {
-            // Pull back faster once you have a peach, even while holding!
-            handProgress -= dt * 3.2;
+            handProgress -= dt * 3.4;
             if (handProgress <= 0) {
               handProgress = 0;
               handState = HAND_STATE.HIDDEN;
-              if (holdingPeach) eatPeach(layout);
+              if (holdingPeach) {
+                holdingPeach = false;
+                score += 1;
+                scoreVal.textContent = score;
+                const now = worldTime;
+                combo = (now - lastEatTime < 2.4) ? combo + 1 : 1;
+                lastEatTime = now;
+                chewTimer = 0.55;
+                playEatPop(combo);
+                spawnSugarBurst(layout.thiefX - layout.scale * 24, layout.thiefY - layout.scale * 64, 14);
+                spawnFloatingText(
+                  layout.thiefX - layout.scale * 20,
+                  layout.thiefY - layout.scale * 92,
+                  combo > 1 ? `+1  (${combo}x!)` : '+1 🍑',
+                  combo > 1 ? '#ff9f43' : '#ffd166'
+                );
+              }
             }
           }
         } else {
-          // Released -> quickly hide hand!
-          if (handState !== HAND_STATE.HIDDEN) {
+          if (handProgress > 0) {
             handState = HAND_STATE.RETURNING;
-            handProgress -= dt * 4.4;
+            handProgress = Math.max(0, handProgress - dt * 3.8);
             if (handProgress <= 0) {
-              handProgress = 0;
               handState = HAND_STATE.HIDDEN;
-              if (holdingPeach) eatPeach(layout);
+              if (holdingPeach) {
+                holdingPeach = false;
+                score += 1;
+                scoreVal.textContent = score;
+                const now = worldTime;
+                combo = (now - lastEatTime < 2.4) ? combo + 1 : 1;
+                lastEatTime = now;
+                chewTimer = 0.55;
+                playEatPop(combo);
+                spawnSugarBurst(layout.thiefX - layout.scale * 24, layout.thiefY - layout.scale * 64, 14);
+                spawnFloatingText(
+                  layout.thiefX - layout.scale * 20,
+                  layout.thiefY - layout.scale * 92,
+                  combo > 1 ? `+1  (${combo}x!)` : '+1 🍑',
+                  combo > 1 ? '#ff9f43' : '#ffd166'
+                );
+              }
             }
+          } else {
+            handState = HAND_STATE.HIDDEN;
           }
-          grabProgress = 0;
+          noise = Math.max(0, noise - dt * 32);
         }
 
-        // Cool down noise gently when not rummaging
-        if (handState !== HAND_STATE.GRABBING) {
-          noise = Math.max(0, noise - dt * 16);
-        }
-
-        // Update noise UI
-        noiseFill.style.width = Math.round(noise) + '%';
-        noisePct.textContent = Math.round(noise) + '%';
-
-        // ---- MOM STATE MACHINE ----
+        // Mom state machine
         momTimer -= dt;
-
         if (momState === MOM_STATE.SLEEP) {
-          // High noise forces her to stir immediately!
-          if (noise >= 100) {
-            noise = 40;
-            momState = MOM_STATE.WARN;
-            momStateDuration = d.warnDur * 0.9;
-            momTimer = momStateDuration;
-            playWarnSigh();
-          } else if (momTimer <= 0) {
-            if (Math.random() < d.fakeChance) {
-              momState = MOM_STATE.FAKE;
-              momStateDuration = 0.78;
+          if (noise >= 100 || momTimer <= 0) {
+            if (noise >= 100 || Math.random() >= d.fakeChance) {
+              momState = MOM_STATE.WARN;
+              momStateDuration = d.warnDur;
               momTimer = momStateDuration;
               playWarnSigh();
             } else {
-              momState = MOM_STATE.WARN;
-              momStateDuration = d.warnDur;
+              momState = MOM_STATE.FAKE;
+              momStateDuration = 0.65;
               momTimer = momStateDuration;
               playWarnSigh();
             }
@@ -1025,168 +1099,672 @@
             momTimer = momStateDuration;
           }
         } else if (momState === MOM_STATE.AWAKE) {
+          const activeStealing = isHoldingInput || handProgress > 0.06 || handState === HAND_STATE.GRABBING || holdingPeach;
+          if (activeStealing) {
+            triggerGameOver();
+            return;
+          }
           if (momTimer <= 0) {
+            noise = Math.min(noise, 35);
             resetMomSleep();
           }
         }
 
-        // ---- BUSTED CHECK ----
-        if (momState === MOM_STATE.AWAKE && handProgress > 0.14) {
-          triggerGameOver();
-        }
-      }
-
-      function eatPeach(layout) {
-        holdingPeach = false;
-        score += 1;
-        chewTimer = 0.55;
-        const now = performance.now();
-        if (now - lastEatTime < 2800) combo += 1;
-        else combo = 0;
-        lastEatTime = now;
-
-        const isRisky = momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE;
-        let bonusMsg = '+1 🍑';
-        if (isRisky) {
-          bonusMsg = '+1 TÆT PÅ! 🔥';
-          spawnFloatingText(layout.handBaseX - 18, layout.handBaseY - 95, bonusMsg, '#ff9f43');
-        } else if (combo >= 2) {
-          bonusMsg = `+1 x${combo} COMBO!`;
-          spawnFloatingText(layout.handBaseX - 18, layout.handBaseY - 95, bonusMsg, '#ffd166');
-        } else {
-          spawnFloatingText(layout.handBaseX - 18, layout.handBaseY - 90, bonusMsg, '#ffe5b4');
-        }
-
-        scoreVal.textContent = score;
-        playEatPop(combo);
-        spawnSugarBurst(layout.handBaseX - 10, layout.handBaseY - 36, 16);
-
-        if (score > highScore) {
-          highScore = score;
-          localStorage.setItem(STORAGE_KEY, String(highScore));
-          syncBestUI();
-        }
+        const pct = Math.round(noise);
+        noisePct.textContent = `${pct}%`;
+        noiseFill.style.width = `${pct}%`;
       }
 
       // ============================================================
-      // LAYOUT COORDINATES (Responsive portrait & desktop)
+      // RENDERING HELPERS
       // ============================================================
-      function getLayout() {
-        const scale = Math.max(0.72, Math.min(1.22, Math.min(W / 410, H / 760)));
-        const momX = W * 0.44;
-        const momY = H * 0.46;
-        const tableY = H * 0.67;
-        const bagX = W * 0.60;
-        const bagY = tableY - scale * 16;
-        const handBaseX = W * 0.52;
-        const handBaseY = H + scale * 10;
-        return { scale, momX, momY, tableY, bagX, bagY, handBaseX, handBaseY };
+      function roundRect(x, y, w, h, r) {
+        const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
       }
 
-      // ============================================================
-      // RENDERING (Layered Cozy Danish Living Room)
-      // ============================================================
-      function render() {
-        const L = getLayout();
-        const s = L.scale;
+      function drawRoom(layout) {
+        const { scale, floorY } = layout;
+
+        // Cozy evening wall
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+        wallGrad.addColorStop(0, '#231e2c');
+        wallGrad.addColorStop(0.65, '#312a3b');
+        wallGrad.addColorStop(1, '#1d1824');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, floorY);
+
+        // Flat-screen TV on wall (centered behind coffee table)
+        const tvW = Math.min(W * 0.34, scale * 220);
+        const tvH = scale * 116;
+        const tvX = W * 0.56 - tvW * 0.5;
+        const tvY = Math.max(76, floorY - scale * 245);
+
+        // Flickering TV ambient glow on wall
+        const flicker = 0.14 + Math.sin(worldTime * 4.5) * 0.025 + Math.sin(worldTime * 11.2) * 0.015;
+        const tvGlow = ctx.createRadialGradient(
+          tvX + tvW * 0.5, tvY + tvH * 0.5, scale * 16,
+          tvX + tvW * 0.5, tvY + tvH * 0.5, scale * 200
+        );
+        tvGlow.addColorStop(0, `rgba(115, 175, 255, ${flicker})`);
+        tvGlow.addColorStop(1, 'rgba(115, 175, 255, 0)');
+        ctx.fillStyle = tvGlow;
+        ctx.fillRect(0, 0, W, floorY);
+
+        // TV bezel
+        ctx.fillStyle = '#111218';
+        roundRect(tvX - 6, tvY - 6, tvW + 12, tvH + 12, 10);
+        ctx.fill();
+
+        // TV screen content (subtle evening show glow)
+        const screenGrad = ctx.createLinearGradient(tvX, tvY, tvX + tvW, tvY + tvH);
+        screenGrad.addColorStop(0, '#2a4a7a');
+        screenGrad.addColorStop(0.5, '#3c6ba8');
+        screenGrad.addColorStop(1, '#1f3354');
+        ctx.fillStyle = screenGrad;
+        roundRect(tvX, tvY, tvW, tvH, 6);
+        ctx.fill();
+
+        // Subtle moving highlight band on TV
+        ctx.save();
+        roundRect(tvX, tvY, tvW, tvH, 6);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+        const bandX = tvX + ((worldTime * 40) % (tvW + 60)) - 30;
+        ctx.fillRect(bandX, tvY, 26, tvH);
+        ctx.restore();
+
+        // Stand light indicator on TV
+        ctx.fillStyle = '#4cc9f0';
+        ctx.beginPath();
+        ctx.arc(tvX + tvW * 0.5, tvY + tvH + 2, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warm lamp pool on left side behind gray armchair
+        const lampGrad = ctx.createRadialGradient(
+          layout.momX, floorY - scale * 95, scale * 8,
+          layout.momX, floorY - scale * 40, scale * 175
+        );
+        lampGrad.addColorStop(0, 'rgba(255, 210, 140, 0.22)');
+        lampGrad.addColorStop(1, 'rgba(255, 210, 140, 0)');
+        ctx.fillStyle = lampGrad;
+        ctx.fillRect(0, 0, W, floorY);
+
+        // Wooden floor
+        const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+        floorGrad.addColorStop(0, '#4a2e27');
+        floorGrad.addColorStop(0.3, '#38211c');
+        floorGrad.addColorStop(1, '#21120f');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        ctx.fillStyle = '#5a3a31';
+        ctx.fillRect(0, floorY - 6, W, 6);
+
+        ctx.strokeStyle = 'rgba(20, 10, 8, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let i = 1; i <= 5; i++) {
+          const py = floorY + (H - floorY) * (i / 6);
+          ctx.beginPath();
+          ctx.moveTo(0, py);
+          ctx.lineTo(W, py);
+          ctx.stroke();
+        }
+      }
+
+      // Detailed portrait-inspired character from reference photo
+      function drawReferencePerson(layout) {
+        const { thiefX, thiefY, scale } = layout;
+        const s = scale;
+        const active = isHoldingInput || handProgress > 0;
+        const bob = active
+          ? Math.sin(worldTime * 19) * 3.2 * s
+          : Math.sin(worldTime * 2.1) * 1.6 * s;
+        const leanX = active ? -5.5 * s : 0;
 
         ctx.save();
-        if (screenShake > 0.2) {
-          ctx.translate(
-            (Math.random() - 0.5) * screenShake,
-            (Math.random() - 0.5) * screenShake
-          );
+        ctx.translate(thiefX + leanX, thiefY + bob);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, 6 * s, 44 * s, 10 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#252830';
+        ctx.lineWidth = 15 * s;
+        ctx.beginPath();
+        ctx.moveTo(-4 * s, -22 * s);
+        ctx.lineTo(12 * s, -6 * s);
+        ctx.lineTo(18 * s, 5 * s);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1e2128';
+        ctx.beginPath();
+        ctx.moveTo(-10 * s, -22 * s);
+        ctx.lineTo(-14 * s, -5 * s);
+        ctx.lineTo(-18 * s, 5 * s);
+        ctx.stroke();
+
+        ctx.fillStyle = '#181a20';
+        roundRect(-24 * s, 1 * s, 14 * s, 7 * s, 3 * s);
+        ctx.fill();
+        roundRect(12 * s, 1 * s, 15 * s, 7 * s, 3 * s);
+        ctx.fill();
+
+        const shirtGrad = ctx.createLinearGradient(-22 * s, -58 * s, 18 * s, -16 * s);
+        shirtGrad.addColorStop(0, '#8d3540');
+        shirtGrad.addColorStop(0.6, '#6e232e');
+        shirtGrad.addColorStop(1, '#4c151d');
+        ctx.fillStyle = shirtGrad;
+        roundRect(-22 * s, -56 * s, 40 * s, 37 * s, 12 * s);
+        ctx.fill();
+
+        ctx.fillStyle = '#5b1b24';
+        roundRect(-23 * s, -48 * s, 16 * s, 12 * s, 5 * s);
+        ctx.fill();
+
+        ctx.fillStyle = '#e7b897';
+        roundRect(-12 * s, -66 * s, 16 * s, 13 * s, 5 * s);
+        ctx.fill();
+
+        const headY = -82 * s;
+        const headX = -4 * s;
+        ctx.save();
+        ctx.translate(headX, headY);
+        ctx.rotate(active ? -0.08 : Math.sin(worldTime * 2.2) * 0.03);
+
+        const skinGrad = ctx.createRadialGradient(-3 * s, -4 * s, 3 * s, 0, 0, 24 * s);
+        skinGrad.addColorStop(0, '#f3c7a8');
+        skinGrad.addColorStop(1, '#d9a482');
+        ctx.fillStyle = skinGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17.5 * s, 21 * s, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(224, 112, 112, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(-6 * s, 4 * s, 5 * s, 3 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#c59b5f';
+        ctx.beginPath();
+        ctx.ellipse(-2 * s, -13 * s, 17 * s, 10 * s, -0.15, Math.PI * 0.95, Math.PI * 2.15);
+        ctx.fill();
+
+        ctx.fillStyle = '#b4894e';
+        ctx.beginPath();
+        ctx.arc(14 * s, -12 * s, 8.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#d3aa6e';
+        ctx.lineWidth = 2.4 * s;
+        ctx.beginPath();
+        ctx.moveTo(-11 * s, -11 * s);
+        ctx.quadraticCurveTo(-2 * s, -18 * s, 7 * s, -12 * s);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e0ad8b';
+        ctx.beginPath();
+        ctx.ellipse(14 * s, 1 * s, 4 * s, 6.5 * s, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 1.4 * s;
+        ctx.beginPath();
+        ctx.arc(15 * s, 7.5 * s, 2 * s, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const eyeY = -1 * s;
+        const leftEyeX = -9 * s;
+        const rightEyeX = 1.5 * s;
+
+        if (gamePhase === GAME_PHASE.GAMEOVER) {
+          [leftEyeX, rightEyeX].forEach((ex) => {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(ex, eyeY, 4.4 * s, 5.2 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#2b3d4f';
+            ctx.beginPath();
+            ctx.arc(ex - 1 * s, eyeY, 2.2 * s, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else {
+          [leftEyeX, rightEyeX].forEach((ex) => {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(ex, eyeY, 4.2 * s, 3.3 * s, -0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#3b5978';
+            ctx.beginPath();
+            ctx.arc(ex - 1.1 * s, eyeY + 0.3 * s, 1.9 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ex - 1.8 * s, eyeY - 0.6 * s, 0.7 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#9d6b53';
+            ctx.lineWidth = 1.5 * s;
+            ctx.beginPath();
+            ctx.arc(ex, eyeY + 0.8 * s, 4 * s, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+          });
         }
 
-        // TV flicker intensity
-        const tvFlicker = 0.08 + Math.sin(worldTime * 7.3) * 0.025 + Math.sin(worldTime * 19.1) * 0.015;
+        ctx.strokeStyle = '#9e7642';
+        ctx.lineWidth = 2.1 * s;
+        ctx.beginPath();
+        ctx.moveTo(leftEyeX - 4 * s, eyeY - 5.5 * s);
+        ctx.quadraticCurveTo(leftEyeX, eyeY - 8.5 * s, leftEyeX + 4 * s, eyeY - 6 * s);
+        ctx.moveTo(rightEyeX - 4 * s, eyeY - 6 * s);
+        ctx.quadraticCurveTo(rightEyeX, eyeY - 8.8 * s, rightEyeX + 4 * s, eyeY - 5.5 * s);
+        ctx.stroke();
 
-        // 1. Wall background gradient
-        const wallGrad = ctx.createLinearGradient(0, 0, 0, L.tableY);
-        wallGrad.addColorStop(0, '#1e1629');
-        wallGrad.addColorStop(0.55, '#2d2036');
-        wallGrad.addColorStop(1, '#1d1423');
-        ctx.fillStyle = wallGrad;
-        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#b47c5e';
+        ctx.lineWidth = 1.8 * s;
+        ctx.beginPath();
+        ctx.moveTo(-4.5 * s, -1 * s);
+        ctx.lineTo(-6.5 * s, 4.5 * s);
+        ctx.lineTo(-3 * s, 5.5 * s);
+        ctx.stroke();
 
-        // Subtle wallpaper stripes
-        ctx.fillStyle = 'rgba(255, 224, 178, 0.022)';
-        const stripeW = Math.max(24, W / 18);
-        for (let x = 0; x < W; x += stripeW * 2) {
-          ctx.fillRect(x, 0, stripeW, L.tableY);
+        if (chewTimer > 0) {
+          const chewOpen = Math.abs(Math.sin(worldTime * 26)) * 4.5 * s;
+          ctx.fillStyle = '#6e1d29';
+          ctx.beginPath();
+          ctx.ellipse(-4 * s, 11 * s, 5 * s, Math.max(1.5 * s, chewOpen), 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = '#7d4138';
+          ctx.lineWidth = 2.1 * s;
+          ctx.beginPath();
+          ctx.moveTo(-10 * s, 9.5 * s);
+          ctx.quadraticCurveTo(-4 * s, 14.5 * s, 2.5 * s, 9.5 * s);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(255, 250, 240, 0.85)';
+          roundRect(-7 * s, 10 * s, 6 * s, 2.2 * s, 1 * s);
+          ctx.fill();
         }
 
-        // Blue TV glow coming from the left/offscreen
-        const tvGrad = ctx.createRadialGradient(0, H * 0.5, 10, 0, H * 0.5, W * 0.85);
-        tvGrad.addColorStop(0, `rgba(92, 168, 255, ${tvFlicker + 0.1})`);
-        tvGrad.addColorStop(0.5, `rgba(60, 120, 220, ${tvFlicker * 0.45})`);
-        tvGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = tvGrad;
-        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
 
-        // Framed picture on wall (cozy Danish hygge decor)
-        drawWallDecor(L, s);
+        const bagLocalX = (layout.bagX - (thiefX + leanX));
+        const bagLocalY = (layout.bagY - scale * 16 - (thiefY + bob));
+        const shoulderX = -12 * s;
+        const shoulderY = -44 * s;
+        const reachT = Math.min(1, handProgress);
+        const handX = shoulderX + (bagLocalX - shoulderX) * reachT;
+        const handY = shoulderY + (bagLocalY - shoulderY) * reachT - Math.sin(reachT * Math.PI) * 14 * s;
 
-        // 2. Floor Lamp (Right side, warm amber glow)
-        drawFloorLamp(L, s);
+        ctx.strokeStyle = '#7a2935';
+        ctx.lineWidth = 11 * s;
+        ctx.beginPath();
+        ctx.moveTo(shoulderX, shoulderY);
+        ctx.quadraticCurveTo((shoulderX + handX) * 0.5, (shoulderY + handY) * 0.5 + 8 * s, handX, handY);
+        ctx.stroke();
 
-        // 3. Sofa / Armchair behind Mom
-        drawArmchair(L, s);
+        ctx.fillStyle = '#e7b897';
+        ctx.beginPath();
+        ctx.arc(handX, handY, 6.2 * s, 0, Math.PI * 2);
+        ctx.fill();
 
-        // 4. Mom character
-        drawMom(L, s);
+        if (holdingPeach) {
+          drawPeach(handX - 4 * s, handY - 2 * s, 10.5 * s, worldTime * 4);
+        }
 
-        // 5. Zzz particles
-        for (const z of zzzs) {
+        ctx.restore();
+      }
+
+      function drawPeach(x, y, r, rot = 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 1.15);
+        grad.addColorStop(0, '#ffd166');
+        grad.addColorStop(0.55, '#ff8c42');
+        grad.addColorStop(1, '#e63946');
+        ctx.fillStyle = grad;
+
+        ctx.beginPath();
+        ctx.arc(-r * 0.25, r * 0.08, r * 0.78, 0, Math.PI * 2);
+        ctx.arc(r * 0.25, r * 0.08, r * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#38b000';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.25, -r * 0.72, r * 0.48, r * 0.2, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.42, -r * 0.22, r * 0.22, r * 0.11, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawCoffeeCup(x, y, s) {
+        // Saucer
+        ctx.fillStyle = '#d8d4cf';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 1 * s, 14 * s, 4 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Handle
+        ctx.strokeStyle = '#ece8e2';
+        ctx.lineWidth = 2.6 * s;
+        ctx.beginPath();
+        ctx.arc(x + 9 * s, y - 7 * s, 4.5 * s, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.stroke();
+
+        // Cup body
+        const cupGrad = ctx.createLinearGradient(x - 9 * s, y, x + 9 * s, y);
+        cupGrad.addColorStop(0, '#f7f4f0');
+        cupGrad.addColorStop(1, '#d5d0c8');
+        ctx.fillStyle = cupGrad;
+        roundRect(x - 9 * s, y - 14 * s, 18 * s, 15 * s, 4 * s);
+        ctx.fill();
+
+        // Hot coffee surface
+        ctx.fillStyle = '#3d2215';
+        ctx.beginPath();
+        ctx.ellipse(x, y - 13.5 * s, 7.2 * s, 2.2 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawRemoteControl(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-0.18);
+
+        // Remote body
+        ctx.fillStyle = '#1b1d24';
+        roundRect(-14 * s, -6 * s, 28 * s, 10 * s, 3 * s);
+        ctx.fill();
+
+        // Top red power button
+        ctx.fillStyle = '#ef476f';
+        ctx.beginPath();
+        ctx.arc(-9 * s, -2 * s, 1.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tiny button grid
+        ctx.fillStyle = '#9aa0ad';
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 4; c++) {
+            ctx.fillRect((-4 + c * 4) * s, (-4 + r * 3) * s, 2.4 * s, 1.6 * s);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawTableAndBag(layout) {
+        const { tableX, tableY, tableW, tableH, bagX, bagY, coffeeX, coffeeY, remoteX, remoteY, scale } = layout;
+        const s = scale;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(tableX, layout.floorY + 6 * s, tableW * 0.52, 11 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#5a3825';
+        roundRect(tableX - tableW * 0.42, tableY + tableH * 0.3, 12 * s, (layout.floorY - (tableY + tableH * 0.3)), 4 * s);
+        ctx.fill();
+        roundRect(tableX + tableW * 0.34, tableY + tableH * 0.3, 12 * s, (layout.floorY - (tableY + tableH * 0.3)), 4 * s);
+        ctx.fill();
+
+        ctx.fillStyle = '#744830';
+        roundRect(tableX - tableW * 0.45, tableY + 4 * s, tableW * 0.9, tableH * 0.45, 5 * s);
+        ctx.fill();
+
+        const topGrad = ctx.createLinearGradient(0, tableY - 6 * s, 0, tableY + 12 * s);
+        topGrad.addColorStop(0, '#b57b52');
+        topGrad.addColorStop(1, '#8a5735');
+        ctx.fillStyle = topGrad;
+        roundRect(tableX - tableW * 0.5, tableY - 5 * s, tableW, 15 * s, 7 * s);
+        ctx.fill();
+
+        // Steaming coffee cup & TV remote on coffee table
+        drawCoffeeCup(coffeeX, coffeeY, s);
+        drawRemoteControl(remoteX, remoteY, s);
+
+        // Crinkly peach bag
+        const shakeOffset = bagShake > 0 ? Math.sin(worldTime * 65) * bagShake * 5 * s : 0;
+        const bx = bagX + shakeOffset;
+        const by = bagY - 4 * s;
+        const bw = 54 * s;
+        const bh = 46 * s;
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(bagShake * Math.sin(worldTime * 48) * 0.08);
+
+        drawPeach(-11 * s, -bh * 0.92, 10.5 * s, -0.2);
+        drawPeach(10 * s, -bh * 0.88, 10 * s, 0.25);
+        drawPeach(0, -bh * 1.02, 11 * s, 0.05);
+
+        const bagGrad = ctx.createLinearGradient(-bw * 0.5, -bh, bw * 0.5, 0);
+        bagGrad.addColorStop(0, '#d4a373');
+        bagGrad.addColorStop(0.5, '#bc8a5f');
+        bagGrad.addColorStop(1, '#9c6644');
+        ctx.fillStyle = bagGrad;
+        roundRect(-bw * 0.5, -bh * 0.78, bw, bh * 0.78, 6 * s);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(70, 38, 18, 0.35)';
+        ctx.lineWidth = 1.6 * s;
+        ctx.beginPath();
+        ctx.moveTo(-bw * 0.22, -bh * 0.75);
+        ctx.lineTo(-bw * 0.16, -4 * s);
+        ctx.moveTo(bw * 0.2, -bh * 0.75);
+        ctx.lineTo(bw * 0.15, -4 * s);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Sleeping black Bichon Havanais curled in her lap
+      function drawSleepingBichon(x, y, s) {
+        const breathe = Math.sin(worldTime * 2.3) * 1.4 * s;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Soft fluffy black body curled up
+        ctx.fillStyle = '#191a1f';
+        ctx.beginPath();
+        ctx.ellipse(-2 * s, 2 * s, 18 * s, 10.5 * s + breathe * 0.5, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fluffy fur curls texture around body
+        const curls = [
+          [-14, 0, 6], [-8, -5, 6.5], [0, -6, 6], [8, -4, 6], [13, 1, 5.5]
+        ];
+        curls.forEach(([cx, cy, cr]) => {
+          ctx.beginPath();
+          ctx.arc(cx * s, (cy - breathe * 0.2) * s, cr * s, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Dog head resting slightly to the left
+        ctx.fillStyle = '#202229';
+        ctx.beginPath();
+        ctx.arc(-11 * s, -3 * s, 8.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Floppy fluffy Havanais ear
+        ctx.fillStyle = '#111216';
+        ctx.beginPath();
+        ctx.ellipse(-17 * s, 0 * s, 3.8 * s, 7.2 * s, 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute tiny nose & closed sleeping eye highlight
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(-14.5 * s, -2 * s, 1.8 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#555b66';
+        ctx.lineWidth = 1.2 * s;
+        ctx.beginPath();
+        ctx.arc(-10 * s, -4.5 * s, 2.2 * s, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+
+        // Subtle fluffy tail curled over back
+        ctx.strokeStyle = '#14151a';
+        ctx.lineWidth = 4.2 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(13 * s, -4 * s, 5 * s, 0.1 * Math.PI, 1.3 * Math.PI);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawMom(layout) {
+        const { momX, momY, scale } = layout;
+        const s = scale;
+
+        // Gray armchair back
+        const chairGrad = ctx.createLinearGradient(momX - 42 * s, momY - 82 * s, momX + 42 * s, momY - 10 * s);
+        chairGrad.addColorStop(0, '#787e87');
+        chairGrad.addColorStop(0.55, '#5f656e');
+        chairGrad.addColorStop(1, '#474c54');
+        ctx.fillStyle = chairGrad;
+        roundRect(momX - 42 * s, momY - 80 * s, 84 * s, 72 * s, 18 * s);
+        ctx.fill();
+
+        // Armchair wooden legs
+        ctx.fillStyle = '#3b261c';
+        roundRect(momX - 34 * s, momY - 10 * s, 8 * s, 14 * s, 2 * s);
+        ctx.fill();
+        roundRect(momX + 26 * s, momY - 10 * s, 8 * s, 14 * s, 2 * s);
+        ctx.fill();
+
+        // Mom seated torso
+        ctx.fillStyle = '#7c3f58';
+        roundRect(momX - 24 * s, momY - 52 * s, 48 * s, 36 * s, 12 * s);
+        ctx.fill();
+
+        // Lap blanket
+        ctx.fillStyle = '#9aa1ab';
+        roundRect(momX - 28 * s, momY - 30 * s, 56 * s, 24 * s, 8 * s);
+        ctx.fill();
+
+        // Gray armchair front & wide armrests
+        ctx.fillStyle = '#6b727d';
+        roundRect(momX - 46 * s, momY - 40 * s, 16 * s, 34 * s, 8 * s);
+        ctx.fill();
+        roundRect(momX + 30 * s, momY - 40 * s, 16 * s, 34 * s, 8 * s);
+        ctx.fill();
+        ctx.fillStyle = '#5a6069';
+        roundRect(momX - 42 * s, momY - 30 * s, 84 * s, 24 * s, 10 * s);
+        ctx.fill();
+
+        // Sleeping black Bichon Havanais curled in her lap
+        drawSleepingBichon(momX + 2 * s, momY - 26 * s, s);
+
+        // Mom head
+        const hy = momY - 68 * s + (momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE ? Math.sin(worldTime * 28) * 2.5 * s : 0);
+        ctx.fillStyle = '#f2c3a4';
+        ctx.beginPath();
+        ctx.arc(momX, hy, 18 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mom hair bun
+        ctx.fillStyle = '#8d6e63';
+        ctx.beginPath();
+        ctx.arc(momX + 10 * s, hy - 14 * s, 9 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(momX, hy - 10 * s, 18 * s, 8 * s, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        if (momState === MOM_STATE.SLEEP) {
+          ctx.strokeStyle = '#3d252e';
+          ctx.lineWidth = 2.2 * s;
+          ctx.beginPath();
+          ctx.arc(momX - 6 * s, hy, 4 * s, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.moveTo(momX + 2 * s, hy + 2 * s);
+          ctx.arc(momX + 6 * s, hy, 4 * s, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.stroke();
+        } else if (momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(momX - 6 * s, hy, 4.2 * s, 2.6 * s, 0, 0, Math.PI * 2);
+          ctx.ellipse(momX + 6 * s, hy, 4.2 * s, 2.6 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#22151c';
+          ctx.beginPath();
+          ctx.arc(momX - 4.5 * s, hy, 1.8 * s, 0, Math.PI * 2);
+          ctx.arc(momX + 7.5 * s, hy, 1.8 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = `700 ${Math.round(24 * s)}px Fredoka, sans-serif`;
+          ctx.fillStyle = '#ffd166';
+          ctx.textAlign = 'center';
+          ctx.fillText('?', momX, hy - 32 * s);
+        } else if (momState === MOM_STATE.AWAKE) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(momX - 6 * s, hy, 5.2 * s, 0, Math.PI * 2);
+          ctx.arc(momX + 6 * s, hy, 5.2 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#c9184a';
+          ctx.beginPath();
+          ctx.arc(momX - 4.5 * s, hy, 2.4 * s, 0, Math.PI * 2);
+          ctx.arc(momX + 7.5 * s, hy, 2.4 * s, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = `700 ${Math.round(26 * s)}px Fredoka, sans-serif`;
+          ctx.fillStyle = '#ff4d6d';
+          ctx.textAlign = 'center';
+          ctx.fillText('!', momX, hy - 34 * s);
+        }
+      }
+
+      function drawEffects() {
+        // Rising steam from coffee cup
+        for (const sp of steamParticles) {
           ctx.save();
-          ctx.globalAlpha = Math.max(0, z.alpha);
-          ctx.font = `700 ${z.size}px 'Fredoka', sans-serif`;
-          ctx.fillStyle = '#ffe8b6';
-          ctx.shadowColor = 'rgba(0,0,0,0.6)';
-          ctx.shadowBlur = 6;
-          ctx.fillText('Z', z.x, z.y);
+          ctx.globalAlpha = Math.max(0, sp.life * 0.35);
+          ctx.fillStyle = '#f5f2ed';
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
 
-        // 6. Coffee table (foreground surface)
-        drawCoffeeTable(L, s);
-
-        // 7. Cozy mug on table
-        drawCoffeeMug(L.bagX - s * 138, L.tableY - s * 4, s);
-
-        // 8. Crinkle sound waves
+        // Crinkle waves
         for (const cw of crinkleWaves) {
           ctx.save();
-          ctx.strokeStyle = `rgba(255, 220, 130, ${cw.alpha})`;
-          ctx.lineWidth = 3;
-          ctx.setLineDash([7, 6]);
+          ctx.strokeStyle = `rgba(255, 209, 102, ${Math.max(0, cw.alpha * 0.65)})`;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(cw.x, cw.y, cw.r, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.arc(cw.x, cw.y, cw.r, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
 
-        // 9. Haribo Ferskner bag
-        drawPeachBag(L.bagX, L.bagY, s);
-
-        // 10. Son's reaching hand & arm (in front of table edge)
-        if (handProgress > 0.01) {
-          drawSonHand(L, s);
-        }
-
-        // 11. Floating sugar dust particles
-        for (const p of dust) {
-          const twinkle = 0.7 + Math.sin(worldTime * 2 + p.phase) * 0.3;
-          ctx.fillStyle = `rgba(255, 232, 179, ${p.alpha * twinkle * 0.55})`;
-          ctx.beginPath();
-          ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 12. Sugar burst particles
+        // Sugar particles
         for (const sp of sugarParticles) {
+          const a = Math.max(0, sp.life / sp.maxLife);
           ctx.save();
-          ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+          ctx.globalAlpha = a;
           ctx.fillStyle = sp.color;
           ctx.beginPath();
           ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
@@ -1194,780 +1772,72 @@
           ctx.restore();
         }
 
-        // 13. Floating texts
+        // Zzzs
+        for (const z of zzzs) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, z.alpha);
+          ctx.font = `700 ${Math.round(z.size)}px Fredoka, sans-serif`;
+          ctx.fillStyle = '#ffe5b4';
+          ctx.fillText('Z', z.x, z.y);
+          ctx.restore();
+        }
+
+        // Floating score texts
         for (const ft of floatingTexts) {
           ctx.save();
           ctx.globalAlpha = Math.max(0, ft.life);
-          ctx.font = `700 ${Math.round(20 * s)}px 'Fredoka', sans-serif`;
-          ctx.textAlign = 'center';
+          ctx.font = '700 20px Fredoka, sans-serif';
           ctx.fillStyle = ft.color;
-          ctx.strokeStyle = 'rgba(20, 10, 20, 0.85)';
-          ctx.lineWidth = 5;
-          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.textAlign = 'center';
           ctx.fillText(ft.text, ft.x, ft.y);
           ctx.restore();
         }
 
-        // 14. Dramatic tension vignette when Mom warns/wakes
-        let vigAlpha = 0.48;
-        let vigColor = '12, 6, 18';
-        if (momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE) {
-          vigAlpha = 0.56;
-          vigColor = '60, 28, 12';
-        } else if (momState === MOM_STATE.AWAKE) {
-          vigAlpha = 0.62;
-          vigColor = '85, 10, 24';
+        // Ambient dust
+        for (const p of dust) {
+          ctx.fillStyle = `rgba(255, 236, 196, ${p.alpha * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2);
+          ctx.fill();
         }
-        const vig = ctx.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.25, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
-        vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, `rgba(${vigColor}, ${vigAlpha})`);
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, W, H);
 
-        // 15. Red busted flash
-        if (flashAlpha > 0.01) {
-          ctx.fillStyle = `rgba(239, 71, 111, ${flashAlpha})`;
+        // Busted red flash
+        if (flashAlpha > 0) {
+          ctx.fillStyle = `rgba(239, 71, 111, ${flashAlpha * 0.45})`;
           ctx.fillRect(0, 0, W, H);
         }
-
-        ctx.restore();
       }
 
-      function drawWallDecor(L, s) {
-        const px = L.momX - s * 118;
-        const py = L.momY - s * 155;
+      function render() {
         ctx.save();
-        ctx.fillStyle = '#3b2832';
-        ctx.strokeStyle = '#6f4e37';
-        ctx.lineWidth = 5 * s;
-        roundRect(px, py, 66 * s, 82 * s, 6 * s);
-        ctx.fill();
-        ctx.stroke();
-
-        // Simple cozy landscape inside frame
-        ctx.fillStyle = '#5c4b6e';
-        ctx.fillRect(px + 5 * s, py + 5 * s, 56 * s, 72 * s);
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath();
-        ctx.arc(px + 42 * s, py + 24 * s, 9 * s, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#352642';
-        ctx.beginPath();
-        ctx.moveTo(px + 5 * s, py + 77 * s);
-        ctx.lineTo(px + 26 * s, py + 44 * s);
-        ctx.lineTo(px + 46 * s, py + 62 * s);
-        ctx.lineTo(px + 61 * s, py + 48 * s);
-        ctx.lineTo(px + 61 * s, py + 77 * s);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawFloorLamp(L, s) {
-        const lx = W * 0.84;
-        const ly = H * 0.22;
-
-        // Pole
-        ctx.save();
-        ctx.strokeStyle = '#523b2e';
-        ctx.lineWidth = 8 * s;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly + 28 * s);
-        ctx.lineTo(lx, L.tableY + 20 * s);
-        ctx.stroke();
-
-        // Warm light cone
-        const cone = ctx.createRadialGradient(lx, ly + 40 * s, 12 * s, lx - 40 * s, ly + 170 * s, 320 * s);
-        cone.addColorStop(0, 'rgba(255, 224, 150, 0.42)');
-        cone.addColorStop(0.45, 'rgba(255, 179, 92, 0.14)');
-        cone.addColorStop(1, 'rgba(255, 160, 60, 0)');
-        ctx.fillStyle = cone;
-        ctx.beginPath();
-        ctx.arc(lx - 30 * s, ly + 130 * s, 320 * s, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Shade
-        const shadeGrad = ctx.createLinearGradient(lx - 44 * s, ly - 24 * s, lx + 44 * s, ly + 36 * s);
-        shadeGrad.addColorStop(0, '#ffe8b6');
-        shadeGrad.addColorStop(0.6, '#f4a261');
-        shadeGrad.addColorStop(1, '#c86b35');
-        ctx.fillStyle = shadeGrad;
-        ctx.beginPath();
-        ctx.moveTo(lx - 26 * s, ly - 26 * s);
-        ctx.lineTo(lx + 26 * s, ly - 26 * s);
-        ctx.lineTo(lx + 46 * s, ly + 30 * s);
-        ctx.lineTo(lx - 46 * s, ly + 30 * s);
-        ctx.closePath();
-        ctx.fill();
-
-        // Bulb glow under shade
-        ctx.fillStyle = 'rgba(255, 248, 210, 0.85)';
-        ctx.beginPath();
-        ctx.ellipse(lx, ly + 30 * s, 44 * s, 7 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawArmchair(L, s) {
-        const cx = L.momX;
-        const cy = L.momY;
-        ctx.save();
-
-        // Shadow behind chair
-        ctx.fillStyle = 'rgba(8, 4, 12, 0.45)';
-        roundRect(cx - 122 * s, cy - 118 * s, 244 * s, 245 * s, 48 * s);
-        ctx.fill();
-
-        // Backrest
-        const chairGrad = ctx.createLinearGradient(cx - 110 * s, cy - 125 * s, cx + 110 * s, cy + 120 * s);
-        chairGrad.addColorStop(0, '#5a3a4a');
-        chairGrad.addColorStop(0.55, '#412836');
-        chairGrad.addColorStop(1, '#2b1923');
-        ctx.fillStyle = chairGrad;
-        roundRect(cx - 116 * s, cy - 126 * s, 232 * s, 230 * s, 46 * s);
-        ctx.fill();
-
-        // Cushion tuft line
-        ctx.strokeStyle = 'rgba(255, 210, 180, 0.08)';
-        ctx.lineWidth = 3 * s;
-        ctx.beginPath();
-        ctx.moveTo(cx - 86 * s, cy - 75 * s);
-        ctx.quadraticCurveTo(cx, cy - 58 * s, cx + 86 * s, cy - 75 * s);
-        ctx.stroke();
-
-        // Armrests
-        ctx.fillStyle = '#38222e';
-        roundRect(cx - 134 * s, cy - 12 * s, 48 * s, 145 * s, 22 * s);
-        ctx.fill();
-        roundRect(cx + 86 * s, cy - 12 * s, 48 * s, 145 * s, 22 * s);
-        ctx.fill();
-
-        ctx.restore();
-      }
-
-      function drawMom(L, s) {
-        const cx = L.momX;
-        const cy = L.momY;
-        const breath = Math.sin(worldTime * 1.9) * 3.0 * s;
-        const isWarn = momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE;
-        const isAwake = momState === MOM_STATE.AWAKE;
-        const jitterX = isWarn ? Math.sin(worldTime * 42) * 2.8 * s : 0;
-
-        ctx.save();
-        ctx.translate(cx + jitterX, cy);
-
-        // Aura when warning or awake
-        if (isWarn || isAwake) {
-          const auraColor = isAwake ? 'rgba(239, 71, 111, 0.36)' : 'rgba(255, 209, 102, 0.28)';
-          const ag = ctx.createRadialGradient(0, -40 * s, 10 * s, 0, -40 * s, 128 * s);
-          ag.addColorStop(0, auraColor);
-          ag.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = ag;
-          ctx.beginPath();
-          ctx.arc(0, -40 * s, 128 * s, 0, Math.PI * 2);
-          ctx.fill();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
         }
 
-        // ---- ARMS & SHOULDERS (bare, natural resting on armrests/lap) ----
-        const armGradL = ctx.createLinearGradient(-95 * s, 0, -55 * s, 100 * s);
-        armGradL.addColorStop(0, '#f3c6a8');
-        armGradL.addColorStop(1, '#d49a79');
-        const armGradR = ctx.createLinearGradient(55 * s, 0, 95 * s, 100 * s);
-        armGradR.addColorStop(0, '#f7ccb0');
-        armGradR.addColorStop(1, '#d69c7a');
-
-        // Left upper arm & forearm resting naturally
-        ctx.save();
-        ctx.fillStyle = armGradL;
-        ctx.beginPath();
-        ctx.moveTo(-64 * s, 16 * s + breath);
-        ctx.quadraticCurveTo(-96 * s, 32 * s + breath, -94 * s, 86 * s);
-        ctx.quadraticCurveTo(-92 * s, 104 * s, -72 * s, 110 * s);
-        ctx.lineTo(-56 * s, 96 * s);
-        ctx.quadraticCurveTo(-68 * s, 68 * s + breath * 0.5, -52 * s, 34 * s + breath);
-        ctx.closePath();
-        ctx.fill();
-
-        // Right upper arm & forearm resting naturally
-        ctx.fillStyle = armGradR;
-        ctx.beginPath();
-        ctx.moveTo(64 * s, 16 * s + breath);
-        ctx.quadraticCurveTo(96 * s, 32 * s + breath, 94 * s, 86 * s);
-        ctx.quadraticCurveTo(92 * s, 104 * s, 72 * s, 110 * s);
-        ctx.lineTo(56 * s, 96 * s);
-        ctx.quadraticCurveTo(68 * s, 68 * s + breath * 0.5, 52 * s, 34 * s + breath);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        // ---- TORSO: Skin / collarbone base ----
-        const skinGrad = ctx.createLinearGradient(-48 * s, -22 * s, 48 * s, 42 * s);
-        skinGrad.addColorStop(0, '#f6ccb0');
-        skinGrad.addColorStop(0.55, '#ebba98');
-        skinGrad.addColorStop(1, '#d49975');
-        ctx.fillStyle = skinGrad;
-        ctx.beginPath();
-        ctx.moveTo(-68 * s, 36 * s + breath);
-        ctx.quadraticCurveTo(-64 * s, 2 * s + breath, -20 * s, -4 * s + breath);
-        ctx.lineTo(20 * s, -4 * s + breath);
-        ctx.quadraticCurveTo(64 * s, 2 * s + breath, 68 * s, 36 * s + breath);
-        ctx.closePath();
-        ctx.fill();
-
-        // ---- NECK ----
-        ctx.fillStyle = '#e8b694';
-        roundRect(-17 * s, -24 * s + breath * 0.5, 34 * s, 34 * s, 12 * s);
-        ctx.fill();
-
-        // Subtle collarbone shadows
-        ctx.strokeStyle = 'rgba(180, 115, 82, 0.35)';
-        ctx.lineWidth = 2.2 * s;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-34 * s, 12 * s + breath);
-        ctx.quadraticCurveTo(-16 * s, 18 * s + breath, -4 * s, 14 * s + breath);
-        ctx.moveTo(34 * s, 12 * s + breath);
-        ctx.quadraticCurveTo(16 * s, 18 * s + breath, 4 * s, 14 * s + breath);
-        ctx.stroke();
-
-        // ---- BLACK SLEEVELESS TANK TOP ----
-        const topGrad = ctx.createLinearGradient(-58 * s, 0, 58 * s, 110 * s);
-        topGrad.addColorStop(0, '#2a2830');
-        topGrad.addColorStop(0.45, '#19181d');
-        topGrad.addColorStop(1, '#0e0d11');
-        ctx.fillStyle = topGrad;
-        ctx.beginPath();
-        ctx.moveTo(-49 * s, 4 * s + breath);
-        ctx.lineTo(-34 * s, 2 * s + breath);
-        // Scoop neckline
-        ctx.quadraticCurveTo(0, 48 * s + breath, 34 * s, 2 * s + breath);
-        ctx.lineTo(49 * s, 4 * s + breath);
-        // Armhole curves
-        ctx.quadraticCurveTo(42 * s, 34 * s + breath, 58 * s, 56 * s + breath * 0.7);
-        ctx.quadraticCurveTo(64 * s, 86 * s + breath * 0.3, 60 * s, 108 * s);
-        ctx.lineTo(-60 * s, 108 * s);
-        ctx.quadraticCurveTo(-64 * s, 86 * s + breath * 0.3, -58 * s, 56 * s + breath * 0.7);
-        ctx.quadraticCurveTo(-42 * s, 34 * s + breath, -49 * s, 4 * s + breath);
-        ctx.closePath();
-        ctx.fill();
-
-        // Subtle fabric fold highlights on tank top
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-        ctx.lineWidth = 2.5 * s;
-        ctx.beginPath();
-        ctx.moveTo(-36 * s, 58 * s + breath * 0.4);
-        ctx.quadraticCurveTo(-24 * s, 72 * s + breath * 0.3, -4 * s, 74 * s + breath * 0.3);
-        ctx.moveTo(36 * s, 58 * s + breath * 0.4);
-        ctx.quadraticCurveTo(24 * s, 72 * s + breath * 0.3, 4 * s, 74 * s + breath * 0.3);
-        ctx.stroke();
-
-        // ---- THIN GOLD NECKLACE WITH SMALL PENDANT ----
-        ctx.strokeStyle = '#e9c46a';
-        ctx.lineWidth = 1.6 * s;
-        ctx.beginPath();
-        ctx.moveTo(-21 * s, -2 * s + breath * 0.65);
-        ctx.quadraticCurveTo(0, 32 * s + breath * 0.8, 21 * s, -2 * s + breath * 0.65);
-        ctx.stroke();
-        // Small gold pendant
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath();
-        ctx.arc(0, 17 * s + breath * 0.8, 3.2 * s, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff5d6';
-        ctx.beginPath();
-        ctx.arc(-1 * s, 16 * s + breath * 0.8, 1.1 * s, 0, Math.PI * 2);
-        ctx.fill();
-
-        // ---- DARK GREY/BLACK LOUNGE PANTS WITH DRAWSTRING ----
-        const pantsGrad = ctx.createLinearGradient(-64 * s, 102 * s, 64 * s, 138 * s);
-        pantsGrad.addColorStop(0, '#302e2b');
-        pantsGrad.addColorStop(0.5, '#22201e');
-        pantsGrad.addColorStop(1, '#161513');
-        ctx.fillStyle = pantsGrad;
-        roundRect(-62 * s, 100 * s, 124 * s, 36 * s, 14 * s);
-        ctx.fill();
-
-        // Waistband seam
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.lineWidth = 2 * s;
-        ctx.beginPath();
-        ctx.moveTo(-58 * s, 110 * s);
-        ctx.lineTo(58 * s, 110 * s);
-        ctx.stroke();
-
-        // Drawstring ties
-        ctx.strokeStyle = '#524e47';
-        ctx.lineWidth = 2.6 * s;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-6 * s, 108 * s);
-        ctx.quadraticCurveTo(-14 * s, 120 * s, -10 * s, 130 * s);
-        ctx.moveTo(6 * s, 108 * s);
-        ctx.quadraticCurveTo(13 * s, 118 * s, 18 * s, 128 * s);
-        ctx.stroke();
-
-        // ---- HEAD GROUP ----
-        const headNod = momState === MOM_STATE.SLEEP
-          ? 7 * s + Math.sin(worldTime * 1.9 - 0.5) * 3.8 * s
-          : (isWarn ? -2 * s : -7 * s);
-        const headTilt = momState === MOM_STATE.SLEEP ? -0.07 : (isWarn ? 0.06 : 0);
-
-        ctx.save();
-        ctx.translate(0, -49 * s + headNod);
-        ctx.rotate(headTilt);
-
-        // ---- HAIR: Loose, voluminous blonde/light-brown updo bun on top ----
-        const hairDark = '#8d6e4c';
-        const hairMid = '#b59268';
-        const hairLight = '#d6b78a';
-
-        // Back hair volume
-        ctx.fillStyle = hairDark;
-        ctx.beginPath();
-        ctx.ellipse(0, -6 * s, 50 * s, 48 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Loose wavy top bun / updo
-        const bunGrad = ctx.createRadialGradient(-10 * s, -62 * s, 6 * s, -2 * s, -52 * s, 38 * s);
-        bunGrad.addColorStop(0, hairLight);
-        bunGrad.addColorStop(0.55, hairMid);
-        bunGrad.addColorStop(1, hairDark);
-        ctx.fillStyle = bunGrad;
-        ctx.beginPath();
-        ctx.ellipse(-8 * s, -54 * s, 28 * s, 20 * s, -0.22, 0, Math.PI * 2);
-        ctx.ellipse(12 * s, -52 * s, 22 * s, 17 * s, 0.28, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Soft wispy strands sticking out of the messy updo
-        ctx.strokeStyle = hairLight;
-        ctx.lineWidth = 3.2 * s;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-26 * s, -58 * s);
-        ctx.quadraticCurveTo(-36 * s, -68 * s, -22 * s, -72 * s);
-        ctx.moveTo(4 * s, -66 * s);
-        ctx.quadraticCurveTo(18 * s, -76 * s, 26 * s, -62 * s);
-        ctx.stroke();
-
-        // ---- FACE (Warm Scandinavian skin tone, round friendly cheeks) ----
-        const faceGrad = ctx.createRadialGradient(-10 * s, -10 * s, 8 * s, 0, 4 * s, 52 * s);
-        faceGrad.addColorStop(0, '#ffe2c9');
-        faceGrad.addColorStop(0.68, '#f2c19f');
-        faceGrad.addColorStop(1, '#d89b78');
-        ctx.fillStyle = faceGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 4 * s, 44 * s, 49 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Swept wavy forehead bangs / soft temple wisps
-        const bangGrad = ctx.createLinearGradient(-44 * s, -48 * s, 44 * s, -14 * s);
-        bangGrad.addColorStop(0, hairDark);
-        bangGrad.addColorStop(0.5, hairLight);
-        bangGrad.addColorStop(1, hairMid);
-        ctx.fillStyle = bangGrad;
-        ctx.beginPath();
-        ctx.moveTo(-45 * s, -4 * s);
-        ctx.quadraticCurveTo(-46 * s, -46 * s, -8 * s, -48 * s);
-        ctx.quadraticCurveTo(22 * s, -52 * s, 44 * s, -22 * s);
-        ctx.quadraticCurveTo(46 * s, -10 * s, 44 * s, -4 * s);
-        ctx.quadraticCurveTo(32 * s, -30 * s, 8 * s, -32 * s);
-        ctx.quadraticCurveTo(-18 * s, -34 * s, -38 * s, -18 * s);
-        ctx.quadraticCurveTo(-42 * s, -12 * s, -45 * s, -4 * s);
-        ctx.fill();
-
-        // Soft temple wisps
-        ctx.strokeStyle = hairMid;
-        ctx.lineWidth = 3 * s;
-        ctx.beginPath();
-        ctx.moveTo(-40 * s, -14 * s);
-        ctx.quadraticCurveTo(-48 * s, 2 * s, -41 * s, 14 * s);
-        ctx.moveTo(40 * s, -14 * s);
-        ctx.quadraticCurveTo(47 * s, 0 * s, 42 * s, 10 * s);
-        ctx.stroke();
-
-        // Rosy, round friendly cheeks
-        ctx.fillStyle = isAwake ? 'rgba(239, 71, 111, 0.32)' : 'rgba(255, 130, 120, 0.28)';
-        ctx.beginPath();
-        ctx.ellipse(-25 * s, 14 * s, 11 * s, 7.5 * s, 0, 0, Math.PI * 2);
-        ctx.ellipse(25 * s, 14 * s, 11 * s, 7.5 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Small smile lines (laugh creases) beside eyes
-        ctx.strokeStyle = 'rgba(182, 118, 86, 0.42)';
-        ctx.lineWidth = 1.6 * s;
-        ctx.beginPath();
-        ctx.moveTo(-31 * s, 1 * s);
-        ctx.lineTo(-35 * s, 4 * s);
-        ctx.moveTo(-30 * s, 6 * s);
-        ctx.lineTo(-34 * s, 9 * s);
-        ctx.moveTo(31 * s, 1 * s);
-        ctx.lineTo(35 * s, 4 * s);
-        ctx.moveTo(30 * s, 6 * s);
-        ctx.lineTo(34 * s, 9 * s);
-        ctx.stroke();
-
-        // ---- EYES, DISTINCT ARCHED THIN BROWS & EXPRESSION ----
-        ctx.lineCap = 'round';
-        if (momState === MOM_STATE.SLEEP) {
-          // Relaxed closed eyes with subtle eyelashes
-          ctx.strokeStyle = '#5c4030';
-          ctx.lineWidth = 2.8 * s;
-          ctx.beginPath();
-          ctx.arc(-17 * s, 2 * s, 8.5 * s, 0.14 * Math.PI, 0.86 * Math.PI);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(17 * s, 2 * s, 8.5 * s, 0.14 * Math.PI, 0.86 * Math.PI);
-          ctx.stroke();
-
-          // Distinctive thin, arched slightly raised brows
-          ctx.strokeStyle = '#7c5d42';
-          ctx.lineWidth = 2.0 * s;
-          ctx.beginPath();
-          ctx.moveTo(-29 * s, -12 * s);
-          ctx.quadraticCurveTo(-18 * s, -22 * s, -7 * s, -13 * s);
-          ctx.moveTo(7 * s, -13 * s);
-          ctx.quadraticCurveTo(18 * s, -22 * s, 29 * s, -12 * s);
-          ctx.stroke();
-
-          // Faint contented smile
-          ctx.strokeStyle = '#b4625a';
-          ctx.lineWidth = 2.4 * s;
-          ctx.beginPath();
-          ctx.arc(0, 22 * s, 10 * s, 0.18 * Math.PI, 0.82 * Math.PI);
-          ctx.stroke();
-        } else if (isWarn) {
-          // Suspicious squinting eyes
-          ctx.strokeStyle = '#4a3226';
-          ctx.lineWidth = 3.0 * s;
-          ctx.beginPath();
-          ctx.moveTo(-26 * s, 3 * s);
-          ctx.lineTo(-9 * s, 1 * s);
-          ctx.moveTo(9 * s, 1 * s);
-          ctx.lineTo(26 * s, 3 * s);
-          ctx.stroke();
-
-          // Slightly furrowed thin arched brows
-          ctx.strokeStyle = '#6f5036';
-          ctx.lineWidth = 2.3 * s;
-          ctx.beginPath();
-          ctx.moveTo(-29 * s, -14 * s);
-          ctx.quadraticCurveTo(-18 * s, -16 * s, -7 * s, -8 * s);
-          ctx.moveTo(7 * s, -8 * s);
-          ctx.quadraticCurveTo(18 * s, -16 * s, 29 * s, -14 * s);
-          ctx.stroke();
-
-          // Curious / skeptical slight mouth
-          ctx.strokeStyle = '#a85a52';
-          ctx.lineWidth = 2.6 * s;
-          ctx.beginPath();
-          ctx.moveTo(-7 * s, 29 * s);
-          ctx.quadraticCurveTo(0, 26 * s, 8 * s, 30 * s);
-          ctx.stroke();
-        } else {
-          // AWAKE! Big open light blue/grey eyes looking directly down at the bag
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.ellipse(-17 * s, 2 * s, 9.5 * s, 10.5 * s, 0, 0, Math.PI * 2);
-          ctx.ellipse(17 * s, 2 * s, 9.5 * s, 10.5 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#4a3226';
-          ctx.lineWidth = 2.0 * s;
-          ctx.stroke();
-
-          // Light blue iris
-          ctx.fillStyle = '#6ba3be';
-          ctx.beginPath();
-          ctx.arc(-15 * s, 5.5 * s, 5.5 * s, 0, Math.PI * 2);
-          ctx.arc(19 * s, 5.5 * s, 5.5 * s, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Pupil looking down-right toward bag
-          ctx.fillStyle = '#1f2428';
-          ctx.beginPath();
-          ctx.arc(-15 * s, 6.2 * s, 2.8 * s, 0, Math.PI * 2);
-          ctx.arc(19 * s, 6.2 * s, 2.8 * s, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Eye catchlight
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(-16.5 * s, 4 * s, 1.4 * s, 0, Math.PI * 2);
-          ctx.arc(17.5 * s, 4 * s, 1.4 * s, 0, Math.PI * 2);
-          ctx.fill();
-
-          // High raised surprised thin arched brows
-          ctx.strokeStyle = '#6f5036';
-          ctx.lineWidth = 2.4 * s;
-          ctx.beginPath();
-          ctx.moveTo(-29 * s, -17 * s);
-          ctx.quadraticCurveTo(-18 * s, -28 * s, -7 * s, -16 * s);
-          ctx.moveTo(7 * s, -16 * s);
-          ctx.quadraticCurveTo(18 * s, -28 * s, 29 * s, -17 * s);
-          ctx.stroke();
-
-          // Funny surprised open smile/gasp
-          ctx.fillStyle = '#9e3a46';
-          ctx.beginPath();
-          ctx.ellipse(0, 28 * s, 10 * s, 7.5 * s, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fff5ec';
-          ctx.fillRect(-6 * s, 22 * s, 12 * s, 3.2 * s);
-        }
-
-        // Light, soft nose
-        ctx.fillStyle = 'rgba(255, 232, 214, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(0, 10 * s, 4.5 * s, 5.5 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(182, 118, 86, 0.55)';
-        ctx.lineWidth = 2.0 * s;
-        ctx.beginPath();
-        ctx.moveTo(0, 3 * s);
-        ctx.quadraticCurveTo(5.5 * s, 13 * s, -2 * s, 15 * s);
-        ctx.stroke();
-
-        // Warning / Awake badge icon next to head
-        if (isWarn) {
-          ctx.font = `700 ${32 * s}px 'Fredoka', sans-serif`;
-          ctx.fillStyle = '#ffd166';
-          ctx.strokeStyle = '#3a1f00';
-          ctx.lineWidth = 5 * s;
-          ctx.strokeText('?', 54 * s, -28 * s);
-          ctx.fillText('?', 54 * s, -28 * s);
-        } else if (isAwake) {
-          ctx.font = `700 ${38 * s}px 'Fredoka', sans-serif`;
-          ctx.fillStyle = '#ff4d6d';
-          ctx.strokeStyle = '#2b0912';
-          ctx.lineWidth = 5 * s;
-          ctx.strokeText('!', 54 * s, -28 * s);
-          ctx.fillText('!', 54 * s, -28 * s);
-        }
+        const layout = getLayout();
+        drawRoom(layout);
+        drawMom(layout);
+        drawTableAndBag(layout);
+        drawReferencePerson(layout);
+        drawEffects();
 
         ctx.restore();
-        ctx.restore();
-      }
-
-      function drawCoffeeTable(L, s) {
-        const ty = L.tableY;
-        const grad = ctx.createLinearGradient(0, ty - 18 * s, 0, H);
-        grad.addColorStop(0, '#6e452a');
-        grad.addColorStop(0.18, '#53321d');
-        grad.addColorStop(1, '#2a170c');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, ty - 12 * s, W, H - ty + 20 * s);
-
-        // Table front bevel highlight
-        ctx.fillStyle = 'rgba(255, 224, 178, 0.14)';
-        ctx.fillRect(0, ty - 12 * s, W, 5 * s);
-
-        // Wood grain lines
-        ctx.strokeStyle = 'rgba(30, 14, 6, 0.25)';
-        ctx.lineWidth = 2;
-        for (let i = 0; i < 6; i++) {
-          const gy = ty + (18 + i * 38) * s;
-          ctx.beginPath();
-          ctx.moveTo(0, gy);
-          ctx.bezierCurveTo(W * 0.3, gy - 6, W * 0.7, gy + 8, W, gy - 2);
-          ctx.stroke();
-        }
-      }
-
-      function drawCoffeeMug(x, y, s) {
-        ctx.save();
-        // Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.beginPath();
-        ctx.ellipse(x + 4 * s, y + 6 * s, 26 * s, 9 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Handle
-        ctx.strokeStyle = '#e8dcc8';
-        ctx.lineWidth = 6 * s;
-        ctx.beginPath();
-        ctx.arc(x - 18 * s, y - 16 * s, 10 * s, Math.PI * 0.4, Math.PI * 1.6);
-        ctx.stroke();
-        // Cup body
-        ctx.fillStyle = '#f2e8d5';
-        roundRect(x - 20 * s, y - 34 * s, 40 * s, 38 * s, 8 * s);
-        ctx.fill();
-        // Tea/coffee inside
-        ctx.fillStyle = '#4a2511';
-        ctx.beginPath();
-        ctx.ellipse(x, y - 32 * s, 17 * s, 5 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawPeachBag(x, y, s) {
-        const shakeX = Math.sin(worldTime * 55) * bagShake * 5 * s;
-        const shakeR = Math.sin(worldTime * 48) * bagShake * 0.08;
-
-        ctx.save();
-        ctx.translate(x + shakeX, y);
-        ctx.rotate(shakeR - 0.06);
-
-        // Contact shadow
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(4 * s, 14 * s, 56 * s, 16 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Peeking peach inside top opening
-        drawMiniPeach(-8 * s, -94 * s, 15 * s);
-
-        // Bag body (classic colorful Haribo Ferskner green/orange/white style)
-        const bw = 96 * s;
-        const bh = 112 * s;
-        const bagGrad = ctx.createLinearGradient(-bw / 2, -bh, bw / 2, 10 * s);
-        bagGrad.addColorStop(0, '#ff8c2b');
-        bagGrad.addColorStop(0.55, '#ffd166');
-        bagGrad.addColorStop(1, '#38b000');
-        ctx.fillStyle = bagGrad;
-
-        ctx.beginPath();
-        ctx.moveTo(-bw * 0.44, -bh);
-        ctx.lineTo(bw * 0.44, -bh);
-        ctx.quadraticCurveTo(bw * 0.56, -bh * 0.5, bw * 0.48, 8 * s);
-        ctx.lineTo(-bw * 0.48, 8 * s);
-        ctx.quadraticCurveTo(-bw * 0.56, -bh * 0.5, -bw * 0.44, -bh);
-        ctx.closePath();
-        ctx.fill();
-
-        // White top banner strip
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        roundRect(-bw * 0.43, -bh + 10 * s, bw * 0.86, 26 * s, 7 * s);
-        ctx.fill();
-
-        // Green "FERSKNER" label
-        ctx.fillStyle = '#e63946';
-        ctx.font = `700 ${11 * s}px 'Fredoka', sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('HARIBO', 0, -bh + 24 * s);
-
-        ctx.fillStyle = '#1b5e20';
-        ctx.font = `700 ${15 * s}px 'Fredoka', sans-serif`;
-        ctx.fillText('FERSKNER', 0, -bh + 49 * s);
-
-        // Visible mini peaches inside the window
-        drawMiniPeach(-18 * s, -34 * s, 14 * s);
-        drawMiniPeach(16 * s, -28 * s, 15 * s);
-        drawMiniPeach(-2 * s, -12 * s, 14 * s);
-
-        // Plastic gloss highlight
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-        ctx.beginPath();
-        ctx.moveTo(-bw * 0.34, -bh + 6 * s);
-        ctx.lineTo(-bw * 0.16, -bh + 6 * s);
-        ctx.lineTo(-bw * 0.26, 4 * s);
-        ctx.lineTo(-bw * 0.38, 4 * s);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.restore();
-      }
-
-      function drawMiniPeach(x, y, r) {
-        const pg = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
-        pg.addColorStop(0, '#ffe066');
-        pg.addColorStop(0.55, '#ff9f1c');
-        pg.addColorStop(1, '#e85d04');
-        ctx.fillStyle = pg;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-        // Tiny sugar sparkles
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-        ctx.fillRect(x - r * 0.3, y - r * 0.2, 2, 2);
-        ctx.fillRect(x + r * 0.2, y + r * 0.1, 2, 2);
-        ctx.fillRect(x - r * 0.1, y + r * 0.35, 1.8, 1.8);
-      }
-
-      function drawSonHand(L, s) {
-        const ease = handProgress * handProgress * (3 - 2 * handProgress);
-        const targetX = L.bagX;
-        const targetY = L.bagY - 82 * s;
-        const hx = L.handBaseX + (targetX - L.handBaseX) * ease;
-        const hy = L.handBaseY + (targetY - L.handBaseY) * ease;
-
-        ctx.save();
-
-        // Forearm
-        ctx.strokeStyle = '#f2c19c';
-        ctx.lineWidth = 42 * s;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(L.handBaseX + 20 * s, L.handBaseY + 30 * s);
-        ctx.lineTo(hx, hy + 18 * s);
-        ctx.stroke();
-
-        // Sleeve cuff
-        ctx.strokeStyle = '#2a9d8f';
-        ctx.lineWidth = 50 * s;
-        ctx.beginPath();
-        ctx.moveTo(L.handBaseX + 26 * s, L.handBaseY + 42 * s);
-        ctx.lineTo(
-          L.handBaseX + (hx - L.handBaseX) * 0.32,
-          L.handBaseY + (hy - L.handBaseY) * 0.32 + 12 * s
-        );
-        ctx.stroke();
-
-        // Hand palm
-        ctx.fillStyle = '#f2c19c';
-        ctx.beginPath();
-        ctx.ellipse(hx, hy + 8 * s, 26 * s, 22 * s, -0.15, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Held peach!
-        if (holdingPeach) {
-          drawMiniPeach(hx, hy - 14 * s, 19 * s);
-        }
-
-        // Fingers curling around
-        ctx.fillStyle = '#e5b08a';
-        const gripClose = holdingPeach ? 10 * s : (handState === HAND_STATE.GRABBING ? 6 * s : 0);
-        for (let i = -1; i <= 1; i++) {
-          roundRect(
-            hx + i * 14 * s - 6 * s,
-            hy - 22 * s + gripClose,
-            12 * s,
-            24 * s,
-            6 * s
-          );
-          ctx.fill();
-        }
-
-        ctx.restore();
-      }
-
-      function roundRect(x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
       }
 
       // ============================================================
       // MAIN LOOP
       // ============================================================
-      let lastTime = 0;
-      function loop(ts) {
-        const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
-        lastTime = ts;
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
         update(dt);
         render();
         requestAnimationFrame(loop);
       }
-
-      window.addEventListener('load', () => {
-        resize();
-        requestAnimationFrame(loop);
-      });
+      requestAnimationFrame(loop);
     })();
   </script>
 </body>
