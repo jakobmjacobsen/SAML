@@ -705,81 +705,226 @@
       } catch {}
     }
 
-    /* Kraftigere Web Audio lydmotor med compressor */
+    /* Lagdelt Web Audio lydmotor: støjbuffer, filtre, delay-ekko og puls */
     const sound = {
       enabled: true,
       ctx: null,
-      master: null,
-      _input: null,
-      lastWarnAt: 0,
+      bus: null,
+      delaySend: null,
+      noiseBuffer: null,
+      lastRustleAt: 0,
+      lastPulseAt: 0,
+
       ensure() {
         if (!this.enabled) return null;
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return null;
-          this.ctx = new AC();
-          const comp = this.ctx.createDynamicsCompressor();
-          comp.threshold.value = -14;
-          comp.knee.value = 18;
-          comp.ratio.value = 6;
-          comp.attack.value = 0.003;
-          comp.release.value = 0.15;
+          const ctx = new AC();
 
-          this.master = this.ctx.createGain();
-          this.master.gain.value = 0.95;
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -16;
+          comp.knee.value = 20;
+          comp.ratio.value = 5;
+          comp.attack.value = 0.004;
+          comp.release.value = 0.18;
 
-          comp.connect(this.master);
-          this.master.connect(this.ctx.destination);
-          this._input = comp;
+          const master = ctx.createGain();
+          master.gain.value = 0.88;
+
+          // Blødt stereo-lignende delay-ekko til klokker og stingers
+          const delay = ctx.createDelay(0.6);
+          delay.delayTime.value = 0.14;
+          const fb = ctx.createGain();
+          fb.gain.value = 0.24;
+          const damp = ctx.createBiquadFilter();
+          damp.type = "lowpass";
+          damp.frequency.value = 2400;
+
+          const delaySend = ctx.createGain();
+          delaySend.gain.value = 0.28;
+
+          delaySend.connect(delay);
+          delay.connect(damp);
+          damp.connect(fb);
+          fb.connect(delay);
+          damp.connect(comp);
+
+          comp.connect(master);
+          master.connect(ctx.destination);
+
+          // 2 sekunders hvid/blød støjbuffer
+          const len = ctx.sampleRate * 2;
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            last = (last + 0.08 * white) / 1.08;
+            data[i] = white * 0.65 + last * 0.6;
+          }
+
+          this.ctx = ctx;
+          this.bus = comp;
+          this.delaySend = delaySend;
+          this.noiseBuffer = buf;
         }
         if (this.ctx.state === "suspended") {
           this.ctx.resume().catch(() => {});
         }
         return this.ctx;
       },
-      tone(freq, dur, type, gainVal, slideTo) {
+
+      noiseBurst(dur, centerFreq, q, gainVal, type, toEcho) {
         const ctx = this.ensure();
-        if (!ctx || !this._input) return;
+        if (!ctx || !this.noiseBuffer) return;
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.playbackRate.value = 0.85 + Math.random() * 0.35;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = type || "bandpass";
+        filter.frequency.setValueAtTime(centerFreq, now);
+        filter.Q.setValueAtTime(q || 1.4, now);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0008, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + Math.min(0.03, dur * 0.25));
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.bus);
+        if (toEcho && this.delaySend) gain.connect(this.delaySend);
+
+        src.start(now, Math.random() * 1.1, dur + 0.04);
+      },
+
+      bell(freq, dur, gainVal) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const partials = [1, 2.0, 2.756];
+        partials.forEach((ratio, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = idx === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(freq * ratio, now);
+          const amp = (gainVal || 0.25) / (idx === 0 ? 1 : idx * 3.1);
+          gain.gain.setValueAtTime(0.0008, now);
+          gain.gain.linearRampToValueAtTime(amp, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + dur / (idx + 0.45));
+          osc.connect(gain);
+          gain.connect(this.bus);
+          if (this.delaySend) gain.connect(this.delaySend);
+          osc.start(now);
+          osc.stop(now + dur + 0.04);
+        });
+      },
+
+      startGame() {
+        this.noiseBurst(0.14, 1500, 1.1, 0.16, "bandpass", true);
+        this.bell(523.25, 0.32, 0.24);
+        setTimeout(() => this.bell(659.25, 0.38, 0.26), 95);
+        setTimeout(() => this.bell(783.99, 0.48, 0.24), 190);
+      },
+
+      reach() {
+        // Blød "swish + puslen" når hånden glider ind
+        this.noiseBurst(0.18, 1200, 0.9, 0.24, "bandpass", false);
+        const ctx = this.ensure();
+        if (!ctx) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = type || "triangle";
-        osc.frequency.setValueAtTime(freq, now);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(Math.min(0.85, gainVal || 0.35), now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-        osc.connect(gain);
-        gain.connect(this._input);
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.12, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(this.bus);
         osc.start(now);
-        osc.stop(now + dur + 0.03);
+        osc.stop(now + 0.18);
       },
-      startGame() {
-        this.tone(440, 0.12, "triangle", 0.45, 660);
-        setTimeout(() => this.tone(660, 0.14, "triangle", 0.45, 880), 90);
+
+      rustle(alertPct) {
+        const now = performance.now();
+        if (now - this.lastRustleAt < 210) return;
+        this.lastRustleAt = now;
+        const f = 900 + (alertPct / 100) * 1400;
+        this.noiseBurst(0.11, f, 1.8, 0.11, "bandpass", false);
       },
-      reach() {
-        this.tone(330, 0.09, "triangle", 0.32, 520);
-      },
+
       combo(streak) {
-        const base = Math.min(1040, 560 + streak * 70);
-        this.tone(base, 0.12, "triangle", 0.55, base * 1.25);
-        setTimeout(() => this.tone(base * 1.35, 0.15, "sine", 0.5, base * 1.5), 75);
+        const notes = [587.33, 659.25, 783.99, 880, 1046.5];
+        const f = notes[Math.min(notes.length - 1, Math.max(0, streak - 1))];
+        this.noiseBurst(0.07, 2800, 2.2, 0.14, "highpass", true);
+        this.bell(f, 0.36, 0.32);
+        setTimeout(() => this.bell(f * 1.5, 0.42, 0.22), 70);
       },
+
       warn(alertPct) {
         const now = performance.now();
-        const interval = alertPct >= 85 ? 165 : 310;
-        if (now - this.lastWarnAt < interval) return;
-        this.lastWarnAt = now;
-        this.tone(alertPct >= 85 ? 980 : 740, 0.085, "sawtooth", 0.32, 540);
+        const interval = alertPct >= 85 ? 250 : 440;
+        if (now - this.lastPulseAt < interval) return;
+        this.lastPulseAt = now;
+
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+
+        // Dæmpet heartbeat/thump + filtreret knurren (ingen rå firkant-bip)
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = "sine";
+        sub.frequency.setValueAtTime(alertPct >= 85 ? 92 : 74, t);
+        sub.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+        subGain.gain.setValueAtTime(0.001, t);
+        subGain.gain.linearRampToValueAtTime(alertPct >= 85 ? 0.34 : 0.22, t + 0.015);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        sub.connect(subGain);
+        subGain.connect(this.bus);
+        sub.start(t);
+        sub.stop(t + 0.18);
+
+        this.noiseBurst(0.09, alertPct >= 85 ? 1900 : 1250, 3.2, alertPct >= 85 ? 0.16 : 0.09, "bandpass", false);
       },
+
       busted() {
-        this.tone(280, 0.26, "sawtooth", 0.65, 95);
-        setTimeout(() => this.tone(210, 0.32, "square", 0.55, 72), 120);
-        setTimeout(() => this.tone(140, 0.36, "sawtooth", 0.55, 58), 260);
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const t = ctx.currentTime;
+
+        // Kort "stinger" med filtreret støj + to detunede faldende stemmer
+        this.noiseBurst(0.34, 1600, 0.85, 0.36, "bandpass", true);
+        [195, 201].forEach((freq) => {
+          const osc = ctx.createOscillator();
+          const lp = ctx.createBiquadFilter();
+          const g = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(62, t + 0.42);
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(1700, t);
+          lp.frequency.exponentialRampToValueAtTime(240, t + 0.42);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.22, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+          osc.connect(lp);
+          lp.connect(g);
+          g.connect(this.bus);
+          if (this.delaySend) g.connect(this.delaySend);
+          osc.start(t);
+          osc.stop(t + 0.5);
+        });
       },
+
       uploadOk() {
-        this.tone(587, 0.1, "sine", 0.42, 880);
+        this.bell(659.25, 0.25, 0.22);
+        setTimeout(() => this.bell(987.77, 0.32, 0.2), 85);
       }
     };
 
@@ -791,7 +936,6 @@
       multiplier: 1,
       holdGainStreak: 0,
       alert: 0,
-      // Asynkront opvågningsmønster
       moodRate: 24,
       moodTimer: 0,
       waveFreq: 0.007,
@@ -1058,11 +1202,11 @@
         const dangerBonus = state.alert >= 70 ? 1.55 : 1.0;
         state.scoreExact += dt * 7.5 * state.multiplier * dangerBonus;
 
+        sound.rustle(state.alert);
         if (state.alert >= 65) {
           sound.warn(state.alert);
         }
       } else {
-        // Asynkron afkøling: efterglød + ujævne pauser, så "edge-parking" mellem fase 3 og 4 er usikker
         if (state.afterglowTimer > 0) {
           state.afterglowTimer = Math.max(0, state.afterglowTimer - dt);
           state.alert = Math.min(100, state.alert + dt * state.afterglowStrength);
@@ -1108,7 +1252,6 @@
         if (!state.running || !state.holding) return;
         state.holding = false;
 
-        // Efterglød når du slipper i fase 3/farezonen
         if (state.alert >= 62 && state.alert < 100 && Math.random() < 0.65) {
           state.afterglowTimer = 0.25 + Math.random() * 0.35;
           state.afterglowStrength = 10 + Math.random() * 18;
@@ -1200,7 +1343,6 @@
         const gd = msg.gamesData || {};
         const cloudImages = (gd.images && typeof gd.images === "object") ? gd.images : {};
 
-        // Bevar eksisterende billeder (fx midlertidig dataUrl under upload eller cached sky-URL)
         const merged = { ...loadCachedImageUrls(), ...state.images };
         PHASES.forEach((p) => {
           if (isValidUrl(cloudImages[p])) {
