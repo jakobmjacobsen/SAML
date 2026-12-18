@@ -257,33 +257,33 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Lille, blød børnehånd der går ind åben og lukker sig om slikket på vej ud */
+    /* Detaljeret børnehånd med åben/lukket greb og sukkerdrysset vingummi-fersken */
     .thief-hand-wrap {
       position: absolute;
-      right: -285px;
-      bottom: 4%;
-      width: 280px;
-      height: 152px;
+      right: -305px;
+      bottom: 3%;
+      width: 310px;
+      height: 170px;
       z-index: 14;
       pointer-events: none;
       transform: translateX(0) rotate(4deg);
       transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6));
+      filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.66));
     }
 
     .thief-hand-wrap.is-stealing {
-      transform: translateX(-200px) rotate(-2deg);
+      transform: translateX(-215px) rotate(-2deg);
       animation: handPick 1.8s cubic-bezier(0.42, 0, 0.25, 1) infinite;
     }
 
     .thief-hand-wrap.is-danger.is-stealing {
       animation: handPick 1.8s cubic-bezier(0.42, 0, 0.25, 1) infinite;
-      filter: drop-shadow(0 0 12px rgba(255, 154, 91, 0.38)) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
+      filter: drop-shadow(0 0 13px rgba(255, 154, 91, 0.42)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.66));
     }
 
     .open-hand { opacity: 1; }
     .closed-hand { opacity: 0; }
-    .stolen-candy { opacity: 0; }
+    .stolen-candy { opacity: 0; transform-origin: 96px 92px; }
     .thief-hand-wrap.is-stealing .open-hand {
       animation: handOpenPose 1.8s linear infinite;
     }
@@ -302,15 +302,16 @@
       50%, 100% { opacity: 1; }
     }
     @keyframes candyPickup {
-      0%, 48% { opacity: 0; }
-      55%, 100% { opacity: 1; }
+      0%, 48% { opacity: 0; transform: scale(0.68); }
+      56% { opacity: 1; transform: scale(1.08); }
+      72%, 100% { opacity: 1; transform: scale(1); }
     }
 
     @keyframes handPick {
-      0%   { transform: translateX(-172px) translateY(3px) rotate(1deg); }
-      42%  { transform: translateX(-230px) translateY(-5px) rotate(-3deg); }
-      54%  { transform: translateX(-232px) translateY(-7px) rotate(-3deg); }
-      100% { transform: translateX(-172px) translateY(3px) rotate(1deg); }
+      0%   { transform: translateX(-182px) translateY(4px) rotate(1.5deg); }
+      42%  { transform: translateX(-246px) translateY(-6px) rotate(-3deg); }
+      55%  { transform: translateX(-248px) translateY(-8px) rotate(-3deg); }
+      100% { transform: translateX(-182px) translateY(4px) rotate(1.5deg); }
     }
 
     .toast {
@@ -573,62 +574,109 @@
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
-      <!-- Lille, blød børnehånd med sukkerdrysset vingummi-fersken -->
+      <!-- Detaljeret børnehånd med skygger, kno-foldninger, negle, manchet og vingummi-fersken -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
-        <svg viewBox="0 0 310 160" width="280" height="152" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 320 176" width="310" height="170" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <linearGradient id="kidSkin" x1="125" y1="35" x2="215" y2="138" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFE9D6" />
-              <stop offset=".55" stop-color="#F5C3A2" />
-              <stop offset="1" stop-color="#D99677" />
+            <radialGradient id="palmShade" cx="38%" cy="46%" r="65%">
+              <stop offset="0%" stop-color="#FFF2E6" />
+              <stop offset="52%" stop-color="#F5C4A3" />
+              <stop offset="100%" stop-color="#CE896B" />
+            </radialGradient>
+            <linearGradient id="digitGrad" x1="55" y1="40" x2="175" y2="136" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFF7EE" />
+              <stop offset="50%" stop-color="#FAD3B8" />
+              <stop offset="100%" stop-color="#D79475" />
             </linearGradient>
-            <linearGradient id="kidFinger" x1="65" y1="45" x2="155" y2="122" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFF4EA" />
-              <stop offset=".6" stop-color="#FAD0B4" />
-              <stop offset="1" stop-color="#E09E7E" />
+            <linearGradient id="cuffGrad" x1="230" y1="54" x2="320" y2="152" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#8F79FF" />
+              <stop offset="55%" stop-color="#6149DC" />
+              <stop offset="100%" stop-color="#352580" />
             </linearGradient>
-            <linearGradient id="kidSleeve" x1="238" y1="46" x2="310" y2="138" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#7B61FF" />
-              <stop offset="1" stop-color="#3C2D8C" />
+            <linearGradient id="gummyGrad" x1="65" y1="42" x2="136" y2="128" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFE6B8" />
+              <stop offset="35%" stop-color="#FFAE8D" />
+              <stop offset="72%" stop-color="#F27285" />
+              <stop offset="100%" stop-color="#C94568" />
             </linearGradient>
-            <linearGradient id="gummy" x1="68" y1="44" x2="132" y2="119" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFE0A6" />
-              <stop offset=".38" stop-color="#FFAA8A" />
-              <stop offset=".72" stop-color="#F47783" />
-              <stop offset="1" stop-color="#D94F70" />
-            </linearGradient>
-            <filter id="peachShadow" x="42" y="28" width="118" height="122" filterUnits="userSpaceOnUse">
-              <feGaussianBlur stdDeviation="5" />
+            <filter id="softShadow" x="35" y="25" width="145" height="135" filterUnits="userSpaceOnUse">
+              <feGaussianBlur stdDeviation="5.5" />
             </filter>
           </defs>
 
-          <path d="M226 62 C256 54 283 50 310 50 V136 C281 133 253 124 222 112 Z" fill="url(#kidSleeve)" />
-          <rect x="214" y="59" width="18" height="56" rx="9" fill="#FFF4EA" stroke="#D9C6EE" stroke-width="1.5" />
+          <!-- Ærme, ribkant og håndledsfold -->
+          <path d="M234 62 C264 53 292 49 320 49 V150 C288 146 258 136 226 121 Z" fill="url(#cuffGrad)" />
+          <path d="M238 68 C266 61 293 58 320 58" stroke="#C5B9FF" stroke-opacity=".45" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M242 87 C269 81 294 79 320 79" stroke="#221656" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M240 107 C267 103 293 102 320 102" stroke="#221656" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M222 61 L243 66 L229 129 L209 122 Z" fill="#E8B99B" stroke="#C27F63" stroke-width="1.5" />
+          <path d="M227 76 C233 88 232 104 224 117" stroke="#B67256" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" />
 
+          <!-- ÅBEN BØRNEHÅND -->
           <g class="open-hand">
-            <path d="M126 70 C135 53 158 47 180 51 C199 55 213 68 216 86 L215 107 C203 123 181 129 158 124 C137 120 123 106 121 90 Z" fill="url(#kidSkin)" stroke="#C8866B" stroke-width="1.8" />
-            <path d="M129 73 C112 65 96 58 82 54 C72 51 66 58 69 66 C72 73 83 77 95 81 L126 93 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <path d="M124 87 C105 83 89 80 74 80 C64 80 61 88 67 95 C72 100 84 102 96 104 L125 109 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <path d="M129 104 C112 105 97 109 84 115 C75 119 76 128 85 130 C94 132 106 126 118 121 L138 118 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <path d="M172 62 C185 52 203 55 212 67 C219 76 212 86 199 87 L174 85 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <circle cx="152" cy="96" r="6" fill="#F2B89A" opacity=".35" />
+            <!-- Håndflade / håndryg -->
+            <path d="M126 71 C138 50 165 45 190 52 C210 58 223 74 224 95 L221 118 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
+            <!-- Blød glans og kno-markeringslinjer -->
+            <path d="M142 74 C158 63 181 64 198 76" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
+            <path d="M148 92 C164 85 182 87 195 96" stroke="#C8876B" stroke-opacity=".32" stroke-width="2" stroke-linecap="round" />
+            <path d="M153 108 C168 103 183 105 194 112" stroke="#C8876B" stroke-opacity=".28" stroke-width="2" stroke-linecap="round" />
+
+            <!-- Tommel -->
+            <path d="M174 63 C190 48 212 50 223 64 C232 76 224 89 208 92 L176 89 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <path d="M189 62 C198 56 208 58 213 65" stroke="#FFFFFF" stroke-opacity=".65" stroke-width="3" stroke-linecap="round" />
+            <ellipse cx="215" cy="70" rx="6" ry="4.5" transform="rotate(26 215 70)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
+
+            <!-- Pegefinger -->
+            <path d="M132 73 C112 63 92 54 74 48 C62 44 54 53 58 63 C62 72 75 78 91 84 L128 97 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <path d="M98 72 C102 77 101 83 96 87" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
+            <ellipse cx="66" cy="56" rx="6.5" ry="4.2" transform="rotate(20 66 56)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
+
+            <!-- Langefinger -->
+            <path d="M125 89 C103 83 82 79 63 77 C50 76 46 86 53 95 C60 103 75 106 92 109 L127 115 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <path d="M93 93 C97 99 96 105 91 109" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
+            <ellipse cx="58" cy="86" rx="6.5" ry="4.3" transform="rotate(10 58 86)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
+
+            <!-- Ringfinger -->
+            <path d="M127 107 C107 107 88 110 71 116 C59 120 59 131 69 135 C79 138 94 133 110 128 L138 125 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <path d="M101 114 C104 120 103 125 99 129" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
+            <ellipse cx="68" cy="125" rx="6" ry="4" transform="rotate(-14 68 125)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
+
+            <!-- Lillefinger -->
+            <path d="M140 122 C125 127 111 134 99 142 C90 148 94 157 105 156 C116 155 128 147 139 140 L155 134 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <ellipse cx="103" cy="147" rx="5.2" ry="3.5" transform="rotate(-28 103 147)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
           </g>
 
+          <!-- LUKKET BØRNEHÅND MED SUKKERDRYSSET VINGUMMI-FERSKEN -->
           <g class="closed-hand">
-            <path d="M124 70 C134 53 158 47 181 52 C201 56 214 70 216 88 L215 108 C202 124 180 129 157 124 C136 120 122 106 120 90 Z" fill="url(#kidSkin)" stroke="#C8866B" stroke-width="1.8" />
+            <path d="M125 71 C138 51 165 46 190 53 C210 59 223 75 224 96 L221 119 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
+            <path d="M145 75 C162 64 184 65 200 77" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
+
+            <!-- Slikket -->
             <g class="stolen-candy">
-              <ellipse cx="95" cy="90" rx="41" ry="39" fill="#54232F" opacity=".2" filter="url(#peachShadow)" />
-              <path d="M93 60 C83 46 65 50 60 67 C55 86 68 108 87 113 C100 117 115 109 125 94 C137 77 125 55 108 53 C102 52 97 55 93 60 Z" fill="url(#gummy)" stroke="#C84D69" stroke-width="2" />
-              <path d="M94 60 C99 72 99 89 89 107" stroke="#B83E62" stroke-opacity=".45" stroke-width="2.3" stroke-linecap="round" />
-              <path d="M93 60 C89 52 93 44 102 40 C105 49 102 55 96 62" fill="#6F9B4D" stroke="#4D783D" stroke-width="1.4" />
-              <g fill="#FFF7E9" opacity=".9">
-                <circle cx="76" cy="66" r="1.7" /><circle cx="89" cy="72" r="1.4" /><circle cx="110" cy="67" r="1.6" />
-                <circle cx="118" cy="82" r="1.5" /><circle cx="82" cy="89" r="1.6" /><circle cx="101" cy="97" r="1.7" />
+              <ellipse cx="96" cy="94" rx="44" ry="42" fill="#4B1B2A" opacity=".25" filter="url(#softShadow)" />
+              <path d="M94 61 C83 45 62 50 57 70 C52 92 67 116 88 122 C103 126 120 117 131 100 C145 81 131 56 112 54 C104 53 99 56 94 61 Z" fill="url(#gummyGrad)" stroke="#BD3E60" stroke-width="2.2" />
+              <path d="M95 61 C101 75 101 95 90 115" stroke="#A62D52" stroke-opacity=".52" stroke-width="2.7" stroke-linecap="round" />
+              <path d="M94 61 C90 52 94 42 105 38 C108 48 105 56 98 63" fill="#6AA149" stroke="#457034" stroke-width="1.5" />
+              <path d="M98 44 C101 48 102 52 100 56" stroke="#BCE695" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M68 74 C65 86 71 101 80 109" stroke="#FFF8EE" stroke-width="4" stroke-linecap="round" opacity=".68" />
+              <g fill="#FFFDF8" opacity=".94">
+                <circle cx="75" cy="68" r="1.9" /><circle cx="89" cy="74" r="1.5" /><circle cx="114" cy="69" r="1.8" />
+                <circle cx="123" cy="85" r="1.7" /><circle cx="82" cy="93" r="1.8" /><circle cx="104" cy="102" r="1.9" />
+                <circle cx="118" cy="109" r="1.5" /><circle cx="94" cy="116" r="1.5" /><circle cx="131" cy="96" r="1.4" />
               </g>
             </g>
-            <path d="M128 77 C113 70 97 66 84 65 C74 64 70 72 76 79 C81 84 93 87 105 90 L130 100 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <path d="M124 96 C106 94 90 94 76 98 C67 101 68 110 77 112 C86 114 98 111 110 110 L133 114 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
-            <path d="M135 113 C119 115 105 120 94 127 C86 132 90 140 100 139 C110 138 121 132 132 127 L148 123 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
+
+            <!-- Fingre foldet ind om vingummien -->
+            <path d="M132 79 C114 71 96 66 80 65 C69 64 65 73 72 81 C78 88 92 91 108 95 L135 106 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <ellipse cx="75" cy="73" rx="5.5" ry="3.6" transform="rotate(14 75 73)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+
+            <path d="M127 100 C107 97 89 97 73 102 C63 106 65 116 75 119 C86 121 100 118 115 117 L139 121 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <ellipse cx="74" cy="110" rx="5.5" ry="3.6" transform="rotate(-6 74 110)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+
+            <path d="M139 119 C121 122 105 128 93 136 C84 142 89 151 100 150 C112 149 125 142 138 136 L156 131 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+            <ellipse cx="99" cy="143" rx="5" ry="3.3" transform="rotate(-22 99 143)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+
+            <path d="M174 62 C190 50 211 52 221 66 C229 77 221 89 206 92 L177 90 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
           </g>
         </svg>
       </div>
@@ -848,7 +896,6 @@
         if (!ctx || !this.noiseBuffer) return;
         const t = ctx.currentTime;
 
-        // Svag indånding
         const inh = ctx.createBufferSource();
         inh.buffer = this.noiseBuffer;
         const fIn = ctx.createBiquadFilter();
@@ -865,7 +912,6 @@
         gIn.connect(this.bus);
         inh.start(t, Math.random() * 0.8, 0.7);
 
-        // Blød, lav snorke-udånding
         const osc = ctx.createOscillator();
         const lp = ctx.createBiquadFilter();
         const gOut = ctx.createGain();
@@ -1184,7 +1230,6 @@
       state.combo = 0;
       state.comboTimer = 0;
       state.pickTimer = 0;
-      // Lille start-gnist i ca. 20 % af runderne, så man ikke kan regne med en fast åbning
       state.alert = Math.random() < 0.2 ? 6 + Math.random() * 10 : 0;
       state.surgeTimer = Math.random() < 0.28 ? 0.35 : 0;
       state.surgeStrength = state.surgeTimer > 0 ? 12 + Math.random() * 12 : 0;
@@ -1263,7 +1308,6 @@
           const mult = 1 + Math.floor(state.combo / 2);
           const gain = 1 + (state.alert >= 70 ? 1 : 0);
           state.score += gain;
-          // Hvert slik giver et lille ryk i opvågningen
           state.alert = Math.min(100, state.alert + 4 + Math.random() * 6);
           sound.pickPop(state.combo);
           showToast(state.combo >= 2 ? "COMBO x" + mult + "  +" + gain : "Slik stjålet! +1");
