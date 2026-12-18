@@ -602,11 +602,9 @@
             </filter>
           </defs>
 
-          <!-- Ærme og blød manchet -->
           <path d="M226 62 C256 54 283 50 310 50 V136 C281 133 253 124 222 112 Z" fill="url(#kidSleeve)" />
           <rect x="214" y="59" width="18" height="56" rx="9" fill="#FFF4EA" stroke="#D9C6EE" stroke-width="1.5" />
 
-          <!-- Åben børnehånd: korte, runde fingre på vej ind -->
           <g class="open-hand">
             <path d="M126 70 C135 53 158 47 180 51 C199 55 213 68 216 86 L215 107 C203 123 181 129 158 124 C137 120 123 106 121 90 Z" fill="url(#kidSkin)" stroke="#C8866B" stroke-width="1.8" />
             <path d="M129 73 C112 65 96 58 82 54 C72 51 66 58 69 66 C72 73 83 77 95 81 L126 93 Z" fill="url(#kidFinger)" stroke="#D19074" stroke-width="1.6" />
@@ -616,7 +614,6 @@
             <circle cx="152" cy="96" r="6" fill="#F2B89A" opacity=".35" />
           </g>
 
-          <!-- Lukket børnehånd på vej ud med slik -->
           <g class="closed-hand">
             <path d="M124 70 C134 53 158 47 181 52 C201 56 214 70 216 88 L215 108 C202 124 180 129 157 124 C136 120 122 106 120 90 Z" fill="url(#kidSkin)" stroke="#C8866B" stroke-width="1.8" />
             <g class="stolen-candy">
@@ -774,6 +771,7 @@
       noiseBuffer: null,
       lastRustleAt: 0,
       lastPulseAt: 0,
+      lastSnoreAt: 0,
       ensure() {
         if (!this.enabled) return null;
         if (!this.ctx) {
@@ -841,6 +839,49 @@
         gain.connect(this.bus);
         if (toEcho && this.delaySend) gain.connect(this.delaySend);
         src.start(now, Math.random() * 1.1, dur + 0.04);
+      },
+      snore() {
+        const nowMs = performance.now();
+        if (nowMs - this.lastSnoreAt < 2900) return;
+        this.lastSnoreAt = nowMs;
+        const ctx = this.ensure();
+        if (!ctx || !this.noiseBuffer) return;
+        const t = ctx.currentTime;
+
+        // Svag indånding
+        const inh = ctx.createBufferSource();
+        inh.buffer = this.noiseBuffer;
+        const fIn = ctx.createBiquadFilter();
+        fIn.type = "bandpass";
+        fIn.frequency.setValueAtTime(260, t);
+        fIn.frequency.linearRampToValueAtTime(420, t + 0.55);
+        fIn.Q.value = 3.2;
+        const gIn = ctx.createGain();
+        gIn.gain.setValueAtTime(0.0004, t);
+        gIn.gain.linearRampToValueAtTime(0.032, t + 0.22);
+        gIn.gain.exponentialRampToValueAtTime(0.0004, t + 0.65);
+        inh.connect(fIn);
+        fIn.connect(gIn);
+        gIn.connect(this.bus);
+        inh.start(t, Math.random() * 0.8, 0.7);
+
+        // Blød, lav snorke-udånding
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const gOut = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(108, t + 0.75);
+        osc.frequency.linearRampToValueAtTime(84, t + 1.55);
+        lp.type = "lowpass";
+        lp.frequency.value = 230;
+        gOut.gain.setValueAtTime(0.0004, t + 0.75);
+        gOut.gain.linearRampToValueAtTime(0.028, t + 0.95);
+        gOut.gain.exponentialRampToValueAtTime(0.0004, t + 1.65);
+        osc.connect(lp);
+        lp.connect(gOut);
+        gOut.connect(this.bus);
+        osc.start(t + 0.75);
+        osc.stop(t + 1.7);
       },
       bell(freq, dur, gainVal) {
         const ctx = this.ensure();
@@ -957,7 +998,7 @@
       comboTimer: 0,
       pickTimer: 0,
       alert: 0,
-      moodRate: 14,
+      moodRate: 24,
       moodTimer: 0,
       waveFreq: 0.007,
       wavePhase: 0,
@@ -1129,10 +1170,10 @@
     }
 
     function pickNextMood() {
-      const moods = [10, 13, 16, 20, 24];
+      const moods = [14, 19, 25, 32, 39];
       state.moodRate = moods[Math.floor(Math.random() * moods.length)];
-      state.moodTimer = 0.8 + Math.random() * 1.35;
-      state.waveFreq = 0.0045 + Math.random() * 0.011;
+      state.moodTimer = 0.55 + Math.random() * 1.1;
+      state.waveFreq = 0.0055 + Math.random() * 0.012;
       state.wavePhase = Math.random() * Math.PI * 2;
     }
 
@@ -1143,13 +1184,14 @@
       state.combo = 0;
       state.comboTimer = 0;
       state.pickTimer = 0;
-      state.alert = 0;
-      state.surgeTimer = 0;
-      state.surgeStrength = 0;
+      // Lille start-gnist i ca. 20 % af runderne, så man ikke kan regne med en fast åbning
+      state.alert = Math.random() < 0.2 ? 6 + Math.random() * 10 : 0;
+      state.surgeTimer = Math.random() < 0.28 ? 0.35 : 0;
+      state.surgeStrength = state.surgeTimer > 0 ? 12 + Math.random() * 12 : 0;
       state.afterglowTimer = 0;
       state.afterglowStrength = 0;
       state.coolPauseTimer = 0;
-      state.phase = "sover";
+      state.phase = computePhase(state.alert);
       state.lastTick = performance.now();
       pickNextMood();
       gameOverlayEl.hidden = true;
@@ -1195,9 +1237,9 @@
       state.moodTimer -= dt;
       if (state.moodTimer <= 0) {
         pickNextMood();
-        if (state.holding && Math.random() < 0.16) {
-          state.surgeTimer = 0.28 + Math.random() * 0.42;
-          state.surgeStrength = 7 + Math.random() * 11;
+        if (state.holding && Math.random() < 0.32) {
+          state.surgeTimer = 0.25 + Math.random() * 0.45;
+          state.surgeStrength = 11 + Math.random() * 18;
         }
       }
 
@@ -1208,7 +1250,7 @@
       }
 
       if (state.holding) {
-        const wave = 0.8 + 0.2 * Math.sin(now * state.waveFreq + state.wavePhase);
+        const wave = 0.78 + 0.35 * Math.sin(now * state.waveFreq + state.wavePhase);
         const rate = state.moodRate * wave + state.surgeStrength;
         state.alert = Math.min(100, state.alert + dt * rate);
 
@@ -1221,6 +1263,8 @@
           const mult = 1 + Math.floor(state.combo / 2);
           const gain = 1 + (state.alert >= 70 ? 1 : 0);
           state.score += gain;
+          // Hvert slik giver et lille ryk i opvågningen
+          state.alert = Math.min(100, state.alert + 4 + Math.random() * 6);
           sound.pickPop(state.combo);
           showToast(state.combo >= 2 ? "COMBO x" + mult + "  +" + gain : "Slik stjålet! +1");
         }
@@ -1242,6 +1286,10 @@
 
       const nextPhase = computePhase(state.alert);
       if (nextPhase !== state.phase) state.phase = nextPhase;
+
+      if (state.phase === "sover") {
+        sound.snore();
+      }
 
       renderScene();
 
