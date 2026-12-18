@@ -497,11 +497,25 @@
       min-width: 0;
     }
 
-    .dot {
-      width: 9px;
-      height: 9px;
+    .rank-num {
+      color: var(--muted);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .player-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
       border-radius: 999px;
-      flex-shrink: 0;
+      background: rgba(11, 19, 32, 0.92);
+      border: 2px solid var(--chip-color, #7dd3fc);
+      color: var(--chip-color, #7dd3fc);
+      font-size: 0.78rem;
+      font-weight: 800;
+      line-height: 1.15;
+      white-space: nowrap;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
     }
 
     .score-val {
@@ -759,6 +773,12 @@
 
     function isCloudUrl(val) {
       return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
+    }
+
+    function sanitizeColor(color) {
+      return typeof color === "string" && /^#[0-9a-f]{3,8}$/i.test(color.trim())
+        ? color.trim()
+        : "#7dd3fc";
     }
 
     function loadCachedImageUrls() {
@@ -1153,7 +1173,7 @@
         rows.push({
           key,
           name: info.name || state.userNames[key] || key || "Spiller",
-          color: info.color || state.userColors[key] || "#7dd3fc",
+          color: sanitizeColor(info.color || state.userColors[key] || "#7dd3fc"),
           score: best
         });
       });
@@ -1172,9 +1192,8 @@
         ? rows.map((row, idx) => `
             <div class="score-row">
               <span class="score-left">
-                <span>#${idx + 1}</span>
-                <span class="dot" style="background:${row.color};"></span>
-                <span>${escapeHtml(row.name)}</span>
+                <span class="rank-num">#${idx + 1}</span>
+                <span class="player-chip" style="--chip-color:${row.color};">${escapeHtml(row.name)}</span>
               </span>
               <span class="score-val">${row.score}</span>
             </div>
