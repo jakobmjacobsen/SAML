@@ -681,6 +681,12 @@
     };
 
     let samlGamesCatalog = [];
+    let samlActiveGameId = "fersken-tyven";
+
+    function deriveGameIdFromFile(filePath) {
+      const clean = String(filePath || "").split("?")[0].split("/").pop() || "game";
+      return clean.replace(/\.html?$/i, "").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase() || "game";
+    }
 
     window.samlSelectGameByIndex = function (idx) {
       const game = samlGamesCatalog[idx];
@@ -688,9 +694,16 @@
       const link = document.getElementById("gameFullTabLink");
       const badge = document.getElementById("gamesHeaderBadge");
       if (!game || !game.file) return;
-      if (iframe) iframe.src = game.file;
+      samlActiveGameId = String(game.id || deriveGameIdFromFile(game.file));
+      if (iframe) {
+        iframe.dataset.gameId = samlActiveGameId;
+        iframe.src = game.file;
+      }
       if (link) link.href = game.file;
       if (badge) badge.textContent = game.badge || game.title || "Spil";
+      if (typeof window.samlSyncGamesToIframe === "function") {
+        window.samlSyncGamesToIframe();
+      }
     };
 
     async function samlInitGamesBox() {
@@ -706,7 +719,12 @@
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) {
-            games = data.filter((g) => g && typeof g.file === "string" && g.file.trim());
+            games = data
+              .filter((g) => g && typeof g.file === "string" && g.file.trim())
+              .map((g) => ({
+                ...g,
+                id: String(g.id || deriveGameIdFromFile(g.file))
+              }));
           }
         }
       } catch {}
@@ -788,6 +806,12 @@
       setDoc,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref as storageRef,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAyenLwSw-Gc89C7MuiA9meu8lyqWcTCcA",
@@ -802,11 +826,13 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const storage = getStorage(app);
     const sharedDocRef = doc(db, "samlShared", "state");
 
     const authListeners = new Set();
     let unsubscribeShared = null;
     let authInitialized = false;
+    let latestSharedData = null;
 
     function notifyAuthListeners(user) {
       authListeners.forEach((fn) => {
@@ -815,6 +841,69 @@
         } catch {}
       });
     }
+
+    function sanitizeGameId(rawId, sourceWindow) {
+      const candidate = String(rawId || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+      if (candidate) return candidate;
+      const iframe = document.getElementById("gameIframe");
+      if (iframe && iframe.dataset && iframe.dataset.gameId) {
+        return iframe.dataset.gameId;
+      }
+      if (sourceWindow && sourceWindow.location && sourceWindow.location.pathname) {
+        const file = sourceWindow.location.pathname.split("/").pop() || "game";
+        return file.replace(/\.html?$/i, "").replace(/[^a-z0-9_-]+/g, "-").toLowerCase() || "game";
+      }
+      return "fersken-tyven";
+    }
+
+    function getUserDisplayInfo(userOrKey, fallbackName) {
+      const theme = window.samlUserTheme;
+      const key = theme ? theme.getUserKey(userOrKey) : String(userOrKey || "").toLowerCase();
+      const name = theme
+        ? theme.formatUserName(userOrKey || fallbackName || key)
+        : (fallbackName || "Spiller");
+      const palette = theme
+        ? theme.getUserPalette(key)
+        : { swatch: "#38bdf8", badgeText: "#7dd3fc" };
+      return {
+        key,
+        name,
+        color: palette.badgeText || palette.swatch || "#7dd3fc"
+      };
+    }
+
+    function getGameBucket(data, gameId) {
+      const games = (data && data.games && typeof data.games === "object") ? data.games : {};
+      if (games[gameId] && typeof games[gameId] === "object") return games[gameId];
+      if (gameId === "fersken-tyven" && games.ferskenTyven && typeof games.ferskenTyven === "object") {
+        return games.ferskenTyven;
+      }
+      return null;
+    }
+
+    function sendGameStateToIframe(data, targetGameId, targetWindow) {
+      const iframe = document.getElementById("gameIframe");
+      const win = targetWindow || (iframe ? iframe.contentWindow : null);
+      if (!win) return;
+
+      const gameId = sanitizeGameId(targetGameId, win);
+      const user = auth.currentUser;
+      const info = user ? getUserDisplayInfo(user, user.email) : null;
+      const gameData = getGameBucket(data, gameId);
+
+      win.postMessage({
+        type: "SAML_GAME_SYNC",
+        gameId,
+        user: info ? { uid: user.uid, key: info.key, name: info.name, color: info.color } : null,
+        gamesData: gameData,
+        userNames: (data && data.userNames) ? data.userNames : {},
+        userColors: (data && data.userColors) ? data.userColors : {}
+      }, "*");
+    }
+
+    window.samlSyncGamesToIframe = function () {
+      sendGameStateToIframe(latestSharedData);
+    };
 
     window.samlAuth = {
       getCurrentUser: () => auth.currentUser,
@@ -835,9 +924,11 @@
         if (!auth.currentUser) return null;
         try {
           const snap = await getDoc(sharedDocRef);
-          return snap.exists() ? snap.data() : null;
+          const data = snap.exists() ? snap.data() : null;
+          if (data) latestSharedData = data;
+          return data;
         } catch {
-          return null;
+          return latestSharedData;
         }
       },
       async saveSharedPatch(patch) {
@@ -867,7 +958,9 @@
             sharedDocRef,
             (snap) => {
               if (snap.exists()) {
-                callback(snap.data());
+                const data = snap.data();
+                latestSharedData = data;
+                callback(data);
               }
             },
             () => {}
@@ -925,6 +1018,10 @@
           window.samlRenderUserHeader();
         }
 
+        window.samlFirestore.getSharedState().then((data) => {
+          sendGameStateToIframe(data || latestSharedData);
+        });
+
         unsubscribeShared = window.samlFirestore.subscribeSharedState((data) => {
           if (!data || typeof data !== "object") return;
           if (Array.isArray(data.boxOrder) && typeof window.samlApplyBoxOrder === "function") {
@@ -939,6 +1036,7 @@
           if (typeof window.samlApplyRemoteUserTheme === "function") {
             window.samlApplyRemoteUserTheme(data);
           }
+          sendGameStateToIframe(data);
         });
       } else {
         if (appEl) appEl.style.display = "none";
@@ -946,6 +1044,7 @@
         if (typeof window.samlRenderUserHeader === "function") {
           window.samlRenderUserHeader();
         }
+        sendGameStateToIframe(null);
       }
     }
 
@@ -953,6 +1052,101 @@
       authInitialized = true;
       setAuthenticatedUi(user);
       notifyAuthListeners(user);
+    });
+
+    const gameIframeEl = document.getElementById("gameIframe");
+    if (gameIframeEl) {
+      gameIframeEl.addEventListener("load", () => {
+        sendGameStateToIframe(latestSharedData, gameIframeEl.dataset.gameId, gameIframeEl.contentWindow);
+      });
+    }
+
+    window.addEventListener("message", async (ev) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== "object" || !msg.type) return;
+
+      const gameId = sanitizeGameId(msg.gameId, ev.source);
+
+      if (msg.type === "SAML_GAME_READY") {
+        const data = (await window.samlFirestore.getSharedState()) || latestSharedData;
+        sendGameStateToIframe(data, gameId, ev.source);
+        return;
+      }
+
+      if (!auth.currentUser) {
+        sendGameStateToIframe(null, gameId, ev.source);
+        return;
+      }
+
+      // Generisk billed-upload til Firebase Storage pr. spil og slot/fase
+      if (msg.type === "SAML_GAME_UPLOAD_IMAGE") {
+        const slot = String(msg.phase || msg.slot || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+        const dataUrl = msg.dataUrl;
+        if (!slot || typeof dataUrl !== "string") return;
+
+        try {
+          const resp = await fetch(dataUrl);
+          const blob = await resp.blob();
+          const imgRef = storageRef(storage, `samlGames/${gameId}/shared_${slot}.jpg`);
+          await uploadBytes(imgRef, blob, { contentType: blob.type || "image/jpeg" });
+          const downloadUrl = await getDownloadURL(imgRef);
+
+          const current = (await window.samlFirestore.getSharedState()) || latestSharedData || {};
+          const games = { ...(current.games || {}) };
+          const bucket = { ...(getGameBucket(current, gameId) || {}) };
+          bucket.images = { ...(bucket.images || {}), [slot]: downloadUrl };
+          games[gameId] = bucket;
+
+          await window.samlFirestore.saveSharedPatch({ games });
+          const updated = (await window.samlFirestore.getSharedState()) || { ...current, games };
+          latestSharedData = updated;
+          sendGameStateToIframe(updated, gameId, ev.source);
+        } catch {
+          if (ev.source && typeof ev.source.postMessage === "function") {
+            ev.source.postMessage({
+              type: "SAML_GAME_ERROR",
+              gameId,
+              text: "Kunne ikke uploade billede til Firebase Storage."
+            }, "*");
+          }
+        }
+        return;
+      }
+
+      // Generisk score-indsending med maks. 2 bedste placeringer pr. bruger pr. spil
+      if (msg.type === "SAML_GAME_SUBMIT_SCORE") {
+        const score = Math.max(0, Math.floor(Number(msg.score) || 0));
+        if (score <= 0) return;
+
+        const maxPerPlayer = Math.max(1, Math.min(10, Math.floor(Number(msg.maxPerPlayer) || 2)));
+        const info = getUserDisplayInfo(auth.currentUser, auth.currentUser.email);
+        const current = (await window.samlFirestore.getSharedState()) || latestSharedData || {};
+        const games = { ...(current.games || {}) };
+        const bucket = { ...(getGameBucket(current, gameId) || {}) };
+        const players = { ...(bucket.players || {}) };
+
+        const existing = players[info.key] || { name: info.name, color: info.color, scores: [] };
+        const prevScores = Array.isArray(existing.scores) ? existing.scores : [];
+        const nextScores = [...prevScores, score]
+          .map((n) => Math.max(0, Math.floor(Number(n) || 0)))
+          .filter((n) => n > 0)
+          .sort((a, b) => b - a)
+          .slice(0, maxPerPlayer);
+
+        players[info.key] = {
+          name: info.name,
+          color: info.color,
+          scores: nextScores
+        };
+
+        bucket.players = players;
+        games[gameId] = bucket;
+
+        await window.samlFirestore.saveSharedPatch({ games });
+        const updated = (await window.samlFirestore.getSharedState()) || { ...current, games };
+        latestSharedData = updated;
+        sendGameStateToIframe(updated, gameId, ev.source);
+      }
     });
   </script>
 
