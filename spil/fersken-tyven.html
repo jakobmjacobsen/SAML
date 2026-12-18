@@ -19,7 +19,9 @@
       --high: #ff5c77;
     }
 
-    * {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -614,34 +616,27 @@
 
           <!-- ÅBEN BØRNEHÅND -->
           <g class="open-hand">
-            <!-- Håndflade / håndryg -->
             <path d="M126 71 C138 50 165 45 190 52 C210 58 223 74 224 95 L221 118 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
-            <!-- Blød glans og kno-markeringslinjer -->
             <path d="M142 74 C158 63 181 64 198 76" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
             <path d="M148 92 C164 85 182 87 195 96" stroke="#C8876B" stroke-opacity=".32" stroke-width="2" stroke-linecap="round" />
             <path d="M153 108 C168 103 183 105 194 112" stroke="#C8876B" stroke-opacity=".28" stroke-width="2" stroke-linecap="round" />
 
-            <!-- Tommel -->
             <path d="M174 63 C190 48 212 50 223 64 C232 76 224 89 208 92 L176 89 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <path d="M189 62 C198 56 208 58 213 65" stroke="#FFFFFF" stroke-opacity=".65" stroke-width="3" stroke-linecap="round" />
             <ellipse cx="215" cy="70" rx="6" ry="4.5" transform="rotate(26 215 70)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
 
-            <!-- Pegefinger -->
             <path d="M132 73 C112 63 92 54 74 48 C62 44 54 53 58 63 C62 72 75 78 91 84 L128 97 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <path d="M98 72 C102 77 101 83 96 87" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
             <ellipse cx="66" cy="56" rx="6.5" ry="4.2" transform="rotate(20 66 56)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
 
-            <!-- Langefinger -->
             <path d="M125 89 C103 83 82 79 63 77 C50 76 46 86 53 95 C60 103 75 106 92 109 L127 115 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <path d="M93 93 C97 99 96 105 91 109" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
             <ellipse cx="58" cy="86" rx="6.5" ry="4.3" transform="rotate(10 58 86)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
 
-            <!-- Ringfinger -->
             <path d="M127 107 C107 107 88 110 71 116 C59 120 59 131 69 135 C79 138 94 133 110 128 L138 125 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <path d="M101 114 C104 120 103 125 99 129" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
             <ellipse cx="68" cy="125" rx="6" ry="4" transform="rotate(-14 68 125)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
 
-            <!-- Lillefinger -->
             <path d="M140 122 C125 127 111 134 99 142 C90 148 94 157 105 156 C116 155 128 147 139 140 L155 134 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <ellipse cx="103" cy="147" rx="5.2" ry="3.5" transform="rotate(-28 103 147)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
           </g>
@@ -651,7 +646,6 @@
             <path d="M125 71 C138 51 165 46 190 53 C210 59 223 75 224 96 L221 119 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
             <path d="M145 75 C162 64 184 65 200 77" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
 
-            <!-- Slikket -->
             <g class="stolen-candy">
               <ellipse cx="96" cy="94" rx="44" ry="42" fill="#4B1B2A" opacity=".25" filter="url(#softShadow)" />
               <path d="M94 61 C83 45 62 50 57 70 C52 92 67 116 88 122 C103 126 120 117 131 100 C145 81 131 56 112 54 C104 53 99 56 94 61 Z" fill="url(#gummyGrad)" stroke="#BD3E60" stroke-width="2.2" />
@@ -666,7 +660,6 @@
               </g>
             </g>
 
-            <!-- Fingre foldet ind om vingummien -->
             <path d="M132 79 C114 71 96 66 80 65 C69 64 65 73 72 81 C78 88 92 91 108 95 L135 106 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
             <ellipse cx="75" cy="73" rx="5.5" ry="3.6" transform="rotate(14 75 73)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
 
@@ -759,7 +752,7 @@
 
   <script>
     const GAME_ID = "fersken-tyven";
-    const IMG_CACHE_KEY = "saml_ft_img_urls_v3";
+    const IMG_CACHE_KEY = "saml_ft_img_urls_v4";
     const PHASES = ["sover", "traet", "forvirret", "sur"];
     const PHASE_LABELS = {
       sover: "SOVER",
@@ -778,16 +771,7 @@
 
     function loadCachedImageUrls() {
       const out = {};
-      try {
-        const raw = localStorage.getItem(IMG_CACHE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        if (parsed && typeof parsed === "object") {
-          PHASES.forEach((p) => {
-            if (isValidUrl(parsed[p])) out[p] = parsed[p];
-          });
-        }
-      } catch {}
-      ["saml_ft_img_urls_v2", "saml_ft_img_urls_v1"].forEach((k) => {
+      [IMG_CACHE_KEY, "saml_ft_img_urls_v3", "saml_ft_img_urls_v2", "saml_ft_img_urls_v1"].forEach((k) => {
         try {
           const raw = localStorage.getItem(k);
           const parsed = raw ? JSON.parse(raw) : {};
@@ -1057,6 +1041,7 @@
       lastTick: 0,
       rafId: 0,
       uploadPhase: "sover",
+      backupImages: {},
       currentUser: null,
       images: loadCachedImageUrls(),
       players: {},
@@ -1095,7 +1080,7 @@
       toastEl.textContent = text;
       toastEl.classList.add("is-visible");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toastEl.classList.remove("is-visible"), 1900);
+      showToast._t = setTimeout(() => toastEl.classList.remove("is-visible"), 2200);
     }
 
     function computePhase(alertVal) {
@@ -1144,7 +1129,7 @@
         const url = state.images && state.images[p];
         if (thumb) {
           if (isValidUrl(url)) {
-            thumb.src = url;
+            if (thumb.src !== url) thumb.src = url;
             thumb.style.opacity = "1";
           } else {
             thumb.removeAttribute("src");
@@ -1407,16 +1392,17 @@
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-          state.images[state.uploadPhase] = dataUrl;
-          saveCachedImageUrls(state.images);
+          const targetPhase = state.uploadPhase;
+          state.backupImages[targetPhase] = state.images[targetPhase];
+          state.images[targetPhase] = dataUrl;
           renderImageModal();
           renderScene();
-          showToast("Gemmer " + state.uploadPhase + "...");
+          showToast("Uploader " + targetPhase + " til skyen...");
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({
               type: "SAML_GAME_UPLOAD_IMAGE",
               gameId: GAME_ID,
-              phase: state.uploadPhase,
+              phase: targetPhase,
               dataUrl
             }, "*");
           }
@@ -1435,25 +1421,36 @@
         state.userColors = msg.userColors || {};
         const gd = msg.gamesData || {};
         const cloudImages = (gd.images && typeof gd.images === "object") ? gd.images : {};
-        const merged = { ...loadCachedImageUrls(), ...state.images };
+        const cached = loadCachedImageUrls();
+        const nextImages = {};
         let gotCloud = false;
+
         PHASES.forEach((p) => {
-          const candidate = cloudImages[p];
-          if (isRemoteUrl(candidate)) {
-            merged[p] = candidate;
+          const cloudUrl = cloudImages[p];
+          if (isRemoteUrl(cloudUrl)) {
+            nextImages[p] = cloudUrl;
             gotCloud = true;
-          } else if (isValidUrl(candidate) && !isRemoteUrl(merged[p])) {
-            merged[p] = candidate;
+          } else if (isValidUrl(cached[p]) && !isRemoteUrl(cached[p])) {
+            nextImages[p] = cached[p];
           }
         });
-        state.images = merged;
-        saveCachedImageUrls(merged);
+
+        state.images = nextImages;
+        saveCachedImageUrls(nextImages);
         if (gd.players && typeof gd.players === "object") state.players = { ...gd.players };
         renderScene();
         renderImageModal();
         renderBoards();
         if (gotCloud && sound.ctx) sound.uploadOk();
       } else if (msg.type === "SAML_GAME_ERROR") {
+        PHASES.forEach((p) => {
+          if (isValidUrl(state.backupImages[p])) {
+            state.images[p] = state.backupImages[p];
+          }
+        });
+        state.backupImages = {};
+        renderScene();
+        renderImageModal();
         showToast(msg.text || "Sky-fejl");
       }
     });
