@@ -349,8 +349,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 14px;
-      background: rgba(7, 9, 17, 0.86);
+      padding: 10px;
+      background: rgba(7, 9, 17, 0.84);
       backdrop-filter: blur(5px);
     }
 
@@ -361,13 +361,13 @@
     .card {
       position: relative;
       width: 100%;
-      max-width: 420px;
-      max-height: 92%;
+      max-width: 410px;
+      max-height: 98%;
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid rgba(0, 245, 212, 0.35);
-      border-radius: 16px;
-      padding: 16px;
+      border-radius: 14px;
+      padding: 13px 14px;
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
     }
 
@@ -376,42 +376,43 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .card-head-actions {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
     }
 
     .card h2 {
       margin: 0;
-      font-size: 1.12rem;
+      font-size: 1.08rem;
       font-weight: 900;
     }
 
     .card p {
-      margin: 0 0 12px;
-      font-size: 0.8rem;
+      margin: 0 0 10px;
+      font-size: 0.79rem;
       color: var(--muted);
-      line-height: 1.4;
+      line-height: 1.35;
     }
 
     .btn-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .btn {
       flex: 1;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid rgba(0, 245, 212, 0.45);
       background: rgba(0, 245, 212, 0.16);
       color: var(--neon-1);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 800;
       cursor: pointer;
     }
@@ -422,7 +423,23 @@
       color: var(--text);
     }
 
-    .mini-icon-btn,
+    .action-pill-btn {
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 245, 212, 0.42);
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--neon-1);
+      font-size: 0.75rem;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .action-pill-btn:active {
+      transform: scale(0.96);
+    }
+
     .close-btn {
       width: 30px;
       height: 30px;
@@ -438,26 +455,20 @@
       cursor: pointer;
     }
 
-    .mini-icon-btn {
-      border-color: rgba(0, 245, 212, 0.38);
-      background: rgba(0, 245, 212, 0.12);
-      color: var(--neon-1);
-    }
-
     .board-box {
       background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 10px 12px;
+      border-radius: 11px;
+      padding: 9px 11px;
     }
 
     .board-title {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 900;
       letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--neon-1);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .score-list {
@@ -565,24 +576,22 @@
 
       <div class="hud-actions">
         <button type="button" id="soundBtn" class="icon-btn" title="Slå lyd til/fra" onclick="toggleSound()">🔊</button>
-        <button type="button" class="icon-btn" title="Top 5" onclick="openBoardModal()">🏆</button>
-        <button type="button" class="icon-btn" title="Skift fase-billeder" onclick="openImagesModal()">+</button>
+        <button type="button" class="icon-btn" title="Topscore" onclick="openBoardModal()">🏆</button>
+        <button type="button" class="icon-btn" title="Skift billeder" onclick="openImagesModal()">+</button>
       </div>
     </header>
 
     <main id="stage" class="stage phase-sover">
       <img id="stageImg" class="stage-img" alt="Fersken-tyven scene" style="display:none;" />
       <div id="stagePlaceholder" class="stage-placeholder">
-        <div>Tryk <strong>+</strong> for at vælge de 4 fase-billeder</div>
+        <div>Tryk <strong>Skift billeder</strong> for at vælge de 4 fase-billeder</div>
         <div style="font-size:0.72rem;opacity:0.8;">Sover · Træt · Forvirret · Sur</div>
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
-      <!-- Perspektiv-hånd: samlet underarm, dyb håndflade, krøllede bagfingre og forreste pincet-greb -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
         <svg viewBox="0 0 340 196" width="320" height="184" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <!-- Realistisk varm hud-gradient med dyb skygge i kanterne -->
             <linearGradient id="armGrad" x1="215" y1="88" x2="340" y2="164" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#E7AC8A" />
               <stop offset="45%" stop-color="#D49270" />
@@ -618,15 +627,12 @@
             </filter>
           </defs>
 
-          <!-- Underarm + mørk hoodie-kant i baggrunden -->
           <path d="M242 92 C276 92 308 86 340 76 V186 C302 178 266 162 232 142 Z" fill="url(#armGrad)" />
           <path d="M286 78 C306 74 324 68 340 60 V192 C316 186 296 178 278 168 C288 140 292 108 286 78 Z" fill="url(#sleeveGrad)" />
           <path d="M286 78 C294 110 290 140 278 168" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
 
-          <!-- Blød kontakt-skygge under håndfladen -->
           <ellipse cx="176" cy="144" rx="76" ry="22" fill="#05070E" opacity="0.45" filter="url(#cavityShadow)" />
 
-          <!-- FERSKEN (ligger ind i grebet, så fingrene omslutter den) -->
           <g class="peach-loot">
             <path d="M98 72 C84 56 62 63 59 86 C56 110 74 132 98 134 C116 136 133 122 139 102 C145 81 128 63 111 66 C105 67 101 69 98 72 Z" fill="url(#peachBody)" />
             <path d="M99 73 C106 90 107 111 98 133" stroke="#9E2B44" stroke-opacity="0.34" stroke-width="2.6" stroke-linecap="round" />
@@ -634,43 +640,29 @@
             <ellipse cx="80" cy="86" rx="11" ry="18" transform="rotate(-22 80 86)" fill="#FFF4DF" opacity="0.34" />
           </g>
 
-          <!-- ÅBEN RÆKKE-HÅND (perspektiv: bageste fingre mørkere, tommel + pegefinger forrest) -->
           <g class="hand-pose-open">
-            <!-- Bageste krøllede fingre (lille- og ringfinger i dybde) -->
             <path d="M168 124 C144 136 118 144 96 141 C84 139 83 125 97 121 C118 115 142 110 165 106 Z" fill="url(#backFingerGrad)" />
             <path d="M174 111 C146 118 118 121 92 114 C81 111 84 97 99 96 C122 94 148 93 172 92 Z" fill="url(#backFingerGrad)" />
 
-            <!-- Samlet håndflade med naturlig mellemhånds-skygge -->
             <path d="M150 76 C176 62 214 66 242 86 C256 96 262 114 252 134 C236 154 202 158 170 146 C150 138 139 116 142 94 Z" fill="url(#palmGrad)" />
-            <!-- Håndlinjer / fold -->
             <path d="M178 96 C198 104 214 116 222 132" stroke="#8C4E38" stroke-opacity="0.32" stroke-width="2.4" stroke-linecap="round" />
             <path d="M196 86 C214 94 228 106 236 120" stroke="#8C4E38" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round" />
 
-            <!-- Langfinger (let tilbagetrukket) -->
             <path d="M164 82 C132 76 102 74 74 75 C60 76 58 91 73 96 C100 104 130 105 160 103 Z" fill="url(#frontFingerGrad)" />
             <path d="M116 80 C119 87 118 94 114 99" stroke="#9B5942" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round" />
 
-            <!-- Pegefinger i forgrunden -->
             <path d="M174 68 C142 56 112 49 84 47 C70 46 66 61 80 68 C106 79 135 84 166 87 Z" fill="url(#frontFingerGrad)" />
             <ellipse cx="81" cy="57" rx="8" ry="5" transform="rotate(18 81 57)" fill="#FFEAD8" opacity="0.55" />
 
-            <!-- Tommelfinger i forgrunden (rækker ind nedefra) -->
             <path d="M178 130 C150 144 126 154 104 156 C90 157 88 144 102 136 C124 125 148 117 174 112 Z" fill="url(#frontFingerGrad)" />
             <ellipse cx="103" cy="146" rx="8" ry="4.5" transform="rotate(-18 103 146)" fill="#FFEAD8" opacity="0.5" />
           </g>
 
-          <!-- LUKKET GREB OM FERSKENEN -->
           <g class="hand-pose-grab">
             <path d="M152 78 C178 64 214 68 242 88 C256 98 262 115 252 134 C236 154 202 158 170 146 C150 138 140 116 144 96 Z" fill="url(#palmGrad)" />
-
-            <!-- Bagfingre krummet ind bag ferskenen -->
             <path d="M166 118 C140 124 118 122 104 114 C94 108 99 95 114 96 C132 97 149 99 167 99 Z" fill="url(#backFingerGrad)" />
-
-            <!-- Pegefinger krummet over toppen af ferskenen -->
             <path d="M172 72 C144 61 117 59 95 66 C83 70 86 84 101 85 C122 86 144 87 166 90 Z" fill="url(#frontFingerGrad)" />
             <ellipse cx="97" cy="75" rx="7" ry="4.2" transform="rotate(8 97 75)" fill="#FFEAD8" opacity="0.5" />
-
-            <!-- Tommelfinger krummet under ferskenen -->
             <path d="M178 128 C150 137 125 138 104 131 C92 127 95 114 110 114 C130 115 150 114 174 110 Z" fill="url(#frontFingerGrad)" />
             <ellipse cx="107" cy="123" rx="7" ry="4" transform="rotate(-10 107 123)" fill="#FFEAD8" opacity="0.45" />
           </g>
@@ -685,7 +677,7 @@
         <div class="card-head">
           <h2 id="overlayTitle">Fersken-tyven</h2>
           <div class="card-head-actions">
-            <button type="button" class="mini-icon-btn" title="Skift fase-billeder" onclick="openImagesModal()">+</button>
+            <button type="button" class="action-pill-btn" onclick="openImagesModal()">Skift billeder</button>
           </div>
         </div>
         <p id="overlayDesc">Hold nede for at tage slik ét ad gangen. Hurtige nap bygger combo – slip og vent, før hun vågner!</p>
@@ -695,7 +687,7 @@
         </div>
 
         <div class="board-box">
-          <div class="board-title">Top 5</div>
+          <div id="top5Title" class="board-title">Topscore</div>
           <div id="top5List" class="score-list"></div>
         </div>
       </div>
@@ -704,7 +696,7 @@
     <section id="boardOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>Top 5</h2>
+          <h2 id="modalBoardTitle">Topscore</h2>
           <button type="button" class="close-btn" onclick="closeBoardModal()">✕</button>
         </div>
         <div class="board-box">
@@ -716,7 +708,7 @@
     <section id="imagesOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>Fase-billeder</h2>
+          <h2>Skift billeder</h2>
           <button type="button" class="close-btn" onclick="closeImagesModal()">✕</button>
         </div>
         <p>Vælg et billede til hver fase. Det gemmes i skyen til alle på SAML.</p>
@@ -1066,6 +1058,8 @@
     const gameOverlayEl = document.getElementById("gameOverlay");
     const overlayTitleEl = document.getElementById("overlayTitle");
     const overlayDescEl = document.getElementById("overlayDesc");
+    const top5TitleEl = document.getElementById("top5Title");
+    const modalBoardTitleEl = document.getElementById("modalBoardTitle");
     const boardOverlayEl = document.getElementById("boardOverlay");
     const imagesOverlayEl = document.getElementById("imagesOverlay");
     const fileInputEl = document.getElementById("fileInput");
@@ -1145,39 +1139,37 @@
       });
     }
 
-    function buildTop5() {
+    function buildPlayerLeaderboard() {
       const rawPlayers = state.players && typeof state.players === "object" ? state.players : {};
-      const entries = Object.entries(rawPlayers);
-      const playersList = [];
-      for (let i = 0; i < 4; i++) {
-        const found = entries[i];
-        if (found) {
-          const [key, info] = found;
-          const scores = Array.isArray(info && info.scores)
-            ? info.scores.map((n) => Number(n) || 0).filter((n) => n > 0).sort((a, b) => b - a).slice(0, 2)
-            : [];
-          playersList.push({
-            key,
-            name: (info && info.name) || key || "Spiller " + (i + 1),
-            color: (info && info.color) || "#7dd3fc",
-            scores
-          });
-        } else {
-          playersList.push({ key: "slot-" + (i + 1), name: "Spiller " + (i + 1), color: "#aab6d6", scores: [] });
-        }
-      }
-      const allScores = [];
-      playersList.forEach((p) => {
-        p.scores.slice(0, 2).forEach((sc) => allScores.push({ name: p.name, color: p.color, score: sc }));
+      const rows = [];
+
+      Object.entries(rawPlayers).forEach(([key, info]) => {
+        if (!info || typeof info !== "object") return;
+        const scores = Array.isArray(info.scores)
+          ? info.scores.map((n) => Number(n) || 0).filter((n) => n > 0)
+          : [];
+        if (!scores.length) return;
+        const best = Math.max(...scores);
+        rows.push({
+          key,
+          name: info.name || state.userNames[key] || key || "Spiller",
+          color: info.color || state.userColors[key] || "#7dd3fc",
+          score: best
+        });
       });
-      allScores.sort((a, b) => b.score - a.score);
-      return allScores.slice(0, 5);
+
+      rows.sort((a, b) => b.score - a.score);
+      return rows;
     }
 
     function renderBoards() {
-      const top5 = buildTop5();
-      const top5Html = top5.length
-        ? top5.map((row, idx) => `
+      const rows = buildPlayerLeaderboard();
+      const titleText = rows.length > 0 ? "Topscore (" + rows.length + ")" : "Topscore";
+      if (top5TitleEl) top5TitleEl.textContent = titleText;
+      if (modalBoardTitleEl) modalBoardTitleEl.textContent = titleText;
+
+      const boardHtml = rows.length
+        ? rows.map((row, idx) => `
             <div class="score-row">
               <span class="score-left">
                 <span>#${idx + 1}</span>
@@ -1188,9 +1180,10 @@
             </div>
           `).join("")
         : `<div class="score-row"><span style="color:var(--muted);">Ingen scores endnu</span><span class="score-val">0</span></div>`;
+
       ["top5List", "modalTop5List"].forEach((id) => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = top5Html;
+        if (el) el.innerHTML = boardHtml;
       });
     }
 
