@@ -257,7 +257,7 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Mere afrundet, naturlig SVG-hånd uden fersken */
+    /* Afrundet, ren hånd uden fersken */
     .thief-hand-wrap {
       position: absolute;
       right: -245px;
@@ -570,22 +570,16 @@
             </linearGradient>
           </defs>
 
-          <!-- Bageste fingre (blød silhuet) -->
           <rect x="34" y="76" width="98" height="19" rx="9.5" fill="#bc7954" />
           <rect x="20" y="61" width="118" height="21" rx="10.5" fill="#d99d77" />
           <rect x="28" y="45" width="110" height="20" rx="10" fill="#e6b08a" />
 
-          <!-- Håndflade / håndryg -->
           <path d="M114 38 C134 34, 158 38, 174 48 L174 96 C154 103, 128 102, 108 92 C98 86, 97 46, 114 38 Z" fill="url(#palmGrad)" />
-
-          <!-- Tommelfinger -->
           <path d="M148 44 C126 30, 98 29, 76 41 C69 45, 73 55, 83 53 C102 49, 122 53, 140 65 Z" fill="#f3c4a3" />
 
-          <!-- Blød lyskant på fingerspidser -->
           <ellipse cx="29" cy="71" rx="4" ry="6" fill="#ffe9da" opacity="0.55" />
           <ellipse cx="36" cy="55" rx="3.8" ry="5.5" fill="#ffe9da" opacity="0.55" />
 
-          <!-- Ærme + neon-manchet -->
           <path d="M168 34 L260 20 L260 106 L168 94 Z" fill="url(#sleeveGrad)" />
           <rect x="165" y="33" width="9" height="62" rx="4.5" fill="#00f5d4" opacity="0.9" />
         </svg>
@@ -669,7 +663,7 @@
 
   <script>
     const GAME_ID = "fersken-tyven";
-    const IMG_CACHE_KEY = "saml_ft_img_urls_v2";
+    const IMG_CACHE_KEY = "saml_ft_img_urls_v3";
     const PHASES = ["sover", "traet", "forvirret", "sur"];
     const PHASE_LABELS = {
       sover: "SOVER",
@@ -682,29 +676,41 @@
       return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
     }
 
+    function isRemoteUrl(val) {
+      return typeof val === "string" && /^https?:\/\//i.test(val);
+    }
+
     function loadCachedImageUrls() {
+      const out = {};
       try {
         const raw = localStorage.getItem(IMG_CACHE_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
-        const out = {};
         if (parsed && typeof parsed === "object") {
           PHASES.forEach((p) => {
-            if (typeof parsed[p] === "string" && /^https?:\/\//i.test(parsed[p])) {
-              out[p] = parsed[p];
-            }
+            if (isValidUrl(parsed[p])) out[p] = parsed[p];
           });
         }
-        return out;
-      } catch {
-        return {};
-      }
+      } catch {}
+      // Bagudkompatibilitet med v2/v1 nøgler
+      ["saml_ft_img_urls_v2", "saml_ft_img_urls_v1"].forEach((k) => {
+        try {
+          const raw = localStorage.getItem(k);
+          const parsed = raw ? JSON.parse(raw) : {};
+          if (parsed && typeof parsed === "object") {
+            PHASES.forEach((p) => {
+              if (!out[p] && isValidUrl(parsed[p])) out[p] = parsed[p];
+            });
+          }
+        } catch {}
+      });
+      return out;
     }
 
     function saveCachedImageUrls(urls) {
       try {
         const clean = {};
         PHASES.forEach((p) => {
-          if (typeof urls[p] === "string" && /^https?:\/\//i.test(urls[p])) {
+          if (isValidUrl(urls[p])) {
             clean[p] = urls[p];
           }
         });
@@ -1049,7 +1055,7 @@
           }
         }
         if (status) {
-          status.textContent = isValidUrl(url) ? "Gemt" : "Mangler";
+          status.textContent = isRemoteUrl(url) ? "Sky" : (isValidUrl(url) ? "Lokal" : "Mangler");
           status.style.color = isValidUrl(url) ? "var(--good)" : "var(--muted)";
         }
       });
@@ -1221,7 +1227,6 @@
           sound.warn(state.alert);
         }
       } else {
-        // Hurtigt tilbagefald til SOVER med kun et ultrakort efterglød
         if (state.afterglowTimer > 0) {
           state.afterglowTimer = Math.max(0, state.afterglowTimer - dt);
           state.alert = Math.min(100, state.alert + dt * state.afterglowStrength);
@@ -1319,19 +1324,20 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxSide = 1024;
+          const maxSide = 900;
           const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(img.width * scale));
           canvas.height = Math.max(1, Math.round(img.height * scale));
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
 
           state.images[state.uploadPhase] = dataUrl;
+          saveCachedImageUrls(state.images);
           renderImageModal();
           renderScene();
-          showToast("Uploader " + state.uploadPhase + "...");
+          showToast("Gemmer " + state.uploadPhase + "...");
 
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({
@@ -1359,19 +1365,26 @@
         const cloudImages = (gd.images && typeof gd.images === "object") ? gd.images : {};
 
         const merged = { ...loadCachedImageUrls(), ...state.images };
+        let gotCloud = false;
         PHASES.forEach((p) => {
-          if (isValidUrl(cloudImages[p])) {
-            merged[p] = cloudImages[p];
+          const candidate = cloudImages[p];
+          if (isRemoteUrl(candidate)) {
+            merged[p] = candidate;
+            gotCloud = true;
+          } else if (isValidUrl(candidate) && !isRemoteUrl(merged[p])) {
+            merged[p] = candidate;
           }
         });
         state.images = merged;
         saveCachedImageUrls(merged);
 
-        state.players = { ...(gd.players || {}) };
+        if (gd.players && typeof gd.players === "object") {
+          state.players = { ...gd.players };
+        }
         renderScene();
         renderImageModal();
         renderBoards();
-        if (Object.keys(cloudImages).length > 0 && sound.ctx) {
+        if (gotCloud && sound.ctx) {
           sound.uploadOk();
         }
       } else if (msg.type === "SAML_GAME_ERROR") {
