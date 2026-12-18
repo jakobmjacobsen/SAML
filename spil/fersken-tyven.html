@@ -257,31 +257,41 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Pæn anatomisk SVG-hånd uden fersken */
+    /* Mere afrundet, naturlig SVG-hånd uden fersken */
     .thief-hand-wrap {
       position: absolute;
-      right: -210px;
+      right: -245px;
       bottom: 6%;
-      width: 245px;
-      height: 124px;
+      width: 248px;
+      height: 122px;
       z-index: 14;
       pointer-events: none;
-      transform: translateX(0) rotate(5deg);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.72));
+      transform: translateX(0) rotate(4deg);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
     }
 
     .thief-hand-wrap.is-stealing {
-      transform: translateX(-166px) rotate(-3deg);
+      transform: translateX(-168px) rotate(-2deg);
+      animation: handPick 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
     }
 
-    .thief-hand-wrap.is-danger svg {
-      animation: handTremor 0.13s ease-in-out infinite alternate;
+    .thief-hand-wrap.is-danger.is-stealing {
+      animation: handPickFast 0.27s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
     }
 
-    @keyframes handTremor {
-      from { transform: translateY(0px) rotate(-1.5deg); }
-      to { transform: translateY(-3px) rotate(1.5deg); }
+    @keyframes handPick {
+      0%   { transform: translateX(-146px) translateY(3px) rotate(1deg); }
+      45%  { transform: translateX(-196px) translateY(-4px) rotate(-4deg); }
+      72%  { transform: translateX(-154px) translateY(2px) rotate(0deg); }
+      100% { transform: translateX(-146px) translateY(3px) rotate(1deg); }
+    }
+
+    @keyframes handPickFast {
+      0%   { transform: translateX(-148px) translateY(4px) rotate(2deg); }
+      45%  { transform: translateX(-200px) translateY(-5px) rotate(-5deg); }
+      72%  { transform: translateX(-156px) translateY(2px) rotate(0deg); }
+      100% { transform: translateX(-148px) translateY(4px) rotate(2deg); }
     }
 
     .toast {
@@ -544,43 +554,40 @@
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
-      <!-- Pæn, naturlig hånd uden fersken -->
+      <!-- Afrundet, ren hånd uden fersken -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
-        <svg viewBox="0 0 250 128" width="250" height="128" fill="none">
+        <svg viewBox="0 0 260 124" width="260" height="124" fill="none">
           <defs>
-            <linearGradient id="handSkin" x1="150" y1="22" x2="26" y2="104" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#ffd8be" />
-              <stop offset="48%" stop-color="#efba94" />
-              <stop offset="100%" stop-color="#cf8b65" />
-            </linearGradient>
-            <linearGradient id="fingerShade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ffe3ce" />
-              <stop offset="100%" stop-color="#d7946d" />
-            </linearGradient>
-            <linearGradient id="sleeveDark" x1="250" y1="64" x2="132" y2="64" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#111629" />
-              <stop offset="75%" stop-color="#222a47" />
-              <stop offset="100%" stop-color="#313c64" />
+            <radialGradient id="palmGrad" cx="42%" cy="52%" r="62%">
+              <stop offset="0%" stop-color="#ffe5d2" />
+              <stop offset="55%" stop-color="#e8b28c" />
+              <stop offset="100%" stop-color="#c4815b" />
+            </radialGradient>
+            <linearGradient id="sleeveGrad" x1="260" y1="62" x2="152" y2="62" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0d1222" />
+              <stop offset="70%" stop-color="#1b233c" />
+              <stop offset="100%" stop-color="#2c375c" />
             </linearGradient>
           </defs>
 
-          <path d="M122 86 C96 92, 68 95, 42 93 C34 92, 32 82, 41 80 C68 78, 95 76, 120 73 Z" fill="#c7825d" />
-          <path d="M142 36 C116 30, 86 33, 62 42 C48 48, 43 66, 51 82 C61 98, 98 102, 144 92 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.4" />
-          <path d="M124 44 C102 26, 75 24, 54 36 C47 40, 50 51, 59 50 C76 47, 96 51, 114 63 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
-          <path d="M74 44 C52 43, 30 46, 15 51 C7 54, 9 65, 19 65 C36 65, 56 63, 76 61 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
-          <path d="M78 60 C52 60, 26 63, 9 69 C2 72, 5 83, 15 82 C35 81, 57 78, 79 75 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.2" />
-          <path d="M84 74 C60 76, 37 79, 22 84 C15 87, 18 96, 27 95 C46 93, 66 90, 86 87 Z" fill="#df9c76" stroke="#b6724f" stroke-width="1.2" />
+          <!-- Bageste fingre (blød silhuet) -->
+          <rect x="34" y="76" width="98" height="19" rx="9.5" fill="#bc7954" />
+          <rect x="20" y="61" width="118" height="21" rx="10.5" fill="#d99d77" />
+          <rect x="28" y="45" width="110" height="20" rx="10" fill="#e6b08a" />
 
-          <path d="M86 52 C92 52, 97 53, 102 55" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
-          <path d="M89 68 C95 68, 101 69, 106 71" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
-          <path d="M92 82 C97 82, 102 83, 107 84" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+          <!-- Håndflade / håndryg -->
+          <path d="M114 38 C134 34, 158 38, 174 48 L174 96 C154 103, 128 102, 108 92 C98 86, 97 46, 114 38 Z" fill="url(#palmGrad)" />
 
-          <ellipse cx="21" cy="57" rx="5" ry="3" transform="rotate(-10 21 57)" fill="#ffe9dc" opacity="0.7" />
-          <ellipse cx="16" cy="75" rx="5.5" ry="3.2" transform="rotate(-10 16 75)" fill="#ffe9dc" opacity="0.7" />
-          <ellipse cx="28" cy="89" rx="5" ry="2.8" transform="rotate(-10 28 89)" fill="#ffe9dc" opacity="0.65" />
+          <!-- Tommelfinger -->
+          <path d="M148 44 C126 30, 98 29, 76 41 C69 45, 73 55, 83 53 C102 49, 122 53, 140 65 Z" fill="#f3c4a3" />
 
-          <path d="M134 32 L250 16 L250 112 L134 96 Z" fill="url(#sleeveDark)" />
-          <path d="M136 32 L144 96" stroke="#00f5d4" stroke-width="4" stroke-linecap="round" opacity="0.88" />
+          <!-- Blød lyskant på fingerspidser -->
+          <ellipse cx="29" cy="71" rx="4" ry="6" fill="#ffe9da" opacity="0.55" />
+          <ellipse cx="36" cy="55" rx="3.8" ry="5.5" fill="#ffe9da" opacity="0.55" />
+
+          <!-- Ærme + neon-manchet -->
+          <path d="M168 34 L260 20 L260 106 L168 94 Z" fill="url(#sleeveGrad)" />
+          <rect x="165" y="33" width="9" height="62" rx="4.5" fill="#00f5d4" opacity="0.9" />
         </svg>
       </div>
 
@@ -705,7 +712,7 @@
       } catch {}
     }
 
-    /* Lagdelt Web Audio lydmotor: støjbuffer, filtre, delay-ekko og puls */
+    /* Lagdelt Web Audio lydmotor */
     const sound = {
       enabled: true,
       ctx: null,
@@ -732,7 +739,6 @@
           const master = ctx.createGain();
           master.gain.value = 0.88;
 
-          // Blødt stereo-lignende delay-ekko til klokker og stingers
           const delay = ctx.createDelay(0.6);
           delay.delayTime.value = 0.14;
           const fb = ctx.createGain();
@@ -753,7 +759,6 @@
           comp.connect(master);
           master.connect(ctx.destination);
 
-          // 2 sekunders hvid/blød støjbuffer
           const len = ctx.sampleRate * 2;
           const buf = ctx.createBuffer(1, len, ctx.sampleRate);
           const data = buf.getChannelData(0);
@@ -831,31 +836,33 @@
       },
 
       reach() {
-        // Blød "swish + puslen" når hånden glider ind
-        this.noiseBurst(0.18, 1200, 0.9, 0.24, "bandpass", false);
+        this.noiseBurst(0.16, 1250, 0.9, 0.24, "bandpass", false);
+      },
+
+      pickPop() {
         const ctx = this.ensure();
         if (!ctx) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.07);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.12, now + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        g.gain.linearRampToValueAtTime(0.14, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
         osc.connect(g);
         g.connect(this.bus);
         osc.start(now);
-        osc.stop(now + 0.18);
+        osc.stop(now + 0.11);
       },
 
       rustle(alertPct) {
         const now = performance.now();
-        if (now - this.lastRustleAt < 210) return;
+        if (now - this.lastRustleAt < 240) return;
         this.lastRustleAt = now;
-        const f = 900 + (alertPct / 100) * 1400;
-        this.noiseBurst(0.11, f, 1.8, 0.11, "bandpass", false);
+        const f = 950 + (alertPct / 100) * 1300;
+        this.noiseBurst(0.09, f, 1.8, 0.09, "bandpass", false);
       },
 
       combo(streak) {
@@ -876,7 +883,6 @@
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // Dæmpet heartbeat/thump + filtreret knurren (ingen rå firkant-bip)
         const sub = ctx.createOscillator();
         const subGain = ctx.createGain();
         sub.type = "sine";
@@ -898,7 +904,6 @@
         if (!ctx) return;
         const t = ctx.currentTime;
 
-        // Kort "stinger" med filtreret støj + to detunede faldende stemmer
         this.noiseBurst(0.34, 1600, 0.85, 0.36, "bandpass", true);
         [195, 201].forEach((freq) => {
           const osc = ctx.createOscillator();
@@ -935,6 +940,7 @@
       combo: 0,
       multiplier: 1,
       holdGainStreak: 0,
+      pickTimer: 0,
       alert: 0,
       moodRate: 24,
       moodTimer: 0,
@@ -1132,6 +1138,7 @@
       state.combo = 0;
       state.multiplier = 1;
       state.holdGainStreak = 0;
+      state.pickTimer = 0;
       state.alert = 0;
       state.surgeTimer = 0;
       state.surgeStrength = 0;
@@ -1202,22 +1209,29 @@
         const dangerBonus = state.alert >= 70 ? 1.55 : 1.0;
         state.scoreExact += dt * 7.5 * state.multiplier * dangerBonus;
 
+        const pickInterval = state.alert >= 68 ? 0.27 : 0.44;
+        state.pickTimer += dt;
+        if (state.pickTimer >= pickInterval) {
+          state.pickTimer -= pickInterval;
+          sound.pickPop();
+        }
+
         sound.rustle(state.alert);
         if (state.alert >= 65) {
           sound.warn(state.alert);
         }
       } else {
+        // Hurtigt tilbagefald til SOVER med kun et ultrakort efterglød
         if (state.afterglowTimer > 0) {
           state.afterglowTimer = Math.max(0, state.afterglowTimer - dt);
           state.alert = Math.min(100, state.alert + dt * state.afterglowStrength);
         } else if (state.coolPauseTimer > 0) {
           state.coolPauseTimer = Math.max(0, state.coolPauseTimer - dt);
         } else {
-          if (Math.random() < dt * 1.4) {
-            state.coolPauseTimer = 0.18 + Math.random() * 0.35;
+          if (Math.random() < dt * 0.65) {
+            state.coolPauseTimer = 0.06 + Math.random() * 0.09;
           }
-          const coolFactor = state.alert >= 68 ? 0.55 : 1.0;
-          const coolRate = (8 + Math.random() * 14) * coolFactor;
+          const coolRate = 36 + Math.random() * 20;
           state.alert = Math.max(0, state.alert - dt * coolRate);
         }
       }
@@ -1242,6 +1256,7 @@
       ev.preventDefault();
       state.holding = true;
       state.holdGainStreak = 0;
+      state.pickTimer = 0.35;
       state.afterglowTimer = 0;
       sound.reach();
       renderScene();
@@ -1252,9 +1267,9 @@
         if (!state.running || !state.holding) return;
         state.holding = false;
 
-        if (state.alert >= 62 && state.alert < 100 && Math.random() < 0.65) {
-          state.afterglowTimer = 0.25 + Math.random() * 0.35;
-          state.afterglowStrength = 10 + Math.random() * 18;
+        if (state.alert >= 65 && state.alert < 100 && Math.random() < 0.35) {
+          state.afterglowTimer = 0.09 + Math.random() * 0.11;
+          state.afterglowStrength = 8 + Math.random() * 10;
         }
 
         if (state.alert >= 65 && state.alert < 100 && state.holdGainStreak >= 0.35) {
