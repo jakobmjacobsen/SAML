@@ -259,61 +259,63 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Detaljeret børnehånd med åben/lukket greb og sukkerdrysset vingummi-fersken */
+    /* Perspektiv-hånd der rækker ind fra højre med rigtig dybde og greb */
     .thief-hand-wrap {
       position: absolute;
-      right: -305px;
-      bottom: 3%;
-      width: 310px;
-      height: 170px;
+      right: -310px;
+      bottom: 2%;
+      width: 320px;
+      height: 184px;
       z-index: 14;
       pointer-events: none;
-      transform: translateX(0) rotate(4deg);
-      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.66));
+      transform: translateX(0) rotate(5deg);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.72));
     }
 
     .thief-hand-wrap.is-stealing {
-      transform: translateX(-215px) rotate(-2deg);
-      animation: handPick 1.8s cubic-bezier(0.42, 0, 0.25, 1) infinite;
+      transform: translateX(-224px) rotate(-2deg);
+      animation: handReach 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     }
 
     .thief-hand-wrap.is-danger.is-stealing {
-      animation: handPick 1.8s cubic-bezier(0.42, 0, 0.25, 1) infinite;
-      filter: drop-shadow(0 0 13px rgba(255, 154, 91, 0.42)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.66));
+      animation: handReach 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      filter: drop-shadow(0 0 14px rgba(255, 92, 119, 0.38)) drop-shadow(0 18px 28px rgba(0, 0, 0, 0.72));
     }
 
-    .open-hand { opacity: 1; }
-    .closed-hand { opacity: 0; }
-    .stolen-candy { opacity: 0; transform-origin: 96px 92px; }
-    .thief-hand-wrap.is-stealing .open-hand {
-      animation: handOpenPose 1.8s linear infinite;
+    .hand-pose-open { opacity: 1; }
+    .hand-pose-grab { opacity: 0; }
+    .peach-loot { opacity: 0; transform-origin: 95px 96px; }
+
+    .thief-hand-wrap.is-stealing .hand-pose-open {
+      animation: poseOpen 1.8s linear infinite;
     }
-    .thief-hand-wrap.is-stealing .closed-hand {
-      animation: handClosedPose 1.8s linear infinite;
+    .thief-hand-wrap.is-stealing .hand-pose-grab {
+      animation: poseGrab 1.8s linear infinite;
     }
-    .thief-hand-wrap.is-stealing .stolen-candy {
-      animation: candyPickup 1.8s linear infinite;
+    .thief-hand-wrap.is-stealing .peach-loot {
+      animation: lootPop 1.8s linear infinite;
     }
-    @keyframes handOpenPose {
+
+    @keyframes poseOpen {
       0%, 42% { opacity: 1; }
       49%, 100% { opacity: 0; }
     }
-    @keyframes handClosedPose {
+    @keyframes poseGrab {
       0%, 43% { opacity: 0; }
       50%, 100% { opacity: 1; }
     }
-    @keyframes candyPickup {
-      0%, 48% { opacity: 0; transform: scale(0.68); }
-      56% { opacity: 1; transform: scale(1.08); }
-      72%, 100% { opacity: 1; transform: scale(1); }
+    @keyframes lootPop {
+      0%, 47% { opacity: 0; transform: scale(0.76) translateX(6px); }
+      56% { opacity: 1; transform: scale(1.06) translateX(-2px); }
+      74%, 100% { opacity: 1; transform: scale(1) translateX(0); }
     }
 
-    @keyframes handPick {
-      0%   { transform: translateX(-182px) translateY(4px) rotate(1.5deg); }
-      42%  { transform: translateX(-246px) translateY(-6px) rotate(-3deg); }
-      55%  { transform: translateX(-248px) translateY(-8px) rotate(-3deg); }
-      100% { transform: translateX(-182px) translateY(4px) rotate(1.5deg); }
+    @keyframes handReach {
+      0%   { transform: translateX(-186px) translateY(6px) rotate(2deg); }
+      42%  { transform: translateX(-256px) translateY(-5px) rotate(-3deg); }
+      56%  { transform: translateX(-250px) translateY(-7px) rotate(-2deg); }
+      100% { transform: translateX(-186px) translateY(6px) rotate(2deg); }
     }
 
     .toast {
@@ -576,96 +578,101 @@
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
+      <!-- Perspektiv-hånd: samlet underarm, dyb håndflade, krøllede bagfingre og forreste pincet-greb -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
-        <svg viewBox="0 0 320 176" width="310" height="170" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 340 196" width="320" height="184" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <radialGradient id="palmShade" cx="38%" cy="46%" r="65%">
-              <stop offset="0%" stop-color="#FFF2E6" />
-              <stop offset="52%" stop-color="#F5C4A3" />
-              <stop offset="100%" stop-color="#CE896B" />
+            <!-- Realistisk varm hud-gradient med dyb skygge i kanterne -->
+            <linearGradient id="armGrad" x1="215" y1="88" x2="340" y2="164" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#E7AC8A" />
+              <stop offset="45%" stop-color="#D49270" />
+              <stop offset="100%" stop-color="#9A5B43" />
+            </linearGradient>
+            <radialGradient id="palmGrad" cx="46%" cy="42%" r="64%">
+              <stop offset="0%" stop-color="#FFE4CE" />
+              <stop offset="56%" stop-color="#E5A785" />
+              <stop offset="100%" stop-color="#A6644A" />
             </radialGradient>
-            <linearGradient id="digitGrad" x1="55" y1="40" x2="175" y2="136" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFF7EE" />
-              <stop offset="50%" stop-color="#FAD3B8" />
-              <stop offset="100%" stop-color="#D79475" />
+            <linearGradient id="frontFingerGrad" x1="58" y1="54" x2="188" y2="128" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFF0E2" />
+              <stop offset="55%" stop-color="#E8AA88" />
+              <stop offset="100%" stop-color="#B06C50" />
             </linearGradient>
-            <linearGradient id="cuffGrad" x1="230" y1="54" x2="320" y2="152" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#8F79FF" />
-              <stop offset="55%" stop-color="#6149DC" />
-              <stop offset="100%" stop-color="#352580" />
+            <linearGradient id="backFingerGrad" x1="92" y1="64" x2="195" y2="132" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#C88464" />
+              <stop offset="100%" stop-color="#7B4331" />
             </linearGradient>
-            <linearGradient id="gummyGrad" x1="65" y1="42" x2="136" y2="128" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FFE6B8" />
-              <stop offset="35%" stop-color="#FFAE8D" />
-              <stop offset="72%" stop-color="#F27285" />
-              <stop offset="100%" stop-color="#C94568" />
+            <linearGradient id="sleeveGrad" x1="268" y1="62" x2="340" y2="182" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#222944" />
+              <stop offset="65%" stop-color="#13182A" />
+              <stop offset="100%" stop-color="#090C16" />
             </linearGradient>
-            <filter id="softShadow" x="35" y="25" width="145" height="135" filterUnits="userSpaceOnUse">
-              <feGaussianBlur stdDeviation="5.5" />
+            <radialGradient id="peachBody" cx="36%" cy="32%" r="72%">
+              <stop offset="0%" stop-color="#FFE0A3" />
+              <stop offset="42%" stop-color="#FF9E7A" />
+              <stop offset="82%" stop-color="#EB5D68" />
+              <stop offset="100%" stop-color="#B3324D" />
+            </radialGradient>
+            <filter id="cavityShadow" x="0" y="0" width="340" height="196" filterUnits="userSpaceOnUse">
+              <feGaussianBlur stdDeviation="5" />
             </filter>
           </defs>
 
-          <path d="M234 62 C264 53 292 49 320 49 V150 C288 146 258 136 226 121 Z" fill="url(#cuffGrad)" />
-          <path d="M238 68 C266 61 293 58 320 58" stroke="#C5B9FF" stroke-opacity=".45" stroke-width="2.5" stroke-linecap="round" />
-          <path d="M242 87 C269 81 294 79 320 79" stroke="#221656" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" />
-          <path d="M240 107 C267 103 293 102 320 102" stroke="#221656" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" />
-          <path d="M222 61 L243 66 L229 129 L209 122 Z" fill="#E8B99B" stroke="#C27F63" stroke-width="1.5" />
-          <path d="M227 76 C233 88 232 104 224 117" stroke="#B67256" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" />
+          <!-- Underarm + mørk hoodie-kant i baggrunden -->
+          <path d="M242 92 C276 92 308 86 340 76 V186 C302 178 266 162 232 142 Z" fill="url(#armGrad)" />
+          <path d="M286 78 C306 74 324 68 340 60 V192 C316 186 296 178 278 168 C288 140 292 108 286 78 Z" fill="url(#sleeveGrad)" />
+          <path d="M286 78 C294 110 290 140 278 168" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
 
-          <g class="open-hand">
-            <path d="M126 71 C138 50 165 45 190 52 C210 58 223 74 224 95 L221 118 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
-            <path d="M142 74 C158 63 181 64 198 76" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
-            <path d="M148 92 C164 85 182 87 195 96" stroke="#C8876B" stroke-opacity=".32" stroke-width="2" stroke-linecap="round" />
-            <path d="M153 108 C168 103 183 105 194 112" stroke="#C8876B" stroke-opacity=".28" stroke-width="2" stroke-linecap="round" />
+          <!-- Blød kontakt-skygge under håndfladen -->
+          <ellipse cx="176" cy="144" rx="76" ry="22" fill="#05070E" opacity="0.45" filter="url(#cavityShadow)" />
 
-            <path d="M174 63 C190 48 212 50 223 64 C232 76 224 89 208 92 L176 89 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <path d="M189 62 C198 56 208 58 213 65" stroke="#FFFFFF" stroke-opacity=".65" stroke-width="3" stroke-linecap="round" />
-            <ellipse cx="215" cy="70" rx="6" ry="4.5" transform="rotate(26 215 70)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
-
-            <path d="M132 73 C112 63 92 54 74 48 C62 44 54 53 58 63 C62 72 75 78 91 84 L128 97 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <path d="M98 72 C102 77 101 83 96 87" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
-            <ellipse cx="66" cy="56" rx="6.5" ry="4.2" transform="rotate(20 66 56)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
-
-            <path d="M125 89 C103 83 82 79 63 77 C50 76 46 86 53 95 C60 103 75 106 92 109 L127 115 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <path d="M93 93 C97 99 96 105 91 109" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
-            <ellipse cx="58" cy="86" rx="6.5" ry="4.3" transform="rotate(10 58 86)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
-
-            <path d="M127 107 C107 107 88 110 71 116 C59 120 59 131 69 135 C79 138 94 133 110 128 L138 125 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <path d="M101 114 C104 120 103 125 99 129" stroke="#C78468" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round" />
-            <ellipse cx="68" cy="125" rx="6" ry="4" transform="rotate(-14 68 125)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
-
-            <path d="M140 122 C125 127 111 134 99 142 C90 148 94 157 105 156 C116 155 128 147 139 140 L155 134 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <ellipse cx="103" cy="147" rx="5.2" ry="3.5" transform="rotate(-28 103 147)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
+          <!-- FERSKEN (ligger ind i grebet, så fingrene omslutter den) -->
+          <g class="peach-loot">
+            <path d="M98 72 C84 56 62 63 59 86 C56 110 74 132 98 134 C116 136 133 122 139 102 C145 81 128 63 111 66 C105 67 101 69 98 72 Z" fill="url(#peachBody)" />
+            <path d="M99 73 C106 90 107 111 98 133" stroke="#9E2B44" stroke-opacity="0.34" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M99 72 C98 60 106 49 119 48 C119 59 113 68 103 74" fill="#5D9B52" />
+            <ellipse cx="80" cy="86" rx="11" ry="18" transform="rotate(-22 80 86)" fill="#FFF4DF" opacity="0.34" />
           </g>
 
-          <g class="closed-hand">
-            <path d="M125 71 C138 51 165 46 190 53 C210 59 223 75 224 96 L221 119 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
-            <path d="M145 75 C162 64 184 65 200 77" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
+          <!-- ÅBEN RÆKKE-HÅND (perspektiv: bageste fingre mørkere, tommel + pegefinger forrest) -->
+          <g class="hand-pose-open">
+            <!-- Bageste krøllede fingre (lille- og ringfinger i dybde) -->
+            <path d="M168 124 C144 136 118 144 96 141 C84 139 83 125 97 121 C118 115 142 110 165 106 Z" fill="url(#backFingerGrad)" />
+            <path d="M174 111 C146 118 118 121 92 114 C81 111 84 97 99 96 C122 94 148 93 172 92 Z" fill="url(#backFingerGrad)" />
 
-            <g class="stolen-candy">
-              <ellipse cx="96" cy="94" rx="44" ry="42" fill="#4B1B2A" opacity=".25" filter="url(#softShadow)" />
-              <path d="M94 61 C83 45 62 50 57 70 C52 92 67 116 88 122 C103 126 120 117 131 100 C145 81 131 56 112 54 C104 53 99 56 94 61 Z" fill="url(#gummyGrad)" stroke="#BD3E60" stroke-width="2.2" />
-              <path d="M95 61 C101 75 101 95 90 115" stroke="#A62D52" stroke-opacity=".52" stroke-width="2.7" stroke-linecap="round" />
-              <path d="M94 61 C90 52 94 42 105 38 C108 48 105 56 98 63" fill="#6AA149" stroke="#457034" stroke-width="1.5" />
-              <path d="M98 44 C101 48 102 52 100 56" stroke="#BCE695" stroke-width="1.6" stroke-linecap="round" />
-              <path d="M68 74 C65 86 71 101 80 109" stroke="#FFF8EE" stroke-width="4" stroke-linecap="round" opacity=".68" />
-              <g fill="#FFFDF8" opacity=".94">
-                <circle cx="75" cy="68" r="1.9" /><circle cx="89" cy="74" r="1.5" /><circle cx="114" cy="69" r="1.8" />
-                <circle cx="123" cy="85" r="1.7" /><circle cx="82" cy="93" r="1.8" /><circle cx="104" cy="102" r="1.9" />
-                <circle cx="118" cy="109" r="1.5" /><circle cx="94" cy="116" r="1.5" /><circle cx="131" cy="96" r="1.4" />
-              </g>
-            </g>
+            <!-- Samlet håndflade med naturlig mellemhånds-skygge -->
+            <path d="M150 76 C176 62 214 66 242 86 C256 96 262 114 252 134 C236 154 202 158 170 146 C150 138 139 116 142 94 Z" fill="url(#palmGrad)" />
+            <!-- Håndlinjer / fold -->
+            <path d="M178 96 C198 104 214 116 222 132" stroke="#8C4E38" stroke-opacity="0.32" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M196 86 C214 94 228 106 236 120" stroke="#8C4E38" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round" />
 
-            <path d="M132 79 C114 71 96 66 80 65 C69 64 65 73 72 81 C78 88 92 91 108 95 L135 106 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <ellipse cx="75" cy="73" rx="5.5" ry="3.6" transform="rotate(14 75 73)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+            <!-- Langfinger (let tilbagetrukket) -->
+            <path d="M164 82 C132 76 102 74 74 75 C60 76 58 91 73 96 C100 104 130 105 160 103 Z" fill="url(#frontFingerGrad)" />
+            <path d="M116 80 C119 87 118 94 114 99" stroke="#9B5942" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round" />
 
-            <path d="M127 100 C107 97 89 97 73 102 C63 106 65 116 75 119 C86 121 100 118 115 117 L139 121 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <ellipse cx="74" cy="110" rx="5.5" ry="3.6" transform="rotate(-6 74 110)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+            <!-- Pegefinger i forgrunden -->
+            <path d="M174 68 C142 56 112 49 84 47 C70 46 66 61 80 68 C106 79 135 84 166 87 Z" fill="url(#frontFingerGrad)" />
+            <ellipse cx="81" cy="57" rx="8" ry="5" transform="rotate(18 81 57)" fill="#FFEAD8" opacity="0.55" />
 
-            <path d="M139 119 C121 122 105 128 93 136 C84 142 89 151 100 150 C112 149 125 142 138 136 L156 131 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
-            <ellipse cx="99" cy="143" rx="5" ry="3.3" transform="rotate(-22 99 143)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1" />
+            <!-- Tommelfinger i forgrunden (rækker ind nedefra) -->
+            <path d="M178 130 C150 144 126 154 104 156 C90 157 88 144 102 136 C124 125 148 117 174 112 Z" fill="url(#frontFingerGrad)" />
+            <ellipse cx="103" cy="146" rx="8" ry="4.5" transform="rotate(-18 103 146)" fill="#FFEAD8" opacity="0.5" />
+          </g>
 
-            <path d="M174 62 C190 50 211 52 221 66 C229 77 221 89 206 92 L177 90 Z" fill="url(#digitGrad)" stroke="#C27F63" stroke-width="1.8" />
+          <!-- LUKKET GREB OM FERSKENEN -->
+          <g class="hand-pose-grab">
+            <path d="M152 78 C178 64 214 68 242 88 C256 98 262 115 252 134 C236 154 202 158 170 146 C150 138 140 116 144 96 Z" fill="url(#palmGrad)" />
+
+            <!-- Bagfingre krummet ind bag ferskenen -->
+            <path d="M166 118 C140 124 118 122 104 114 C94 108 99 95 114 96 C132 97 149 99 167 99 Z" fill="url(#backFingerGrad)" />
+
+            <!-- Pegefinger krummet over toppen af ferskenen -->
+            <path d="M172 72 C144 61 117 59 95 66 C83 70 86 84 101 85 C122 86 144 87 166 90 Z" fill="url(#frontFingerGrad)" />
+            <ellipse cx="97" cy="75" rx="7" ry="4.2" transform="rotate(8 97 75)" fill="#FFEAD8" opacity="0.5" />
+
+            <!-- Tommelfinger krummet under ferskenen -->
+            <path d="M178 128 C150 137 125 138 104 131 C92 127 95 114 110 114 C130 115 150 114 174 110 Z" fill="url(#frontFingerGrad)" />
+            <ellipse cx="107" cy="123" rx="7" ry="4" transform="rotate(-10 107 123)" fill="#FFEAD8" opacity="0.45" />
           </g>
         </svg>
       </div>
