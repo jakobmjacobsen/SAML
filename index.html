@@ -214,7 +214,7 @@
         <div class="module-header">
           <div class="module-heading-inline">
             <h2 id="meal-title" class="module-title">Madplan</h2>
-            <span id="mealHeaderCount" class="shop-pill">Ingen ret i dag</span>
+            <span id="mealHeaderCount" class="shop-pill pill-accent">Ingen ret i dag</span>
             <p id="mealCountSub" class="module-sub collapse-hide">0/10 dage planlagt</p>
           </div>
           <div class="module-actions">
@@ -247,7 +247,7 @@
         <div class="module-header">
           <div class="module-heading-inline">
             <h2 id="board-title" class="module-title">Opslagstavle</h2>
-            <span id="boardHeaderCount" class="shop-pill">0 noter</span>
+            <span id="boardHeaderCount" class="shop-pill pill-accent">0 noter</span>
             <p id="boardCountSub" class="module-sub collapse-hide">0 noter</p>
           </div>
           <div class="module-actions">
@@ -295,7 +295,7 @@
         <div class="module-header">
           <div class="module-heading-inline">
             <h2 id="games-title" class="module-title">Spil</h2>
-            <span id="gamesHeaderBadge" class="shop-pill">Fersken-tyven</span>
+            <span id="gamesHeaderBadge" class="shop-pill pill-accent">Fersken-tyven</span>
           </div>
           <div class="module-actions">
             <button
@@ -625,7 +625,10 @@
         iframe.src = game.file;
       }
       if (link) link.href = game.file;
-      if (badge) badge.textContent = game.badge || game.title || "Spil";
+      if (badge) {
+        badge.textContent = game.badge || game.title || "Spil";
+        badge.className = "shop-pill pill-accent";
+      }
       if (typeof window.samlSyncGamesToIframe === "function") {
         window.samlSyncGamesToIframe();
       }
@@ -837,48 +840,48 @@
           }
           resolve(out);
         };
-        img.onerror = () => reject(new Error("image-decode-failed"));
+        img.onerror = () => reject(new Error("image-load-failed"));
         img.src = dataUrl;
       });
     }
 
-    function sendGameStateToIframe(data, targetGameId, targetWindow) {
+    function sendGameStateToIframe(data, explicitGameId, targetWindow) {
       const iframe = document.getElementById("gameIframe");
-      const win = targetWindow || (iframe ? iframe.contentWindow : null);
-      if (!win) return;
+      const win = targetWindow || (iframe && iframe.contentWindow);
+      if (!win || typeof win.postMessage !== "function") return;
 
-      const gameId = sanitizeGameId(targetGameId, win);
-      const user = auth.currentUser;
-      const info = user ? getUserDisplayInfo(user, user.email) : null;
-      const rawBucket = getGameBucket(data, gameId);
-      const gameData = rawBucket ? {
-        ...rawBucket,
-        images: rawBucket.images && typeof rawBucket.images === "object"
-          ? Object.fromEntries(
-              Object.entries(rawBucket.images).map(([k, v]) => [
-                k,
-                withCacheBust(v, (rawBucket.imageVersions && rawBucket.imageVersions[k]) || rawBucket.updatedAt || "")
-              ])
-            )
-          : {}
-      } : null;
+      const gameId = sanitizeGameId(explicitGameId || (iframe && iframe.dataset && iframe.dataset.gameId), win);
+      const bucket = getGameBucket(data, gameId) || {};
+      const rawImages = (bucket.images && typeof bucket.images === "object") ? bucket.images : {};
+      const versions = (bucket.imageVersions && typeof bucket.imageVersions === "object") ? bucket.imageVersions : {};
+      const images = {};
+      Object.entries(rawImages).forEach(([slot, url]) => {
+        images[slot] = withCacheBust(url, versions[slot] || bucket.updatedAt);
+      });
+
+      const user = auth.currentUser
+        ? {
+            uid: auth.currentUser.uid,
+            email: auth.currentUser.email,
+            displayName: auth.currentUser.displayName
+          }
+        : null;
 
       win.postMessage({
         type: "SAML_GAME_SYNC",
         gameId,
-        user: info ? { uid: user.uid, key: info.key, name: info.name, color: info.color } : null,
-        gamesData: gameData,
-        userNames: (data && data.userNames) ? data.userNames : {},
-        userColors: (data && data.userColors) ? data.userColors : {}
+        user,
+        userNames: { ...cachedUserNames },
+        userColors: { ...cachedUserColors },
+        gamesData: {
+          images,
+          players: bucket.players && typeof bucket.players === "object" ? bucket.players : {}
+        }
       }, "*");
     }
 
     window.samlSyncGamesToIframe = function () {
-      if (latestSharedData) {
-        sendGameStateToIframe(latestSharedData);
-      } else if (auth.currentUser) {
-        window.samlFirestore.getSharedState().then((d) => sendGameStateToIframe(d));
-      }
+      sendGameStateToIframe(latestSharedData);
     };
 
     window.samlAuth = {
