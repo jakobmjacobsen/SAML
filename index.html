@@ -727,12 +727,6 @@
       setDoc,
       onSnapshot
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-    import {
-      getStorage,
-      ref as storageRef,
-      uploadBytes,
-      getDownloadURL
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAyenLwSw-Gc89C7MuiA9meu8lyqWcTCcA",
@@ -747,7 +741,6 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-    const storage = getStorage(app);
     const sharedDocRef = doc(db, "samlShared", "state");
 
     const authListeners = new Set();
@@ -805,6 +798,48 @@
       if (!version) return url;
       const sep = url.includes("?") ? "&" : "?";
       return `${url}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
+    function compressDataUrlForFirestore(dataUrl) {
+      return new Promise((resolve, reject) => {
+        if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
+          reject(new Error("invalid-image"));
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 480;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          let quality = 0.72;
+          let out = canvas.toDataURL("image/jpeg", quality);
+          while (out.length > 260000 && quality > 0.3) {
+            quality -= 0.1;
+            out = canvas.toDataURL("image/jpeg", quality);
+          }
+          if (out.length > 420000) {
+            reject(new Error("image-too-large"));
+            return;
+          }
+          resolve(out);
+        };
+        img.onerror = () => reject(new Error("image-decode-failed"));
+        img.src = dataUrl;
+      });
     }
 
     function sendGameStateToIframe(data, targetGameId, targetWindow) {
@@ -1018,17 +1053,13 @@
         if (!slot || typeof dataUrl !== "string") return;
 
         try {
-          const resp = await fetch(dataUrl);
-          const blob = await resp.blob();
-          const imgRef = storageRef(storage, `samlGames/${gameId}/shared_${slot}.jpg`);
-          await uploadBytes(imgRef, blob, { contentType: blob.type || "image/jpeg" });
-          const downloadUrl = await getDownloadURL(imgRef);
+          const compressedUrl = await compressDataUrlForFirestore(dataUrl);
           const stamp = Date.now();
 
           const current = (await window.samlFirestore.getSharedState()) || latestSharedData || {};
           const games = { ...(current.games || {}) };
           const bucket = { ...(getGameBucket(current, gameId) || {}) };
-          bucket.images = { ...(bucket.images || {}), [slot]: downloadUrl };
+          bucket.images = { ...(bucket.images || {}), [slot]: compressedUrl };
           bucket.imageVersions = { ...(bucket.imageVersions || {}), [slot]: stamp };
           bucket.updatedAt = stamp;
           games[gameId] = bucket;
@@ -1040,12 +1071,12 @@
           latestSharedData = { ...current, games };
           sendGameStateToIframe(latestSharedData, gameId, ev.source);
         } catch (err) {
-          const code = err && err.code ? ` (${err.code})` : "";
+          const reason = err && err.message === "image-too-large" ? " (billedet er for stort)" : "";
           if (ev.source && typeof ev.source.postMessage === "function") {
             ev.source.postMessage({
               type: "SAML_GAME_ERROR",
               gameId,
-              text: `Kunne ikke gemme billede i skyen${code}.`
+              text: `Kunne ikke gemme billede i Firestore${reason}.`
             }, "*");
           }
         }
