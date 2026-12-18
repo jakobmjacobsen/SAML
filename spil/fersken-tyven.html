@@ -91,7 +91,7 @@
       font-weight: 800;
       font-size: 13px;
       letter-spacing: 0.2px;
-      max-width: 190px;
+      max-width: 195px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -518,7 +518,7 @@
       resize();
 
       // ============================================================
-      // SAML CLOUD & CENTRAL USER COLOR / NAME INTEGRATION
+      // SAML CLOUD & CENTRAL USER COLOR / NAME INTEGRATION (WINDOW + PARENT)
       // ============================================================
       const LOCAL_SCORES_KEY = 'fersken_tyven_cloud_scores_v1';
       let scoreEntriesMap = {};
@@ -526,6 +526,32 @@
       let unsubscribeAuth = null;
       let unsubscribeTheme = null;
       let isApplyingRemote = false;
+
+      function getParentScope() {
+        try {
+          if (window.parent && window.parent !== window && window.parent.location && window.parent.location.origin === window.location.origin) {
+            return window.parent;
+          }
+        } catch {}
+        return null;
+      }
+
+      function getSamlAuth() {
+        const p = getParentScope();
+        return (window.samlAuth && typeof window.samlAuth.getCurrentUser === 'function')
+          ? window.samlAuth
+          : (p && p.samlAuth && typeof p.samlAuth.getCurrentUser === 'function' ? p.samlAuth : null);
+      }
+
+      function getSamlUserTheme() {
+        const p = getParentScope();
+        return window.samlUserTheme || (p && p.samlUserTheme ? p.samlUserTheme : null);
+      }
+
+      function getSamlFirestore() {
+        const p = getParentScope();
+        return window.samlFirestore || (p && p.samlFirestore ? p.samlFirestore : null);
+      }
 
       function loadLocalScores() {
         try {
@@ -546,27 +572,35 @@
       scoreEntriesMap = loadLocalScores();
 
       function getActiveUser() {
-        if (window.samlAuth && typeof window.samlAuth.getCurrentUser === 'function') {
-          return window.samlAuth.getCurrentUser();
+        const auth = getSamlAuth();
+        if (auth && typeof auth.getCurrentUser === 'function') {
+          return auth.getCurrentUser();
         }
         return null;
       }
 
       function getCurrentUserMeta() {
         const user = getActiveUser();
-        const theme = window.samlUserTheme;
+        const theme = getSamlUserTheme();
 
         if (!user) {
           const activeKey = theme && typeof theme.getActiveUserKey === 'function'
             ? String(theme.getActiveUserKey() || '').trim().toLowerCase()
-            : 'gaest';
-          const key = activeKey || 'gaest';
-          const formatted = theme && typeof theme.formatUserName === 'function'
-            ? String(theme.formatUserName(key) || '').trim()
             : '';
+          if (activeKey) {
+            const formatted = theme && typeof theme.formatUserName === 'function'
+              ? String(theme.formatUserName(activeKey) || '').trim()
+              : '';
+            return {
+              ownerKey: activeKey,
+              ownerName: formatted || activeKey,
+              isAuthenticatedUser: true
+            };
+          }
           return {
-            ownerKey: key,
-            ownerName: formatted || 'Gæst'
+            ownerKey: '',
+            ownerName: 'Ukendt bruger',
+            isAuthenticatedUser: false
           };
         }
 
@@ -574,33 +608,40 @@
         const uid = String(user.uid || '').trim().toLowerCase();
         const rawKey = theme && typeof theme.getUserKey === 'function'
           ? theme.getUserKey(user)
-          : (email || uid || 'bruger');
-        const ownerKey = String(rawKey || 'bruger').trim().toLowerCase();
+          : (email || uid);
+        const ownerKey = String(rawKey || email || uid || '').trim().toLowerCase();
 
         let ownerName = '';
         if (theme && typeof theme.formatUserName === 'function') {
-          ownerName = String(theme.formatUserName(ownerKey) || theme.formatUserName(user) || '').trim();
+          ownerName = String((ownerKey ? theme.formatUserName(ownerKey) : '') || theme.formatUserName(user) || '').trim();
         }
         if (!ownerName) {
-          ownerName = String(user.displayName || (email ? email.split('@')[0] : 'Bruger')).trim();
+          ownerName = String(user.displayName || (email ? email.split('@')[0] : '') || '').trim();
         }
 
-        return { ownerKey, ownerName: ownerName || 'Bruger' };
+        return {
+          ownerKey,
+          ownerName: ownerName || ownerKey || 'Bruger',
+          isAuthenticatedUser: Boolean(ownerKey)
+        };
       }
 
       function resolveDisplayName(entry) {
         const key = entry && entry.ownerKey ? String(entry.ownerKey).trim().toLowerCase() : '';
-        const theme = window.samlUserTheme;
+        const theme = getSamlUserTheme();
         if (key && theme && typeof theme.formatUserName === 'function') {
           const live = String(theme.formatUserName(key) || '').trim();
           if (live) return live;
         }
-        return entry && entry.ownerName ? String(entry.ownerName).trim() : 'Bruger';
+        if (entry && entry.ownerName && String(entry.ownerName).trim().toLowerCase() !== 'gæst') {
+          return String(entry.ownerName).trim();
+        }
+        return key || 'Bruger';
       }
 
       function getUserColorStyle(ownerKey) {
         const key = String(ownerKey || '').trim().toLowerCase();
-        const theme = window.samlUserTheme;
+        const theme = getSamlUserTheme();
         let pal = null;
 
         if (theme) {
@@ -637,6 +678,7 @@
             const s = Number(v.score || 0);
             if (!Number.isFinite(s) || s <= 0) return null;
             const ownerKey = String(v.ownerKey || k || '').trim().toLowerCase();
+            if (!ownerKey || ownerKey === 'gaest' || ownerKey === 'guest') return null;
             return {
               ownerKey,
               ownerName: resolveDisplayName({ ...v, ownerKey }),
@@ -758,6 +800,11 @@
         }
 
         const meta = getCurrentUserMeta();
+        if (!meta.isAuthenticatedUser || !meta.ownerKey) {
+          syncLeaderboardUI();
+          return;
+        }
+
         const prev = scoreEntriesMap[meta.ownerKey];
         const prevBest = prev && typeof prev === 'object' ? Number(prev.score || 0) : 0;
 
@@ -771,8 +818,9 @@
           saveLocalScores(scoreEntriesMap);
           syncLeaderboardUI();
 
-          if (!isApplyingRemote && window.samlFirestore && typeof window.samlFirestore.saveSharedPatch === 'function') {
-            window.samlFirestore.saveSharedPatch({
+          const fs = getSamlFirestore();
+          if (!isApplyingRemote && fs && typeof fs.saveSharedPatch === 'function') {
+            fs.saveSharedPatch({
               ferskenTyvenScores: { ...scoreEntriesMap }
             }).catch(() => {});
           }
@@ -790,7 +838,7 @@
             Object.entries(data.ferskenTyvenScores).forEach(([k, val]) => {
               if (!val || typeof val !== 'object') return;
               const key = String(val.ownerKey || k || '').trim().toLowerCase();
-              if (!key) return;
+              if (!key || key === 'gaest' || key === 'guest') return;
               const remoteS = Number(val.score || 0);
               const localS = merged[key] ? Number(merged[key].score || 0) : 0;
               const remoteT = Number(val.updatedAt || 0);
@@ -815,7 +863,7 @@
       }
 
       async function bindCloudSync() {
-        const fs = window.samlFirestore;
+        const fs = getSamlFirestore();
         if (!fs) {
           top5SyncStatus.textContent = 'Lokal';
           return;
@@ -835,15 +883,17 @@
         }
       }
 
-      if (window.samlAuth && typeof window.samlAuth.onAuthChange === 'function' && !unsubscribeAuth) {
-        unsubscribeAuth = window.samlAuth.onAuthChange(() => {
+      const authObj = getSamlAuth();
+      if (authObj && typeof authObj.onAuthChange === 'function' && !unsubscribeAuth) {
+        unsubscribeAuth = authObj.onAuthChange(() => {
           bindCloudSync();
           syncLeaderboardUI();
         });
       }
 
-      if (window.samlUserTheme && typeof window.samlUserTheme.onUserColorsChange === 'function' && !unsubscribeTheme) {
-        unsubscribeTheme = window.samlUserTheme.onUserColorsChange(() => {
+      const themeObj = getSamlUserTheme();
+      if (themeObj && typeof themeObj.onUserColorsChange === 'function' && !unsubscribeTheme) {
+        unsubscribeTheme = themeObj.onUserColorsChange(() => {
           syncLeaderboardUI();
         });
       }
@@ -1010,7 +1060,6 @@
       let snoreTimer = 1.6;
       let crinkleTimer = 0;
 
-      // Funny Bichon Havanais wake/peek state
       let dogPeekTimer = 0;
       let dogNextPeekIn = 3.5;
 
@@ -1193,7 +1242,6 @@
       // CLOSE-UP LIVING ROOM LAYOUT FOR MOBILE
       // ============================================================
       function getLayout() {
-        // Bigger, closer mobile framing
         const scale = Math.max(0.96, Math.min(W / 360, H / 620, 1.38));
 
         const floorY = H * 0.80;
@@ -1253,7 +1301,6 @@
 
         const layout = getLayout();
 
-        // Dog occasional peek / half-awake reaction
         if (dogPeekTimer > 0) {
           dogPeekTimer = Math.max(0, dogPeekTimer - dt);
         } else {
@@ -1265,7 +1312,6 @@
           }
         }
 
-        // Coffee steam
         if (Math.random() < dt * 8) {
           steamParticles.push({
             x: layout.coffeeX + (Math.random() - 0.5) * 6 * layout.scale,
@@ -1487,7 +1533,6 @@
       function drawRoom(layout) {
         const { scale, floorY } = layout;
 
-        // Warm-gray living room wall from photo
         const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
         wallGrad.addColorStop(0, '#3a3538');
         wallGrad.addColorStop(0.58, '#4c4548');
@@ -1495,7 +1540,6 @@
         ctx.fillStyle = wallGrad;
         ctx.fillRect(0, 0, W, floorY);
 
-        // Dark gray sectional sofa hint in background behind table/armchair
         ctx.fillStyle = '#3b4048';
         roundRect(W * 0.36, floorY - scale * 112, W * 0.44, scale * 65, 14 * scale);
         ctx.fill();
@@ -1503,7 +1547,6 @@
         roundRect(W * 0.38, floorY - scale * 86, W * 0.40, scale * 32, 10 * scale);
         ctx.fill();
 
-        // Compact flat-screen TV on slim white stand (proportional size)
         const tvW = scale * 92;
         const tvH = scale * 52;
         const tvX = W * 0.53 - tvW * 0.5;
@@ -1519,7 +1562,6 @@
         ctx.fillStyle = tvGlow;
         ctx.fillRect(tvX - scale * 35, tvY - scale * 25, tvW + scale * 70, tvH + scale * 50);
 
-        // White TV stand
         ctx.strokeStyle = '#e5e7eb';
         ctx.lineWidth = 3 * scale;
         ctx.beginPath();
@@ -1529,7 +1571,6 @@
         ctx.lineTo(tvX + tvW * 0.75, floorY - scale * 68);
         ctx.stroke();
 
-        // TV bezel & screen
         ctx.fillStyle = '#111216';
         roundRect(tvX - 3 * scale, tvY - 3 * scale, tvW + 6 * scale, tvH + 6 * scale, 5 * scale);
         ctx.fill();
@@ -1542,7 +1583,6 @@
         roundRect(tvX, tvY, tvW, tvH, 3 * scale);
         ctx.fill();
 
-        // Wood floor
         const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
         floorGrad.addColorStop(0, '#7c5840');
         floorGrad.addColorStop(0.35, '#5e412e');
@@ -1550,7 +1590,6 @@
         ctx.fillStyle = floorGrad;
         ctx.fillRect(0, floorY, W, H - floorY);
 
-        // Gray woven living room rug under armchair and coffee table
         const rugGrad = ctx.createLinearGradient(0, floorY - scale * 4, 0, H);
         rugGrad.addColorStop(0, '#8d8b8e');
         rugGrad.addColorStop(1, '#6b696d');
@@ -1570,7 +1609,6 @@
         }
       }
 
-      // Detailed portrait-like character with rich shading & likeness
       function drawReferencePerson(layout) {
         const { thiefX, thiefY, scale } = layout;
         const s = scale * 1.06;
@@ -1583,13 +1621,11 @@
         ctx.save();
         ctx.translate(thiefX + leanX, thiefY + bob);
 
-        // Floor shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
         ctx.beginPath();
         ctx.ellipse(0, 5 * s, 38 * s, 8.5 * s, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Dark charcoal pants
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#262932';
@@ -1607,14 +1643,12 @@
         ctx.lineTo(-16 * s, 4 * s);
         ctx.stroke();
 
-        // Shoes
         ctx.fillStyle = '#17191f';
         roundRect(-22 * s, 1 * s, 12.5 * s, 6.5 * s, 2.5 * s);
         ctx.fill();
         roundRect(10 * s, 1 * s, 13.5 * s, 6.5 * s, 2.5 * s);
         ctx.fill();
 
-        // Burgundy crew-neck shirt with highlights & folds
         const shirtGrad = ctx.createLinearGradient(-20 * s, -54 * s, 17 * s, -16 * s);
         shirtGrad.addColorStop(0, '#963a46');
         shirtGrad.addColorStop(0.62, '#722530');
@@ -1630,7 +1664,6 @@
         ctx.lineTo(-8 * s, -42 * s);
         ctx.stroke();
 
-        // Neck
         const neckGrad = ctx.createLinearGradient(-10 * s, -62 * s, 4 * s, -50 * s);
         neckGrad.addColorStop(0, '#e8b796');
         neckGrad.addColorStop(1, '#c79271');
@@ -1638,7 +1671,6 @@
         roundRect(-10 * s, -61 * s, 13 * s, 11 * s, 4 * s);
         ctx.fill();
 
-        // Head
         const headY = -75 * s;
         const headX = -3.5 * s;
         ctx.save();
@@ -1654,7 +1686,6 @@
         ctx.ellipse(0, 0, 16 * s, 19.2 * s, -0.04, 0, Math.PI * 2);
         ctx.fill();
 
-        // Cheek contour & blush
         ctx.strokeStyle = 'rgba(156, 102, 76, 0.35)';
         ctx.lineWidth = 1.3 * s;
         ctx.beginPath();
@@ -1667,7 +1698,6 @@
         ctx.ellipse(-6.5 * s, 3.5 * s, 4.4 * s, 2.6 * s, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Blonde hair + bun + highlights
         const hairGrad = ctx.createLinearGradient(-15 * s, -18 * s, 14 * s, -6 * s);
         hairGrad.addColorStop(0, '#d6ae72');
         hairGrad.addColorStop(1, '#ab8147');
@@ -1688,7 +1718,6 @@
         ctx.quadraticCurveTo(-2 * s, -15 * s, 6 * s, -10 * s);
         ctx.stroke();
 
-        // Ear & gold stud
         ctx.fillStyle = '#dba785';
         ctx.beginPath();
         ctx.ellipse(12.8 * s, 1 * s, 3.5 * s, 5.6 * s, 0.1, 0, Math.PI * 2);
@@ -1699,7 +1728,6 @@
         ctx.arc(13.5 * s, 6.6 * s, 1.8 * s, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Eyes
         const eyeY = -1 * s;
         const leftEyeX = -8.2 * s;
         const rightEyeX = 1.2 * s;
@@ -1729,7 +1757,6 @@
           }
         });
 
-        // Eyebrows
         ctx.strokeStyle = '#8c6737';
         ctx.lineWidth = 1.85 * s;
         ctx.beginPath();
@@ -1739,7 +1766,6 @@
         ctx.quadraticCurveTo(rightEyeX, eyeY - 7.7 * s, rightEyeX + 3.7 * s, eyeY - 4.9 * s);
         ctx.stroke();
 
-        // Nose
         ctx.strokeStyle = '#a87053';
         ctx.lineWidth = 1.65 * s;
         ctx.beginPath();
@@ -1748,7 +1774,6 @@
         ctx.lineTo(-2.5 * s, 4.9 * s);
         ctx.stroke();
 
-        // Smile or chewing mouth
         if (chewTimer > 0) {
           const chewOpen = Math.abs(Math.sin(worldTime * 26)) * 4 * s;
           ctx.fillStyle = '#6e1d29';
@@ -1770,7 +1795,6 @@
 
         ctx.restore();
 
-        // Arm reaching toward the Haribo Peaches bag on the table
         const bagLocalX = (layout.bagX - (thiefX + leanX)) / s;
         const bagLocalY = (layout.bagY - layout.scale * 9 - (thiefY + bob)) / s;
         const shoulderX = -10.5 * s;
@@ -1798,7 +1822,6 @@
         ctx.restore();
       }
 
-      // Sugared Haribo peach gummy candy (inspired by reference image)
       function drawSugarPeachGummy(x, y, r, rot = 0) {
         ctx.save();
         ctx.translate(x, y);
@@ -1815,7 +1838,6 @@
         ctx.arc(r * 0.25, r * 0.08, r * 0.75, 0, Math.PI * 2);
         ctx.fill();
 
-        // Sugar crystals on gummy
         ctx.fillStyle = 'rgba(255, 255, 245, 0.78)';
         const dots = [
           [-0.45, -0.15, 1.1], [-0.15, -0.32, 1.2], [0.22, -0.22, 1.1],
@@ -1830,7 +1852,6 @@
         ctx.restore();
       }
 
-      // Detailed HARIBO Peaches bag lying on the coffee table (matching the product image)
       function drawHariboPeachesBag(x, y, s) {
         const shakeOffset = bagShake > 0 ? Math.sin(worldTime * 65) * bagShake * 4.5 * s : 0;
         const bw = 72 * s;
@@ -1840,7 +1861,6 @@
         ctx.translate(x + shakeOffset, y - bh * 0.45);
         ctx.rotate(-0.05 + (bagShake > 0 ? Math.sin(worldTime * 50) * 0.05 : 0));
 
-        // Bright yellow Haribo Peaches bag body
         const bagGrad = ctx.createLinearGradient(0, -bh * 0.5, 0, bh * 0.5);
         bagGrad.addColorStop(0, '#ffe838');
         bagGrad.addColorStop(0.5, '#ffd000');
@@ -1849,7 +1869,6 @@
         roundRect(-bw * 0.5, -bh * 0.5, bw, bh, 4 * s);
         ctx.fill();
 
-        // Serrated foil crimp edges on left & right
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.lineWidth = 1.2 * s;
         const teeth = 7;
@@ -1863,7 +1882,6 @@
           ctx.stroke();
         }
 
-        // Top-right "Share Size" pill
         ctx.fillStyle = '#c81d25';
         roundRect(bw * 0.14, -bh * 0.44, bw * 0.28, bh * 0.18, 2 * s);
         ctx.fill();
@@ -1872,7 +1890,6 @@
         ctx.textAlign = 'center';
         ctx.fillText('Share Size', bw * 0.28, -bh * 0.32);
 
-        // Bold red "HARIBO" with white outline
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.8 * s;
@@ -1882,19 +1899,16 @@
         ctx.fillStyle = '#d61c24';
         ctx.fillText('HARIBO', -bw * 0.04, -bh * 0.15);
 
-        // "Peaches" script subtitle
         ctx.fillStyle = '#2b1d0e';
         ctx.font = `700 ${Math.max(6.5, Math.round(7.4 * s))}px Fredoka, sans-serif`;
         ctx.fillText('Peaches', -bw * 0.04, -bh * 0.01);
 
-        // Green banner line ("Luk op for noget godt ...")
         ctx.fillStyle = '#2e7d32';
         ctx.fillRect(-bw * 0.42, bh * 0.03, bw * 0.84, bh * 0.09);
         ctx.fillStyle = '#ffffff';
         ctx.font = `800 ${Math.max(4.2, Math.round(4.2 * s))}px Nunito, sans-serif`;
         ctx.fillText('Luk op for noget godt ...', -bw * 0.04, bh * 0.095);
 
-        // Clear window with sugared orange peach gummies
         ctx.fillStyle = '#fff5cc';
         roundRect(-bw * 0.41, bh * 0.13, bw * 0.62, bh * 0.23, 2.5 * s);
         ctx.fill();
@@ -1907,7 +1921,6 @@
           drawSugarPeachGummy(bw * gx, bh * gy, gr * s, gx * 2);
         });
 
-        // Fresh peach & flower illustration on right side of window
         ctx.fillStyle = '#ff7b29';
         ctx.beginPath();
         ctx.arc(bw * 0.28, bh * 0.24, 6.2 * s, 0, Math.PI * 2);
@@ -1917,14 +1930,12 @@
         ctx.arc(bw * 0.26, bh * 0.22, 3.5 * s, 0, Math.PI * 2);
         ctx.fill();
 
-        // Bottom green strip ("Ferskner • Persikor")
         ctx.fillStyle = '#2e7d32';
         ctx.fillRect(-bw * 0.45, bh * 0.37, bw * 0.9, bh * 0.11);
         ctx.fillStyle = '#ffe838';
         ctx.font = `800 ${Math.max(4.6, Math.round(4.8 * s))}px Nunito, sans-serif`;
         ctx.fillText('Ferskner • Persikor', 0, bh * 0.445);
 
-        // Glossy bag sheen
         ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
         ctx.beginPath();
         ctx.moveTo(-bw * 0.3, -bh * 0.5);
@@ -1936,7 +1947,6 @@
 
         ctx.restore();
 
-        // Loose sugared peach gummies beside the bag
         drawSugarPeachGummy(x + bw * 0.58, y - 3 * s, 6.2 * s, 0.25);
         drawSugarPeachGummy(x + bw * 0.71, y - 2 * s, 5.4 * s, -0.3);
       }
@@ -1989,7 +1999,6 @@
         ctx.restore();
       }
 
-      // Light oak coffee table with black metal legs (matching living room photo)
       function drawTableAndBag(layout) {
         const { tableX, tableY, tableW, tableH, bagX, bagY, coffeeX, coffeeY, remoteX, remoteY, scale } = layout;
         const s = scale * 1.06;
@@ -1999,14 +2008,12 @@
         ctx.ellipse(tableX, layout.floorY + 4 * s, tableW * 0.5, 8.5 * s, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Black metal legs
         ctx.fillStyle = '#181a1f';
         roundRect(tableX - tableW * 0.4, tableY + tableH * 0.25, 6 * s, layout.floorY - (tableY + tableH * 0.25), 2 * s);
         ctx.fill();
         roundRect(tableX + tableW * 0.33, tableY + tableH * 0.25, 6 * s, layout.floorY - (tableY + tableH * 0.25), 2 * s);
         ctx.fill();
 
-        // Light oak tabletop
         const topGrad = ctx.createLinearGradient(0, tableY - 5 * s, 0, tableY + 11 * s);
         topGrad.addColorStop(0, '#cfa072');
         topGrad.addColorStop(0.55, '#b88556');
@@ -2015,7 +2022,6 @@
         roundRect(tableX - tableW * 0.5, tableY - 5 * s, tableW, 13 * s, 5 * s);
         ctx.fill();
 
-        // Wood grain lines
         ctx.strokeStyle = 'rgba(92, 54, 24, 0.24)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
@@ -2030,7 +2036,6 @@
         drawRemoteControl(remoteX, remoteY, s);
       }
 
-      // Funny & expressive black Bichon Havanais that can sleep OR perk up / peek
       function drawBichonHavanais(x, y, s) {
         const isPeeking = dogPeekTimer > 0 || momState === MOM_STATE.WARN || momState === MOM_STATE.AWAKE;
         const breathe = Math.sin(worldTime * 2.4) * 1.2 * s;
@@ -2040,7 +2045,6 @@
         ctx.save();
         ctx.translate(x, y);
 
-        // Fluffy curled black body
         ctx.fillStyle = '#18191e';
         ctx.beginPath();
         ctx.ellipse(-1 * s, 2 * s, 16 * s, 9.5 * s + breathe * 0.4, -0.05, 0, Math.PI * 2);
@@ -2055,7 +2059,6 @@
           ctx.fill();
         });
 
-        // Wagging/curled fluffy tail when peeking
         const tailWag = isPeeking ? Math.sin(worldTime * 24) * 0.35 : 0;
         ctx.save();
         ctx.translate(13 * s, -3 * s);
@@ -2066,7 +2069,6 @@
         ctx.fill();
         ctx.restore();
 
-        // Dog head (lifts & turns slightly when awake/peeking)
         ctx.save();
         ctx.translate(-9.5 * s, -2.5 * s + headLift);
         ctx.rotate(isPeeking ? 0.14 : -0.05);
@@ -2076,14 +2078,12 @@
         ctx.arc(0, 0, 8.2 * s, 0, Math.PI * 2);
         ctx.fill();
 
-        // Fluffy bangs / fur tuft
         ctx.fillStyle = '#2c2f3a';
         ctx.beginPath();
         ctx.arc(-1 * s, -6.5 * s, 4.5 * s, 0, Math.PI * 2);
         ctx.arc(3 * s, -5.5 * s, 4 * s, 0, Math.PI * 2);
         ctx.fill();
 
-        // Floppy Havanais ear
         ctx.save();
         ctx.translate(-4.5 * s, -2 * s);
         ctx.rotate(earPerk);
@@ -2094,7 +2094,6 @@
         ctx.restore();
 
         if (isPeeking) {
-          // Wide curious eye + white highlight + little pink tongue peek
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.arc(-3.5 * s, -1.2 * s, 3.1 * s, 0, Math.PI * 2);
@@ -2110,13 +2109,11 @@
           ctx.arc(-4.5 * s, -2 * s, 0.75 * s, 0, Math.PI * 2);
           ctx.fill();
 
-          // Cute tiny tongue peeking out
           ctx.fillStyle = '#ff758f';
           ctx.beginPath();
           ctx.ellipse(-5.5 * s, 3.8 * s, 2.2 * s, 3 * s, 0.2, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Closed cozy sleeping eye
           ctx.strokeStyle = '#6d7380';
           ctx.lineWidth = 1.2 * s;
           ctx.beginPath();
@@ -2124,7 +2121,6 @@
           ctx.stroke();
         }
 
-        // Shiny black button nose
         ctx.fillStyle = '#09090b';
         ctx.beginPath();
         ctx.arc(-6.8 * s, 1.2 * s, 1.9 * s, 0, Math.PI * 2);
@@ -2136,7 +2132,6 @@
 
         ctx.restore();
 
-        // Funny floating indicator above dog when peeking/awake
         if (isPeeking && gamePhase === GAME_PHASE.PLAYING) {
           ctx.font = `700 ${Math.round(13 * s)}px Fredoka, sans-serif`;
           ctx.fillStyle = '#ffd166';
@@ -2147,12 +2142,10 @@
         ctx.restore();
       }
 
-      // Wife in dark-gray armchair with black Bichon Havanais in lap
       function drawMom(layout) {
         const { momX, momY, scale } = layout;
         const s = scale * 1.06;
 
-        // Dark-gray armchair backrest (matching living room photo)
         const chairGrad = ctx.createLinearGradient(momX - 38 * s, momY - 76 * s, momX + 38 * s, momY - 8 * s);
         chairGrad.addColorStop(0, '#555a63');
         chairGrad.addColorStop(0.55, '#42464e');
@@ -2161,14 +2154,12 @@
         roundRect(momX - 38 * s, momY - 74 * s, 76 * s, 64 * s, 15 * s);
         ctx.fill();
 
-        // Armchair legs
         ctx.fillStyle = '#241a14';
         roundRect(momX - 30 * s, momY - 8 * s, 7 * s, 12 * s, 2 * s);
         ctx.fill();
         roundRect(momX + 23 * s, momY - 8 * s, 7 * s, 12 * s, 2 * s);
         ctx.fill();
 
-        // Wife torso & throw blanket
         ctx.fillStyle = '#7c3f58';
         roundRect(momX - 21 * s, momY - 47 * s, 42 * s, 31 * s, 11 * s);
         ctx.fill();
@@ -2177,7 +2168,6 @@
         roundRect(momX - 24 * s, momY - 26 * s, 48 * s, 21 * s, 7 * s);
         ctx.fill();
 
-        // Dark-gray armchair seat & armrests
         ctx.fillStyle = '#4c515a';
         roundRect(momX - 41 * s, momY - 35 * s, 14 * s, 29 * s, 7 * s);
         ctx.fill();
@@ -2187,17 +2177,14 @@
         roundRect(momX - 38 * s, momY - 26 * s, 76 * s, 21 * s, 8 * s);
         ctx.fill();
 
-        // Black Bichon Havanais curled in her lap
         drawBichonHavanais(momX + 2 * s, momY - 23 * s, s);
 
-        // Wife head
         const hy = momY - 62 * s + (momState === MOM_STATE.WARN || momState === MOM_STATE.FAKE ? Math.sin(worldTime * 28) * 2.2 * s : 0);
         ctx.fillStyle = '#f2c3a4';
         ctx.beginPath();
         ctx.arc(momX, hy, 15.5 * s, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hair bun & crown
         ctx.fillStyle = '#8d6e63';
         ctx.beginPath();
         ctx.arc(momX + 8.5 * s, hy - 12 * s, 7.8 * s, 0, Math.PI * 2);
