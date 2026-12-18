@@ -257,7 +257,7 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Pænere anatomisk SVG-hånd uden fersken */
+    /* Pæn anatomisk SVG-hånd uden fersken */
     .thief-hand-wrap {
       position: absolute;
       right: -210px;
@@ -325,8 +325,9 @@
     }
 
     .card {
+      position: relative;
       width: 100%;
-      max-width: 440px;
+      max-width: 420px;
       max-height: 92%;
       overflow-y: auto;
       background: var(--surface);
@@ -342,6 +343,12 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 8px;
+    }
+
+    .card-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .card h2 {
@@ -360,18 +367,17 @@
     .btn-row {
       display: flex;
       gap: 8px;
-      flex-wrap: wrap;
       margin-bottom: 12px;
     }
 
     .btn {
-      flex: 1 1 120px;
+      flex: 1;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid rgba(0, 245, 212, 0.45);
       background: rgba(0, 245, 212, 0.16);
       color: var(--neon-1);
-      font-size: 0.84rem;
+      font-size: 0.86rem;
       font-weight: 800;
       cursor: pointer;
     }
@@ -382,6 +388,7 @@
       color: var(--text);
     }
 
+    .mini-icon-btn,
     .close-btn {
       width: 30px;
       height: 30px;
@@ -389,8 +396,18 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       background: var(--surface-2);
       color: var(--text);
+      font-size: 0.95rem;
       font-weight: 800;
+      line-height: 1;
+      display: grid;
+      place-items: center;
       cursor: pointer;
+    }
+
+    .mini-icon-btn {
+      border-color: rgba(0, 245, 212, 0.38);
+      background: rgba(0, 245, 212, 0.12);
+      color: var(--neon-1);
     }
 
     .board-box {
@@ -398,11 +415,10 @@
       border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 12px;
       padding: 10px 12px;
-      margin-bottom: 10px;
     }
 
     .board-title {
-      font-size: 0.72rem;
+      font-size: 0.74rem;
       font-weight: 900;
       letter-spacing: 0.05em;
       text-transform: uppercase;
@@ -446,37 +462,6 @@
     .score-val {
       color: var(--neon-1);
       font-weight: 900;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .players-strip {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-    }
-
-    .player-chip {
-      padding: 6px 8px;
-      border-radius: 8px;
-      background: rgba(7, 9, 17, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 0.72rem;
-      font-weight: 700;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .player-chip-top {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 800;
-    }
-
-    .player-chip-scores {
-      color: var(--muted);
-      font-size: 0.68rem;
       font-variant-numeric: tabular-nums;
     }
 
@@ -546,15 +531,15 @@
 
       <div class="hud-actions">
         <button type="button" id="soundBtn" class="icon-btn" title="Slå lyd til/fra" onclick="toggleSound()">🔊</button>
-        <button type="button" class="icon-btn" title="Top 5 & spillere" onclick="openBoardModal()">🏆</button>
-        <button type="button" class="icon-btn" title="Skift fase-billeder i skyen" onclick="openImagesModal()">+</button>
+        <button type="button" class="icon-btn" title="Top 5" onclick="openBoardModal()">🏆</button>
+        <button type="button" class="icon-btn" title="Skift fase-billeder" onclick="openImagesModal()">+</button>
       </div>
     </header>
 
     <main id="stage" class="stage phase-sover">
       <img id="stageImg" class="stage-img" alt="Fersken-tyven scene" style="display:none;" />
       <div id="stagePlaceholder" class="stage-placeholder">
-        <div>Tryk <strong>+</strong> for at uploade de 4 fase-billeder til Firebase Storage</div>
+        <div>Tryk <strong>+</strong> for at vælge de 4 fase-billeder</div>
         <div style="font-size:0.72rem;opacity:0.8;">Sover · Træt · Forvirret · Sur</div>
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
@@ -579,35 +564,21 @@
             </linearGradient>
           </defs>
 
-          <!-- Bagerste lillefinger (dybde) -->
           <path d="M122 86 C96 92, 68 95, 42 93 C34 92, 32 82, 41 80 C68 78, 95 76, 120 73 Z" fill="#c7825d" />
-
-          <!-- Håndflade og håndryg -->
           <path d="M142 36 C116 30, 86 33, 62 42 C48 48, 43 66, 51 82 C61 98, 98 102, 144 92 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.4" />
-
-          <!-- Tommelfinger (blød kurve indad) -->
           <path d="M124 44 C102 26, 75 24, 54 36 C47 40, 50 51, 59 50 C76 47, 96 51, 114 63 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
-
-          <!-- Pegefinger -->
           <path d="M74 44 C52 43, 30 46, 15 51 C7 54, 9 65, 19 65 C36 65, 56 63, 76 61 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
-
-          <!-- Langefinger -->
           <path d="M78 60 C52 60, 26 63, 9 69 C2 72, 5 83, 15 82 C35 81, 57 78, 79 75 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.2" />
-
-          <!-- Ringfinger -->
           <path d="M84 74 C60 76, 37 79, 22 84 C15 87, 18 96, 27 95 C46 93, 66 90, 86 87 Z" fill="#df9c76" stroke="#b6724f" stroke-width="1.2" />
 
-          <!-- Subtile kno- og ledstreger -->
           <path d="M86 52 C92 52, 97 53, 102 55" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
           <path d="M89 68 C95 68, 101 69, 106 71" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
           <path d="M92 82 C97 82, 102 83, 107 84" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
 
-          <!-- Diskrete negle -->
           <ellipse cx="21" cy="57" rx="5" ry="3" transform="rotate(-10 21 57)" fill="#ffe9dc" opacity="0.7" />
           <ellipse cx="16" cy="75" rx="5.5" ry="3.2" transform="rotate(-10 16 75)" fill="#ffe9dc" opacity="0.7" />
           <ellipse cx="28" cy="89" rx="5" ry="2.8" transform="rotate(-10 28 89)" fill="#ffe9dc" opacity="0.65" />
 
-          <!-- Ærme med tynd neon-kant -->
           <path d="M134 32 L250 16 L250 112 L134 96 Z" fill="url(#sleeveDark)" />
           <path d="M136 32 L144 96" stroke="#00f5d4" stroke-width="4" stroke-linecap="round" opacity="0.88" />
         </svg>
@@ -621,23 +592,19 @@
       <div class="card">
         <div class="card-head">
           <h2 id="overlayTitle">Fersken-tyven</h2>
-          <button type="button" class="close-btn" onclick="openImagesModal()" title="Billeder">+</button>
+          <div class="card-head-actions">
+            <button type="button" class="mini-icon-btn" title="Skift fase-billeder" onclick="openImagesModal()">+</button>
+          </div>
         </div>
-        <p id="overlayDesc">Hold nede for at stjæle. Hun vågner i uforudsigelige ryk – slip før 100% for at bygge combo!</p>
+        <p id="overlayDesc">Hold nede for at stjæle. Hun vågner asynkront – slip før 100% for at bygge combo.</p>
 
         <div class="btn-row">
           <button type="button" class="btn" onclick="startGame()">Start spil</button>
-          <button type="button" class="btn secondary" onclick="openImagesModal()">+ Billeder</button>
         </div>
 
         <div class="board-box">
-          <div class="board-title">Top 5 (maks. 2 pr. spiller)</div>
+          <div class="board-title">Top 5</div>
           <div id="top5List" class="score-list"></div>
-        </div>
-
-        <div class="board-box" style="margin-bottom:0;">
-          <div class="board-title">Alle 4 spillere</div>
-          <div id="playersList" class="players-strip"></div>
         </div>
       </div>
     </section>
@@ -646,16 +613,11 @@
     <section id="boardOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>Top 5 &amp; spillere</h2>
+          <h2>Top 5</h2>
           <button type="button" class="close-btn" onclick="closeBoardModal()">✕</button>
         </div>
         <div class="board-box">
-          <div class="board-title">Top 5 (maks. 2 pr. spiller)</div>
           <div id="modalTop5List" class="score-list"></div>
-        </div>
-        <div class="board-box" style="margin-bottom:0;">
-          <div class="board-title">Alle 4 spillere</div>
-          <div id="modalPlayersList" class="players-strip"></div>
         </div>
       </div>
     </section>
@@ -664,10 +626,10 @@
     <section id="imagesOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
-          <h2>Fase-billeder (Sky)</h2>
+          <h2>Fase-billeder</h2>
           <button type="button" class="close-btn" onclick="closeImagesModal()">✕</button>
         </div>
-        <p>Vælg et billede til hver fase. Det uploades til Firebase Storage og gemmes til alle på SAML.</p>
+        <p>Vælg et billede til hver fase. Det gemmes i skyen til alle på SAML.</p>
 
         <div class="phase-grid">
           <div class="phase-tile">
@@ -700,7 +662,7 @@
 
   <script>
     const GAME_ID = "fersken-tyven";
-    const IMG_CACHE_KEY = "saml_ft_img_urls_v1";
+    const IMG_CACHE_KEY = "saml_ft_img_urls_v2";
     const PHASES = ["sover", "traet", "forvirret", "sur"];
     const PHASE_LABELS = {
       sover: "SOVER",
@@ -709,11 +671,23 @@
       sur: "SUR / BUSTED"
     };
 
+    function isValidUrl(val) {
+      return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
+    }
+
     function loadCachedImageUrls() {
       try {
         const raw = localStorage.getItem(IMG_CACHE_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
-        return parsed && typeof parsed === "object" ? parsed : {};
+        const out = {};
+        if (parsed && typeof parsed === "object") {
+          PHASES.forEach((p) => {
+            if (typeof parsed[p] === "string" && /^https?:\/\//i.test(parsed[p])) {
+              out[p] = parsed[p];
+            }
+          });
+        }
+        return out;
       } catch {
         return {};
       }
@@ -736,6 +710,7 @@
       enabled: true,
       ctx: null,
       master: null,
+      _input: null,
       lastWarnAt: 0,
       ensure() {
         if (!this.enabled) return null;
@@ -816,10 +791,16 @@
       multiplier: 1,
       holdGainStreak: 0,
       alert: 0,
+      // Asynkront opvågningsmønster
       moodRate: 24,
       moodTimer: 0,
+      waveFreq: 0.007,
+      wavePhase: 0,
       surgeTimer: 0,
       surgeStrength: 0,
+      afterglowTimer: 0,
+      afterglowStrength: 0,
+      coolPauseTimer: 0,
       phase: "sover",
       lastTick: 0,
       rafId: 0,
@@ -893,7 +874,7 @@
       thiefHandWrapEl.classList.toggle("is-danger", stealing && pct >= 68);
 
       const url = state.images && state.images[phase];
-      if (url) {
+      if (isValidUrl(url)) {
         if (stageImgEl.src !== url) stageImgEl.src = url;
         stageImgEl.style.display = "block";
         stagePlaceholderEl.style.display = "none";
@@ -909,7 +890,7 @@
         const status = document.getElementById("status-" + p);
         const url = state.images && state.images[p];
         if (thumb) {
-          if (url) {
+          if (isValidUrl(url)) {
             thumb.src = url;
             thumb.style.opacity = "1";
           } else {
@@ -918,13 +899,13 @@
           }
         }
         if (status) {
-          status.textContent = url ? "Gemt" : "Mangler";
-          status.style.color = url ? "var(--good)" : "var(--muted)";
+          status.textContent = isValidUrl(url) ? "Gemt" : "Mangler";
+          status.style.color = isValidUrl(url) ? "var(--good)" : "var(--muted)";
         }
       });
     }
 
-    function buildFourPlayersAndTop5() {
+    function buildTop5() {
       const rawPlayers = state.players && typeof state.players === "object" ? state.players : {};
       const entries = Object.entries(rawPlayers);
 
@@ -959,13 +940,11 @@
         });
       });
       allScores.sort((a, b) => b.score - a.score);
-      const top5 = allScores.slice(0, 5);
-
-      return { playersList, top5 };
+      return allScores.slice(0, 5);
     }
 
     function renderBoards() {
-      const { playersList, top5 } = buildFourPlayersAndTop5();
+      const top5 = buildTop5();
 
       const top5Html = top5.length
         ? top5.map((row, idx) => `
@@ -978,28 +957,11 @@
               <span class="score-val">${row.score}</span>
             </div>
           `).join("")
-        : `<div class="score-row"><span style="color:var(--muted);">Ingen scores registreret endnu</span><span class="score-val">0</span></div>`;
-
-      const playersHtml = playersList.map((p) => `
-        <div class="player-chip">
-          <div class="player-chip-top">
-            <span class="dot" style="background:${p.color};"></span>
-            <span>${escapeHtml(p.name)}</span>
-          </div>
-          <div class="player-chip-scores">
-            ${p.scores.length ? p.scores.join(" · ") : "0"}
-          </div>
-        </div>
-      `).join("");
+        : `<div class="score-row"><span style="color:var(--muted);">Ingen scores endnu</span><span class="score-val">0</span></div>`;
 
       ["top5List", "modalTop5List"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = top5Html;
-      });
-
-      ["playersList", "modalPlayersList"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = playersHtml;
       });
     }
 
@@ -1012,9 +974,11 @@
     }
 
     function pickNextMood() {
-      const moods = [15, 22, 31, 40, 49];
+      const moods = [14, 23, 34, 46, 56];
       state.moodRate = moods[Math.floor(Math.random() * moods.length)];
-      state.moodTimer = 0.45 + Math.random() * 1.15;
+      state.moodTimer = 0.28 + Math.random() * 1.15;
+      state.waveFreq = 0.0045 + Math.random() * 0.011;
+      state.wavePhase = Math.random() * Math.PI * 2;
     }
 
     function startGame() {
@@ -1027,6 +991,9 @@
       state.alert = 0;
       state.surgeTimer = 0;
       state.surgeStrength = 0;
+      state.afterglowTimer = 0;
+      state.afterglowStrength = 0;
+      state.coolPauseTimer = 0;
       state.phase = "sover";
       state.lastTick = performance.now();
       pickNextMood();
@@ -1048,7 +1015,7 @@
 
       const finalScore = Math.floor(state.scoreExact);
       overlayTitleEl.textContent = "BUSTED!";
-      overlayDescEl.textContent = "Hun vågnede! Du nåede " + finalScore + " point (højeste combo: x" + state.multiplier.toFixed(1) + ").";
+      overlayDescEl.textContent = "Hun vågnede! Du nåede " + finalScore + " point.";
       gameOverlayEl.hidden = false;
 
       if (finalScore > 0 && window.parent && window.parent !== window) {
@@ -1069,9 +1036,9 @@
       state.moodTimer -= dt;
       if (state.moodTimer <= 0) {
         pickNextMood();
-        if (state.holding && Math.random() < 0.34) {
-          state.surgeTimer = 0.25 + Math.random() * 0.35;
-          state.surgeStrength = 18 + Math.random() * 24;
+        if (state.holding && Math.random() < 0.42) {
+          state.surgeTimer = 0.18 + Math.random() * 0.42;
+          state.surgeStrength = 20 + Math.random() * 34;
         }
       }
 
@@ -1082,21 +1049,33 @@
       }
 
       if (state.holding) {
-        const wave = 0.72 + 0.55 * Math.sin(now * 0.0075);
-        const speedBoost = 1 + Math.min(0.95, state.scoreExact / 85);
+        const wave = 0.65 + 0.68 * Math.sin(now * state.waveFreq + state.wavePhase);
+        const speedBoost = 1 + Math.min(1.05, state.scoreExact / 75);
         const rate = (state.moodRate * wave + state.surgeStrength) * speedBoost;
         state.alert = Math.min(100, state.alert + dt * rate);
 
         state.holdGainStreak += dt;
-        const dangerBonus = state.alert >= 70 ? 1.45 : 1.0;
-        state.scoreExact += dt * 7 * state.multiplier * dangerBonus;
+        const dangerBonus = state.alert >= 70 ? 1.55 : 1.0;
+        state.scoreExact += dt * 7.5 * state.multiplier * dangerBonus;
 
         if (state.alert >= 65) {
           sound.warn(state.alert);
         }
       } else {
-        const coolRate = 15 + (state.alert > 55 ? 6 : 0);
-        state.alert = Math.max(0, state.alert - dt * coolRate);
+        // Asynkron afkøling: efterglød + ujævne pauser, så "edge-parking" mellem fase 3 og 4 er usikker
+        if (state.afterglowTimer > 0) {
+          state.afterglowTimer = Math.max(0, state.afterglowTimer - dt);
+          state.alert = Math.min(100, state.alert + dt * state.afterglowStrength);
+        } else if (state.coolPauseTimer > 0) {
+          state.coolPauseTimer = Math.max(0, state.coolPauseTimer - dt);
+        } else {
+          if (Math.random() < dt * 1.4) {
+            state.coolPauseTimer = 0.18 + Math.random() * 0.35;
+          }
+          const coolFactor = state.alert >= 68 ? 0.55 : 1.0;
+          const coolRate = (8 + Math.random() * 14) * coolFactor;
+          state.alert = Math.max(0, state.alert - dt * coolRate);
+        }
       }
 
       const nextPhase = computePhase(state.alert);
@@ -1119,6 +1098,7 @@
       ev.preventDefault();
       state.holding = true;
       state.holdGainStreak = 0;
+      state.afterglowTimer = 0;
       sound.reach();
       renderScene();
     });
@@ -1127,6 +1107,12 @@
       stageEl.addEventListener(evt, () => {
         if (!state.running || !state.holding) return;
         state.holding = false;
+
+        // Efterglød når du slipper i fase 3/farezonen
+        if (state.alert >= 62 && state.alert < 100 && Math.random() < 0.65) {
+          state.afterglowTimer = 0.25 + Math.random() * 0.35;
+          state.afterglowStrength = 10 + Math.random() * 18;
+        }
 
         if (state.alert >= 65 && state.alert < 100 && state.holdGainStreak >= 0.35) {
           state.combo += 1;
@@ -1213,9 +1199,17 @@
         state.userColors = msg.userColors || {};
         const gd = msg.gamesData || {};
         const cloudImages = (gd.images && typeof gd.images === "object") ? gd.images : {};
-        const merged = { ...loadCachedImageUrls(), ...cloudImages };
+
+        // Bevar eksisterende billeder (fx midlertidig dataUrl under upload eller cached sky-URL)
+        const merged = { ...loadCachedImageUrls(), ...state.images };
+        PHASES.forEach((p) => {
+          if (isValidUrl(cloudImages[p])) {
+            merged[p] = cloudImages[p];
+          }
+        });
         state.images = merged;
         saveCachedImageUrls(merged);
+
         state.players = { ...(gd.players || {}) };
         renderScene();
         renderImageModal();
