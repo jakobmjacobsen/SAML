@@ -576,7 +576,6 @@
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
-      <!-- Detaljeret børnehånd med skygger, kno-foldninger, negle, manchet og vingummi-fersken -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
         <svg viewBox="0 0 320 176" width="310" height="170" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -606,7 +605,6 @@
             </filter>
           </defs>
 
-          <!-- Ærme, ribkant og håndledsfold -->
           <path d="M234 62 C264 53 292 49 320 49 V150 C288 146 258 136 226 121 Z" fill="url(#cuffGrad)" />
           <path d="M238 68 C266 61 293 58 320 58" stroke="#C5B9FF" stroke-opacity=".45" stroke-width="2.5" stroke-linecap="round" />
           <path d="M242 87 C269 81 294 79 320 79" stroke="#221656" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" />
@@ -614,7 +612,6 @@
           <path d="M222 61 L243 66 L229 129 L209 122 Z" fill="#E8B99B" stroke="#C27F63" stroke-width="1.5" />
           <path d="M227 76 C233 88 232 104 224 117" stroke="#B67256" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" />
 
-          <!-- ÅBEN BØRNEHÅND -->
           <g class="open-hand">
             <path d="M126 71 C138 50 165 45 190 52 C210 58 223 74 224 95 L221 118 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
             <path d="M142 74 C158 63 181 64 198 76" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
@@ -641,7 +638,6 @@
             <ellipse cx="103" cy="147" rx="5.2" ry="3.5" transform="rotate(-28 103 147)" fill="#FFF8F2" stroke="#D59A81" stroke-width="1.1" />
           </g>
 
-          <!-- LUKKET BØRNEHÅND MED SUKKERDRYSSET VINGUMMI-FERSKEN -->
           <g class="closed-hand">
             <path d="M125 71 C138 51 165 46 190 53 C210 59 223 75 224 96 L221 119 C206 135 180 140 154 134 C132 128 118 112 117 94 Z" fill="url(#palmShade)" stroke="#BD7B5F" stroke-width="2" />
             <path d="M145 75 C162 64 184 65 200 77" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="5" stroke-linecap="round" />
@@ -677,7 +673,6 @@
       <div id="toast" class="toast"></div>
     </main>
 
-    <!-- Start / Busted overlay -->
     <section id="gameOverlay" class="overlay">
       <div class="card">
         <div class="card-head">
@@ -699,7 +694,6 @@
       </div>
     </section>
 
-    <!-- Top 5 modal -->
     <section id="boardOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
@@ -712,7 +706,6 @@
       </div>
     </section>
 
-    <!-- + Billed-upload modal -->
     <section id="imagesOverlay" class="overlay" hidden>
       <div class="card">
         <div class="card-head">
@@ -765,8 +758,8 @@
       return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
     }
 
-    function isRemoteUrl(val) {
-      return typeof val === "string" && /^https?:\/\//i.test(val);
+    function isCloudUrl(val) {
+      return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
     }
 
     function loadCachedImageUrls() {
@@ -1042,6 +1035,7 @@
       rafId: 0,
       uploadPhase: "sover",
       backupImages: {},
+      cloudFlags: {},
       currentUser: null,
       images: loadCachedImageUrls(),
       players: {},
@@ -1137,7 +1131,8 @@
           }
         }
         if (status) {
-          status.textContent = isRemoteUrl(url) ? "Sky" : (isValidUrl(url) ? "Lokal" : "Mangler");
+          const inCloud = Boolean(state.cloudFlags[p]) || isCloudUrl(url);
+          status.textContent = inCloud ? "Sky" : (isValidUrl(url) ? "Lokal" : "Mangler");
           status.style.color = isValidUrl(url) ? "var(--good)" : "var(--muted)";
         }
       });
@@ -1395,6 +1390,7 @@
           const targetPhase = state.uploadPhase;
           state.backupImages[targetPhase] = state.images[targetPhase];
           state.images[targetPhase] = dataUrl;
+          saveCachedImageUrls(state.images);
           renderImageModal();
           renderScene();
           showToast("Uploader " + targetPhase + " til skyen...");
@@ -1423,19 +1419,23 @@
         const cloudImages = (gd.images && typeof gd.images === "object") ? gd.images : {};
         const cached = loadCachedImageUrls();
         const nextImages = {};
+        const nextCloudFlags = {};
         let gotCloud = false;
 
         PHASES.forEach((p) => {
           const cloudUrl = cloudImages[p];
-          if (isRemoteUrl(cloudUrl)) {
+          if (isCloudUrl(cloudUrl)) {
             nextImages[p] = cloudUrl;
+            nextCloudFlags[p] = true;
             gotCloud = true;
-          } else if (isValidUrl(cached[p]) && !isRemoteUrl(cached[p])) {
+          } else if (isValidUrl(cached[p])) {
             nextImages[p] = cached[p];
+            nextCloudFlags[p] = false;
           }
         });
 
         state.images = nextImages;
+        state.cloudFlags = nextCloudFlags;
         saveCachedImageUrls(nextImages);
         if (gd.players && typeof gd.players === "object") state.players = { ...gd.players };
         renderScene();
@@ -1449,6 +1449,7 @@
           }
         });
         state.backupImages = {};
+        saveCachedImageUrls(state.images);
         renderScene();
         renderImageModal();
         showToast(msg.text || "Sky-fejl");
