@@ -627,7 +627,7 @@
       if (link) link.href = game.file;
       if (badge) {
         badge.textContent = game.badge || game.title || "Spil";
-        badge.className = "shop-pill pill-accent";
+        badge.classList.add("shop-pill", "pill-accent");
       }
       if (typeof window.samlSyncGamesToIframe === "function") {
         window.samlSyncGamesToIframe();
