@@ -467,7 +467,7 @@
       font-weight: 900;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--neon-1);
+      color: #c8bcff;
       margin-bottom: 6px;
     }
 
@@ -503,23 +503,33 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Matcher SAML's brugerfarve-piller (.shop-owner-tag / .meal-owner-tag) */
     .player-chip {
       display: inline-flex;
       align-items: center;
-      padding: 3px 10px;
+      gap: 5px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: rgba(11, 19, 32, 0.92);
-      border: 2px solid var(--chip-color, #7dd3fc);
-      color: var(--chip-color, #7dd3fc);
-      font-size: 0.78rem;
+      background: var(--chip-bg, rgba(56, 189, 248, 0.22));
+      border: 1px solid var(--chip-border, rgba(56, 189, 248, 0.65));
+      color: var(--chip-text, #7dd3fc);
+      font-size: 0.72rem;
       font-weight: 800;
-      line-height: 1.15;
+      line-height: 1.2;
       white-space: nowrap;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    }
+
+    .player-chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: currentColor;
+      flex-shrink: 0;
     }
 
     .score-val {
-      color: var(--neon-1);
+      color: #c8bcff;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
     }
@@ -767,18 +777,36 @@
       sur: "SUR / BUSTED"
     };
 
+    const SAML_PALETTES = {
+      sky:     { border: "rgba(56, 189, 248, 0.65)",  bg: "rgba(56, 189, 248, 0.22)",  text: "#7dd3fc" },
+      violet:  { border: "rgba(192, 132, 252, 0.68)", bg: "rgba(192, 132, 252, 0.22)", text: "#e9d5ff" },
+      emerald: { border: "rgba(16, 185, 129, 0.65)",  bg: "rgba(16, 185, 129, 0.22)",  text: "#6ee7b7" },
+      amber:   { border: "rgba(251, 191, 36, 0.68)",  bg: "rgba(251, 191, 36, 0.22)",  text: "#fde68a" },
+      coral:   { border: "rgba(251, 113, 133, 0.68)", bg: "rgba(251, 113, 133, 0.22)", text: "#fda4af" },
+      orange:  { border: "rgba(251, 146, 60, 0.68)",  bg: "rgba(251, 146, 60, 0.22)",  text: "#fdba74" },
+      magenta: { border: "rgba(244, 114, 182, 0.68)", bg: "rgba(244, 114, 182, 0.22)", text: "#f9a8d4" },
+      lime:    { border: "rgba(163, 230, 53, 0.65)",  bg: "rgba(163, 230, 53, 0.22)",  text: "#d9f99d" }
+    };
+
+    function resolvePlayerPalette(colorOrId) {
+      const raw = String(colorOrId || "").trim().toLowerCase();
+      if (SAML_PALETTES[raw]) return SAML_PALETTES[raw];
+      if (/^#[0-9a-f]{3,8}$/i.test(raw)) {
+        return {
+          border: raw,
+          bg: "rgba(123, 97, 255, 0.16)",
+          text: raw
+        };
+      }
+      return SAML_PALETTES.sky;
+    }
+
     function isValidUrl(val) {
       return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
     }
 
     function isCloudUrl(val) {
       return typeof val === "string" && (/^https?:\/\//i.test(val) || /^data:image\//i.test(val));
-    }
-
-    function sanitizeColor(color) {
-      return typeof color === "string" && /^#[0-9a-f]{3,8}$/i.test(color.trim())
-        ? color.trim()
-        : "#7dd3fc";
     }
 
     function loadCachedImageUrls() {
@@ -1165,15 +1193,25 @@
 
       Object.entries(rawPlayers).forEach(([key, info]) => {
         if (!info || typeof info !== "object") return;
+        const normKey = String(key || "").trim().toLowerCase();
         const scores = Array.isArray(info.scores)
           ? info.scores.map((n) => Number(n) || 0).filter((n) => n > 0)
           : [];
         if (!scores.length) return;
         const best = Math.max(...scores);
+        const liveName =
+          (state.userNames && (state.userNames[normKey] || state.userNames[key])) ||
+          info.name ||
+          key ||
+          "Spiller";
+        const liveColorId =
+          (state.userColors && (state.userColors[normKey] || state.userColors[key])) ||
+          info.color ||
+          "sky";
         rows.push({
-          key,
-          name: info.name || state.userNames[key] || key || "Spiller",
-          color: sanitizeColor(info.color || state.userColors[key] || "#7dd3fc"),
+          key: normKey,
+          name: String(liveName).trim() || "Spiller",
+          palette: resolvePlayerPalette(liveColorId),
           score: best
         });
       });
@@ -1193,7 +1231,10 @@
             <div class="score-row">
               <span class="score-left">
                 <span class="rank-num">#${idx + 1}</span>
-                <span class="player-chip" style="--chip-color:${row.color};">${escapeHtml(row.name)}</span>
+                <span
+                  class="player-chip"
+                  style="--chip-border:${row.palette.border};--chip-bg:${row.palette.bg};--chip-text:${row.palette.text};"
+                >${escapeHtml(row.name)}</span>
               </span>
               <span class="score-val">${row.score}</span>
             </div>
