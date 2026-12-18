@@ -257,30 +257,30 @@
     .stage.phase-forvirret .phase-pill { color: #fb923c; border-color: rgba(251, 146, 60, 0.65); }
     .stage.phase-sur .phase-pill { color: var(--high); border-color: rgba(255, 92, 119, 0.75); }
 
-    /* Pænere SVG-hånd der rækker ind efter fersken */
+    /* Pænere anatomisk SVG-hånd uden fersken */
     .thief-hand-wrap {
       position: absolute;
-      right: -195px;
-      bottom: 8%;
-      width: 225px;
-      height: 112px;
+      right: -210px;
+      bottom: 6%;
+      width: 245px;
+      height: 124px;
       z-index: 14;
       pointer-events: none;
-      transform: translateX(0) rotate(4deg);
+      transform: translateX(0) rotate(5deg);
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.65));
+      filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.72));
     }
 
     .thief-hand-wrap.is-stealing {
-      transform: translateX(-146px) rotate(-4deg);
+      transform: translateX(-166px) rotate(-3deg);
     }
 
     .thief-hand-wrap.is-danger svg {
-      animation: handTremor 0.14s ease-in-out infinite alternate;
+      animation: handTremor 0.13s ease-in-out infinite alternate;
     }
 
     @keyframes handTremor {
-      from { transform: translateY(0px) rotate(-1deg); }
+      from { transform: translateY(0px) rotate(-1.5deg); }
       to { transform: translateY(-3px) rotate(1.5deg); }
     }
 
@@ -559,41 +559,57 @@
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
 
+      <!-- Pæn, naturlig hånd uden fersken -->
       <div id="thiefHandWrap" class="thief-hand-wrap" aria-hidden="true">
-        <svg viewBox="0 0 230 116" width="230" height="116" fill="none">
+        <svg viewBox="0 0 250 128" width="250" height="128" fill="none">
           <defs>
-            <linearGradient id="sleeveGrad" x1="225" y1="58" x2="105" y2="58" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#191e33" />
-              <stop offset="78%" stop-color="#2b3456" />
-              <stop offset="100%" stop-color="#00f5d4" stop-opacity="0.7" />
+            <linearGradient id="handSkin" x1="150" y1="22" x2="26" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffd8be" />
+              <stop offset="48%" stop-color="#efba94" />
+              <stop offset="100%" stop-color="#cf8b65" />
             </linearGradient>
-            <linearGradient id="skinGrad" x1="125" y1="20" x2="45" y2="95" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#ffd9be" />
-              <stop offset="55%" stop-color="#f2be99" />
-              <stop offset="100%" stop-color="#d89770" />
+            <linearGradient id="fingerShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffe3ce" />
+              <stop offset="100%" stop-color="#d7946d" />
             </linearGradient>
-            <radialGradient id="peachGrad" cx="38%" cy="32%" r="65%">
-              <stop offset="0%" stop-color="#ffd0a8" />
-              <stop offset="55%" stop-color="#ff8a73" />
-              <stop offset="100%" stop-color="#e04f5f" />
-            </radialGradient>
+            <linearGradient id="sleeveDark" x1="250" y1="64" x2="132" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#111629" />
+              <stop offset="75%" stop-color="#222a47" />
+              <stop offset="100%" stop-color="#313c64" />
+            </linearGradient>
           </defs>
 
-          <!-- Fersken i hånden -->
-          <circle cx="34" cy="54" r="23" fill="url(#peachGrad)" stroke="#ffd6c2" stroke-width="1.5" />
-          <path d="M34 32 C38 20, 50 18, 56 24 C46 27, 40 31, 34 32 Z" fill="#2ee59d" />
-          <ellipse cx="26" cy="44" rx="6" ry="9" transform="rotate(-22 26 44)" fill="#ffffff" fill-opacity="0.28" />
+          <!-- Bagerste lillefinger (dybde) -->
+          <path d="M122 86 C96 92, 68 95, 42 93 C34 92, 32 82, 41 80 C68 78, 95 76, 120 73 Z" fill="#c7825d" />
 
-          <!-- Håndflade og fingre -->
-          <path d="M124 38 C105 32, 82 32, 62 38 C53 41, 49 49, 54 55 C59 60, 74 58, 86 58 L124 72 Z" fill="url(#skinGrad)" />
-          <rect x="48" y="45" width="32" height="12" rx="6" fill="url(#skinGrad)" />
-          <rect x="45" y="57" width="36" height="12" rx="6" fill="url(#skinGrad)" />
-          <rect x="52" y="69" width="33" height="11" rx="5.5" fill="url(#skinGrad)" />
-          <path d="M98 37 C86 24, 64 23, 52 33 C48 37, 52 43, 58 42 C68 40, 81 42, 92 47 Z" fill="#ffd9be" />
+          <!-- Håndflade og håndryg -->
+          <path d="M142 36 C116 30, 86 33, 62 42 C48 48, 43 66, 51 82 C61 98, 98 102, 144 92 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.4" />
 
-          <!-- Ærme med neon-kant -->
-          <path d="M114 34 L230 22 L230 96 L114 82 Z" fill="url(#sleeveGrad)" />
-          <rect x="111" y="32" width="12" height="52" rx="6" fill="#00f5d4" fill-opacity="0.85" />
+          <!-- Tommelfinger (blød kurve indad) -->
+          <path d="M124 44 C102 26, 75 24, 54 36 C47 40, 50 51, 59 50 C76 47, 96 51, 114 63 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
+
+          <!-- Pegefinger -->
+          <path d="M74 44 C52 43, 30 46, 15 51 C7 54, 9 65, 19 65 C36 65, 56 63, 76 61 Z" fill="url(#fingerShade)" stroke="#b6724f" stroke-width="1.2" />
+
+          <!-- Langefinger -->
+          <path d="M78 60 C52 60, 26 63, 9 69 C2 72, 5 83, 15 82 C35 81, 57 78, 79 75 Z" fill="url(#handSkin)" stroke="#b6724f" stroke-width="1.2" />
+
+          <!-- Ringfinger -->
+          <path d="M84 74 C60 76, 37 79, 22 84 C15 87, 18 96, 27 95 C46 93, 66 90, 86 87 Z" fill="#df9c76" stroke="#b6724f" stroke-width="1.2" />
+
+          <!-- Subtile kno- og ledstreger -->
+          <path d="M86 52 C92 52, 97 53, 102 55" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+          <path d="M89 68 C95 68, 101 69, 106 71" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+          <path d="M92 82 C97 82, 102 83, 107 84" stroke="#b6724f" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+
+          <!-- Diskrete negle -->
+          <ellipse cx="21" cy="57" rx="5" ry="3" transform="rotate(-10 21 57)" fill="#ffe9dc" opacity="0.7" />
+          <ellipse cx="16" cy="75" rx="5.5" ry="3.2" transform="rotate(-10 16 75)" fill="#ffe9dc" opacity="0.7" />
+          <ellipse cx="28" cy="89" rx="5" ry="2.8" transform="rotate(-10 28 89)" fill="#ffe9dc" opacity="0.65" />
+
+          <!-- Ærme med tynd neon-kant -->
+          <path d="M134 32 L250 16 L250 112 L134 96 Z" fill="url(#sleeveDark)" />
+          <path d="M136 32 L144 96" stroke="#00f5d4" stroke-width="4" stroke-linecap="round" opacity="0.88" />
         </svg>
       </div>
 
@@ -715,10 +731,11 @@
       } catch {}
     }
 
-    /* Web Audio lydmotor */
+    /* Kraftigere Web Audio lydmotor med compressor */
     const sound = {
       enabled: true,
       ctx: null,
+      master: null,
       lastWarnAt: 0,
       ensure() {
         if (!this.enabled) return null;
@@ -726,6 +743,19 @@
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return null;
           this.ctx = new AC();
+          const comp = this.ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.003;
+          comp.release.value = 0.15;
+
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.95;
+
+          comp.connect(this.master);
+          this.master.connect(this.ctx.destination);
+          this._input = comp;
         }
         if (this.ctx.state === "suspended") {
           this.ctx.resume().catch(() => {});
@@ -734,41 +764,47 @@
       },
       tone(freq, dur, type, gainVal, slideTo) {
         const ctx = this.ensure();
-        if (!ctx) return;
+        if (!ctx || !this._input) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = type || "sine";
+        osc.type = type || "triangle";
         osc.frequency.setValueAtTime(freq, now);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(gainVal || 0.06, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(Math.min(0.85, gainVal || 0.35), now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this._input);
         osc.start(now);
-        osc.stop(now + dur + 0.02);
+        osc.stop(now + dur + 0.03);
       },
       startGame() {
-        this.tone(440, 0.09, "triangle", 0.06, 660);
+        this.tone(440, 0.12, "triangle", 0.45, 660);
+        setTimeout(() => this.tone(660, 0.14, "triangle", 0.45, 880), 90);
+      },
+      reach() {
+        this.tone(330, 0.09, "triangle", 0.32, 520);
       },
       combo(streak) {
-        const base = Math.min(960, 520 + streak * 65);
-        this.tone(base, 0.11, "triangle", 0.07, base * 1.25);
+        const base = Math.min(1040, 560 + streak * 70);
+        this.tone(base, 0.12, "triangle", 0.55, base * 1.25);
+        setTimeout(() => this.tone(base * 1.35, 0.15, "sine", 0.5, base * 1.5), 75);
       },
       warn(alertPct) {
         const now = performance.now();
-        const interval = alertPct >= 85 ? 180 : 340;
+        const interval = alertPct >= 85 ? 165 : 310;
         if (now - this.lastWarnAt < interval) return;
         this.lastWarnAt = now;
-        this.tone(alertPct >= 85 ? 880 : 660, 0.07, "sawtooth", 0.035, 520);
+        this.tone(alertPct >= 85 ? 980 : 740, 0.085, "sawtooth", 0.32, 540);
       },
       busted() {
-        this.tone(240, 0.22, "sawtooth", 0.09, 95);
-        setTimeout(() => this.tone(175, 0.28, "square", 0.07, 72), 110);
+        this.tone(280, 0.26, "sawtooth", 0.65, 95);
+        setTimeout(() => this.tone(210, 0.32, "square", 0.55, 72), 120);
+        setTimeout(() => this.tone(140, 0.36, "sawtooth", 0.55, 58), 260);
       },
       uploadOk() {
-        this.tone(587, 0.08, "sine", 0.06, 880);
+        this.tone(587, 0.1, "sine", 0.42, 880);
       }
     };
 
@@ -1083,7 +1119,7 @@
       ev.preventDefault();
       state.holding = true;
       state.holdGainStreak = 0;
-      sound.tone(360, 0.06, "sine", 0.04, 480);
+      sound.reach();
       renderScene();
     });
 
@@ -1092,7 +1128,6 @@
         if (!state.running || !state.holding) return;
         state.holding = false;
 
-        // Combo-belønning hvis du slipper i farezonen (65%-98%) uden at blive busted
         if (state.alert >= 65 && state.alert < 100 && state.holdGainStreak >= 0.35) {
           state.combo += 1;
           state.multiplier = Math.min(3.5, 1 + state.combo * 0.25);
