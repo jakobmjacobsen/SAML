@@ -104,40 +104,6 @@
       box-shadow: 0 0 12px rgba(255, 209, 102, 0.28);
     }
 
-    .meter-wrap {
-      flex: 1;
-      min-width: 82px;
-      max-width: 210px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .meter-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.64rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-
-    .meter-track {
-      height: 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .meter-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: var(--good);
-      transition: width 0.06s linear, background-color 0.2s ease;
-    }
-
     .hud-actions {
       display: inline-flex;
       align-items: center;
@@ -165,6 +131,12 @@
       border-color: rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.06);
       color: var(--muted);
+    }
+
+    .icon-btn.abort-btn {
+      border-color: rgba(255, 92, 119, 0.55);
+      background: rgba(255, 92, 119, 0.16);
+      color: #ff99aa;
     }
 
     .icon-btn:active {
@@ -389,13 +361,6 @@
       margin-bottom: 6px;
     }
 
-    .card-head-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
     .card h2 {
       margin: 0;
       font-size: 1.08rem;
@@ -431,23 +396,6 @@
       border-color: rgba(255, 92, 119, 0.45);
       background: rgba(255, 92, 119, 0.14);
       color: #ff99aa;
-    }
-
-    .action-pill-btn {
-      padding: 6px 10px;
-      border-radius: 9px;
-      border: 1px solid rgba(0, 245, 212, 0.42);
-      background: rgba(0, 245, 212, 0.12);
-      color: var(--neon-1);
-      font-size: 0.75rem;
-      font-weight: 800;
-      line-height: 1;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .action-pill-btn:active {
-      transform: scale(0.96);
     }
 
     .close-btn {
@@ -542,51 +490,6 @@
       font-weight: 900;
       font-variant-numeric: tabular-nums;
     }
-
-    .phase-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .phase-tile {
-      background: var(--surface-2);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 10px;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .phase-tile-label {
-      font-size: 0.74rem;
-      font-weight: 800;
-      color: var(--text);
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .phase-thumb {
-      width: 100%;
-      height: 76px;
-      border-radius: 8px;
-      object-fit: cover;
-      background: rgba(7, 9, 17, 0.7);
-      border: 1px dashed rgba(255, 255, 255, 0.16);
-    }
-
-    .phase-upload-btn {
-      padding: 6px 8px;
-      border-radius: 8px;
-      border: 1px solid rgba(0, 245, 212, 0.4);
-      background: rgba(0, 245, 212, 0.12);
-      color: var(--neon-1);
-      font-size: 0.72rem;
-      font-weight: 800;
-      cursor: pointer;
-    }
   </style>
 </head>
 <body>
@@ -597,27 +500,17 @@
         <div id="comboPill" class="combo-pill">x1</div>
       </div>
 
-      <div class="meter-wrap">
-        <div class="meter-head">
-          <span id="meterPhaseText">SOVER</span>
-          <span id="meterPctText">0%</span>
-        </div>
-        <div class="meter-track">
-          <div id="meterFill" class="meter-fill"></div>
-        </div>
-      </div>
-
       <div class="hud-actions">
         <button type="button" id="soundBtn" class="icon-btn" title="Slå lyd til/fra" onclick="toggleSound()">🔊</button>
         <button type="button" class="icon-btn" title="Topscore" onclick="openBoardModal()">🏆</button>
-        <button type="button" class="icon-btn" title="Skift billeder" onclick="openImagesModal()">+</button>
+        <button type="button" class="icon-btn abort-btn" title="Afbryd spil" aria-label="Afbryd spil" onclick="exitGame()">✕</button>
       </div>
     </header>
 
     <main id="stage" class="stage phase-sover">
       <img id="stageImg" class="stage-img" alt="Fersken-tyven scene" style="display:none;" />
       <div id="stagePlaceholder" class="stage-placeholder">
-        <div>Tryk <strong>Skift billeder</strong> for at vælge de 4 fase-billeder</div>
+        <div>Ingen fase-billeder fundet i skyen</div>
         <div style="font-size:0.72rem;opacity:0.8;">Sover · Træt · Forvirret · Sur</div>
       </div>
       <div id="phasePill" class="phase-pill">SOVER</div>
@@ -709,9 +602,6 @@
       <div class="card">
         <div class="card-head">
           <h2 id="overlayTitle">Fersken-tyven</h2>
-          <div class="card-head-actions">
-            <button type="button" class="action-pill-btn" onclick="openImagesModal()">Skift billeder</button>
-          </div>
         </div>
         <p id="overlayDesc">Hold nede for at tage slik ét ad gangen. Hurtige nap bygger combo – slip og vent, før hun vågner!</p>
 
@@ -736,42 +626,6 @@
         <div class="board-box">
           <div id="modalTop5List" class="score-list"></div>
         </div>
-      </div>
-    </section>
-
-    <section id="imagesOverlay" class="overlay" hidden>
-      <div class="card">
-        <div class="card-head">
-          <h2>Skift billeder</h2>
-          <button type="button" class="close-btn" onclick="closeImagesModal()">✕</button>
-        </div>
-        <p>Vælg et billede til hver fase. Det gemmes i skyen til alle på SAML.</p>
-
-        <div class="phase-grid">
-          <div class="phase-tile">
-            <div class="phase-tile-label"><span>1. Sover</span><span id="status-sover">–</span></div>
-            <img id="thumb-sover" class="phase-thumb" alt="Sover" />
-            <button type="button" class="phase-upload-btn" onclick="triggerUpload('sover')">Vælg billede</button>
-          </div>
-          <div class="phase-tile">
-            <div class="phase-tile-label"><span>2. Træt</span><span id="status-traet">–</span></div>
-            <img id="thumb-traet" class="phase-thumb" alt="Træt" />
-            <button type="button" class="phase-upload-btn" onclick="triggerUpload('traet')">Vælg billede</button>
-          </div>
-          <div class="phase-tile">
-            <div class="phase-tile-label"><span>3. Forvirret</span><span id="status-forvirret">–</span></div>
-            <img id="thumb-forvirret" class="phase-thumb" alt="Forvirret" />
-            <button type="button" class="phase-upload-btn" onclick="triggerUpload('forvirret')">Vælg billede</button>
-          </div>
-          <div class="phase-tile">
-            <div class="phase-tile-label"><span>4. Sur</span><span id="status-sur">–</span></div>
-            <img id="thumb-sur" class="phase-thumb" alt="Sur" />
-            <button type="button" class="phase-upload-btn" onclick="triggerUpload('sur')">Vælg billede</button>
-          </div>
-        </div>
-
-        <input id="fileInput" type="file" accept="image/*" hidden />
-        <button type="button" class="btn secondary" style="width:100%;" onclick="closeImagesModal()">Færdig</button>
       </div>
     </section>
   </div>
@@ -1119,8 +973,6 @@
       phase: "sover",
       lastTick: 0,
       rafId: 0,
-      uploadPhase: "sover",
-      backupImages: {},
       cloudFlags: {},
       currentUser: null,
       images: loadCachedImageUrls(),
@@ -1136,9 +988,6 @@
     const thiefHandWrapEl = document.getElementById("thiefHandWrap");
     const scoreValEl = document.getElementById("scoreVal");
     const comboPillEl = document.getElementById("comboPill");
-    const meterPhaseTextEl = document.getElementById("meterPhaseText");
-    const meterPctTextEl = document.getElementById("meterPctText");
-    const meterFillEl = document.getElementById("meterFill");
     const soundBtnEl = document.getElementById("soundBtn");
     const toastEl = document.getElementById("toast");
 
@@ -1150,8 +999,6 @@
     const top5TitleEl = document.getElementById("top5Title");
     const modalBoardTitleEl = document.getElementById("modalBoardTitle");
     const boardOverlayEl = document.getElementById("boardOverlay");
-    const imagesOverlayEl = document.getElementById("imagesOverlay");
-    const fileInputEl = document.getElementById("fileInput");
 
     function toggleSound() {
       sound.enabled = !sound.enabled;
@@ -1178,14 +1025,8 @@
       const phase = state.phase;
       stageEl.className = "stage phase-" + phase;
       phasePillEl.textContent = PHASE_LABELS[phase] || "SOVER";
-      meterPhaseTextEl.textContent = PHASE_LABELS[phase] || "SOVER";
 
       const pct = Math.max(0, Math.min(100, Math.round(state.alert)));
-      meterPctTextEl.textContent = pct + "%";
-      meterFillEl.style.width = pct + "%";
-      meterFillEl.style.backgroundColor =
-        pct >= 70 ? "var(--high)" : pct >= 35 ? "var(--mid)" : "var(--good)";
-
       scoreValEl.textContent = String(state.score);
       const mult = 1 + Math.floor(state.combo / 2);
       comboPillEl.textContent = state.combo > 0 ? "x" + mult + " (" + state.combo + ")" : "x1";
@@ -1204,28 +1045,6 @@
         stageImgEl.style.display = "none";
         stagePlaceholderEl.style.display = "flex";
       }
-    }
-
-    function renderImageModal() {
-      PHASES.forEach((p) => {
-        const thumb = document.getElementById("thumb-" + p);
-        const status = document.getElementById("status-" + p);
-        const url = state.images && state.images[p];
-        if (thumb) {
-          if (isValidUrl(url)) {
-            if (thumb.src !== url) thumb.src = url;
-            thumb.style.opacity = "1";
-          } else {
-            thumb.removeAttribute("src");
-            thumb.style.opacity = "0.25";
-          }
-        }
-        if (status) {
-          const inCloud = Boolean(state.cloudFlags[p]) || isCloudUrl(url);
-          status.textContent = inCloud ? "Sky" : (isValidUrl(url) ? "Lokal" : "Mangler");
-          status.style.color = isValidUrl(url) ? "var(--good)" : "var(--muted)";
-        }
-      });
     }
 
     function buildPlayerLeaderboard() {
@@ -1487,60 +1306,6 @@
       boardOverlayEl.hidden = true;
     }
 
-    function openImagesModal() {
-      sound.uiClick();
-      renderImageModal();
-      imagesOverlayEl.hidden = false;
-    }
-
-    function closeImagesModal() {
-      sound.uiClick();
-      imagesOverlayEl.hidden = true;
-    }
-
-    function triggerUpload(phase) {
-      sound.uiClick();
-      state.uploadPhase = phase;
-      fileInputEl.value = "";
-      fileInputEl.click();
-    }
-
-    fileInputEl.addEventListener("change", () => {
-      const file = fileInputEl.files && fileInputEl.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxSide = 900;
-          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-          const targetPhase = state.uploadPhase;
-          state.backupImages[targetPhase] = state.images[targetPhase];
-          state.images[targetPhase] = dataUrl;
-          saveCachedImageUrls(state.images);
-          renderImageModal();
-          renderScene();
-          showToast("Uploader " + targetPhase + " til skyen...");
-          if (window.parent && window.parent !== window) {
-            window.parent.postMessage({
-              type: "SAML_GAME_UPLOAD_IMAGE",
-              gameId: GAME_ID,
-              phase: targetPhase,
-              dataUrl
-            }, "*");
-          }
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
     window.addEventListener("message", (ev) => {
       const msg = ev.data;
       if (!msg || typeof msg !== "object") return;
@@ -1572,25 +1337,12 @@
         saveCachedImageUrls(nextImages);
         if (gd.players && typeof gd.players === "object") state.players = { ...gd.players };
         renderScene();
-        renderImageModal();
         renderBoards();
         if (gotCloud && sound.ctx) sound.uploadOk();
-      } else if (msg.type === "SAML_GAME_ERROR") {
-        PHASES.forEach((p) => {
-          if (isValidUrl(state.backupImages[p])) {
-            state.images[p] = state.backupImages[p];
-          }
-        });
-        state.backupImages = {};
-        saveCachedImageUrls(state.images);
-        renderScene();
-        renderImageModal();
-        showToast(msg.text || "Sky-fejl");
       }
     });
 
     renderScene();
-    renderImageModal();
     renderBoards();
 
     if (window.parent && window.parent !== window) {
